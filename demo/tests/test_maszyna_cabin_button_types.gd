@@ -178,3 +178,46 @@ func test_speed_button_sends_its_number_on_the_press():
     VehicleServer.vehicle_command_received.disconnect(_on_command)
     assert_eq(_sent.filter(func(sent:Array) -> bool: return sent[0] == "speed_control_button"), [["speed_control_button", 3]])
 
+
+
+func _ep_fuse() -> bool:
+    return train.get_state()["dcemued_ep_fuse"]
+
+
+## SM42's cab with its EP brake fuse off to begin with - the vehicle has its own ED/EP brake
+func _build_ep_brake_cab(controls:Dictionary[StringName, CabinButton.ButtonType],
+        fields:Dictionary[StringName, Dictionary]) -> void:
+    await _build_cab(controls, SM42, [], fields)
+    train.send_command("switch_ep_fuse", false)
+    await step(1)
+
+
+# Train.cpp:2410-2427 - a push EP brake button (the Vectron's odlacznik_ed) only turns the fuse on,
+# and springs back on its release without turning it off
+func test_push_ep_brake_button_only_turns_the_fuse_on():
+    var controls:Dictionary[StringName, CabinButton.ButtonType] = {&"epbrake_bt": CabinButton.ButtonType.PUSH}
+    var fields:Dictionary[StringName, Dictionary] = {
+        &"epbrake_bt": MmdSemanticCatalog.resolve_fields("epbrake_bt", CabinButton.ButtonType.PUSH, {})}
+    await _build_ep_brake_cab(controls, fields)
+    assert_false(_ep_fuse(), "off to begin with")
+    CabinSystem.act(cabin, &"epbrake_bt", &"hold")
+    assert_true(_ep_fuse(), "turned on by the press")
+    CabinSystem.act(cabin, &"epbrake_bt", &"release")
+    assert_true(_ep_fuse(), "still on after the release")
+    CabinSystem.act(cabin, &"epbrake_bt", &"hold")
+    CabinSystem.act(cabin, &"epbrake_bt", &"release")
+    assert_true(_ep_fuse(), "the next press does not turn it off")
+
+
+# Train.cpp:2391-2408 - a toggle one flips the fuse on every press
+func test_toggle_ep_brake_button_flips_the_fuse():
+    var controls:Dictionary[StringName, CabinButton.ButtonType] = {&"epbrake_bt": CabinButton.ButtonType.TOGGLE}
+    var fields:Dictionary[StringName, Dictionary] = {
+        &"epbrake_bt": MmdSemanticCatalog.resolve_fields("epbrake_bt", CabinButton.ButtonType.TOGGLE, {})}
+    await _build_ep_brake_cab(controls, fields)
+    assert_false(_ep_fuse(), "off to begin with")
+    CabinSystem.act(cabin, &"epbrake_bt", &"hold")
+    CabinSystem.act(cabin, &"epbrake_bt", &"release")
+    assert_true(_ep_fuse(), "stays on after the release")
+    CabinSystem.act(cabin, &"epbrake_bt", &"hold")
+    assert_false(_ep_fuse(), "the next press turns it off")

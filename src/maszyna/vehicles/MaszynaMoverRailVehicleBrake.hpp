@@ -144,7 +144,43 @@ namespace godot {
             bool get_handle_time_controlled() const override;
             bool get_handle_ep_time_controlled() const override;
 
+            /* The ED/EP blending of an induction motor trainset (MaszynaTrainsetBrakeBlending) asks
+             * every vehicle on its control line for its EP brake's share with this command, p1 a
+             * Dictionary of the keys below; the vehicle works its own share out of them
+             * (DynObj.cpp:3504-3603). */
+            static constexpr const char *EP_BRAKE_BLENDING_COMMAND = "ep_brake_blending";
+            /* The EP force the trainset asks of each axle [N] (FzadPN / osie) */
+            static constexpr const char *BLENDING_FORCE_PER_AXLE = "force_per_axle";
+            /* What the vehicles held at their EP limit leave to each of the others [N] */
+            static constexpr const char *BLENDING_FORCE_EXTRA = "force_extra";
+            /* Whether the trainset brakes electrodynamically now (FrED > 0.1) */
+            static constexpr const char *BLENDING_ED_BRAKING = "ed_braking";
+            /* The applied share of the driven vehicle's time-controlled local brake lever, 0..1
+             * (eim_localbrake) */
+            static constexpr const char *BLENDING_TIME_CONTROLLED_LOCAL_BRAKE = "time_controlled_local_brake";
+            /* The force of the brake with its cylinders at their full service pressure
+             * (MaxBrakePress[0]) at a velocity [N, km/h] - what the blending shares out
+             * (DynObj.cpp:3364-3372) */
+            double get_blending_force_at(double p_velocity) const;
+            /* MaxBPMass [kg]: the mass the brake's pressure is rated for, 0 without one */
+            double get_max_brake_pressure_mass() const;
+            /* The brake's response multiplier at the delay setting in use: RapidMult in P with R
+             * available, 1 otherwise (DynObj.cpp:3388-3391) */
+            double get_rapid_multiplier() const;
+            /* The applied share of a time-controlled local brake lever - one that applies while it
+             * is held (LocalBrakeTraxx) - 0..1 (eim_localbrake, Mover.cpp:6734) */
+            double get_time_controlled_local_brake() const;
+            void ep_brake_blending(const Dictionary &p_share);
+
         private:
+            /* How long the trainset has braked with no ED force, for the EP velocity correction
+             * (MED_EPVC_CurrentTime) */
+            double ep_velocity_correction_time = 0.0;
+            /* The trainset's last EP share (ep_brake_blending()): the blending sends it only when it
+             * changes, and the valve's position follows the vehicle's own velocity every tick */
+            Dictionary blending_share;
+            /* The valve position (LocalBrakePosAEIM) of the share, at this vehicle's velocity now */
+            void _apply_blending_share();
             const std::unordered_map<BrakeMethod, int> brake_method_map = {
                     {BrakeMethod::BRAKE_METHOD_P10_BGU, 1},  {BrakeMethod::BRAKE_METHOD_P10_BG, 2},
                     {BrakeMethod::BRAKE_METHOD_D1, 9},       {BrakeMethod::BRAKE_METHOD_D2, 10},
@@ -227,6 +263,8 @@ namespace godot {
             void _apply_configuration() override;
             void _do_process_component(double p_delta) override;
             void _fill_config_dictionary(Dictionary &p_config) const override;
+            void _register_commands() override;
+            void _unregister_commands() override;
 
         public:
             void brake_releaser(bool p_pressed) override;
@@ -270,6 +308,9 @@ namespace godot {
             BrakeHandleType cntrl_brake_handle_type = BRAKE_HANDLE_TYPE_NO_HANDLE;
             BrakeHandleType cntrl_local_brake_handle_type = BRAKE_HANDLE_TYPE_NO_HANDLE;
             bool cntrl_local_brake_traxx = false;
+            /* SBD: the deceleration the holding brake keeps a standing induction motor vehicle at
+             * [m/s2] (StopBrakeDecc, Mover.cpp:11620) */
+            double cntrl_stop_brake_deceleration = 0.0;
             BrakeMethod brake_method = BRAKE_METHOD_NONE;
 
         public:
@@ -288,6 +329,7 @@ namespace godot {
             MAKE_GS_NR(BrakeHandleType, cntrl_brake_handle_type);
             MAKE_GS_NR(BrakeHandleType, cntrl_local_brake_handle_type);
             MAKE_GS(bool, cntrl_local_brake_traxx);
+            MAKE_GS(double, cntrl_stop_brake_deceleration);
             MAKE_GS_NR(BrakeMethod, brake_method);
             void set_valve_parameters(const String &p_valve_parameters);
             String get_valve_parameters() const;

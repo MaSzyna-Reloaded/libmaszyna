@@ -28,12 +28,20 @@ const IMPULSE_LEVER_TOLERANCE:float = 0.1
 func increase(situation:MaszynaDriverTraction.Situation) -> bool:
     if situation.trainset.motor_overload_relay_open:
         return false
-    # the original also goes in shunting mode (ShuntMode), which no induction motor here has
-    if not (situation.trainset.ready or situation.pressing):
+    # or held by the trainset's holding brake (ShuntMode, Driver.cpp:4045): the ED/EP blending
+    # keeps a standing unit braked until it is given power (MaszynaTrainsetBrakeBlending)
+    if not (situation.trainset.ready or situation.pressing or _held(situation)):
         return false
     var moved:bool = increase_eim(situation)
     cruise(situation)
     return moved
+
+
+## Whether the occupied vehicle stands held by its trainset's holding brake (mvOccupied->ShuntMode)
+func _held(situation:MaszynaDriverTraction.Situation) -> bool:
+    var engine:MaszynaMoverRailVehicleElectricInductionEngine = VehicleServer.vehicle_component_get(
+            situation.vehicle, VehicleComponentType.COMPONENT_ENGINE) as MaszynaMoverRailVehicleElectricInductionEngine
+    return engine != null and engine.get_holding_brake()
 
 
 func decrease(situation:MaszynaDriverTraction.Situation, _force:bool = false) -> bool:

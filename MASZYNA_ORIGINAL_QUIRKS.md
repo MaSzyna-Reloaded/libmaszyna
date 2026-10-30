@@ -383,6 +383,34 @@ interface.
   (`FizTrainPowerSupplyParser`); a vehicle with none - a freight wagon - has no power supply
   component, which stands for the original's zero nominal voltage.
 
+* **An emergency stop fills the cylinders slower than UIC 540 gives.** At emergency the
+  distributors fill them to 95% in 5.1-6.3 s (EU07, EP07, ET22, SU45, SN61; P setting), where
+  UIC 540 gives 3-5 s (`test_zzz_braking_*.gd`, which logs the time). The delay times of the data
+  (`BDelay1-4`) are no help: the Mover keeps them as a table no valve reads (`Mover.cpp:9001-9007`).
+  Wrapper: kept, the Mover's valves as they are.
+* **A Traxx local brake brakes other under an AI than under a player.** The blending takes the
+  Traxx lever's own pneumatic share (`eim_localbrake`, integrated while the lever is held,
+  `Mover.cpp:7468-7486` there) only when a human drives (`DynObj.cpp:3287`) and zeroes it in every
+  vehicle otherwise, so one lever gives other cylinder pressures under the AI and a player.
+  Wrapper: not ported - the vehicle brakes alike whoever drives, the AI works the lever as a
+  player does (`MaszynaTrainsetBrakeBlending`).
+* **The blending reads the brake shoes' friction with its arguments swapped.** It takes each
+  vehicle's pneumatic force as `Nmax * GetFC(Nmax / (NAxles * NBpA), MED_Vref)`
+  (`DynObj.cpp:3369-3371`, `3512-3515`, `3581-3584`), but `TBrake::GetFC()` is `(Vel, N)`
+  (`hamulce.h:389`): the force per block goes in as the velocity and the reference velocity as the
+  force, so the force it shares out and the valve position it turns it into are off by the shoes'
+  friction curve. Wrapper: the force with the arguments in their places, as `BrakeForceP()` gives it
+  (`MaszynaMoverRailVehicleBrake::get_blending_force_at()`).
+* **The blending's full ED force is the last vehicle's, negative.** `FfulED` is assigned, not
+  summed, in the loop over the trainset (`DynObj.cpp:3379`), and kept `<= 0`; a series-shunted
+  vehicle's request above `eimc_p_Vh1` (`Fzad = min(LBR * FmaxED, FfulED)`, `DynObj.cpp:3424-3428`)
+  then asks for no braking at all. Wrapper: the trainset's sum, positive, as `FmaxED` beside it
+  (`MaszynaTrainsetBrakeBlending`).
+* **An MHZ_EN57 handle's local brake is its train brake's EP.** `LocalBrakeRatio()` gives the EP
+  braking of the train brake handle for an MHZ_EN57, not the local lever (`Mover.cpp:998-1010`), and
+  an induction motor's local valve takes only the blending (`Mover.cpp:4027-4028`): the local lever
+  of an EN57AL or EN57AKM brakes nothing. Wrapper: kept.
+
 ## Running gear (`vehicle/DynObj.cpp`, `world/TrkFoll.cpp`)
 
 * **The curve radius is measured over the axles and divided by the pivot spacing.** `ts.R =

@@ -255,7 +255,8 @@ func brake_sound(definition:MmdSoundSourceDefinition, key:StringName, events:Arr
 func running_sound(
         definition:MmdSoundSourceDefinition, key:StringName, locations:Dictionary, events:Array[SfxEvent]) -> void:
     var offsets:Array[Vector3] = [definition.offset]
-    var location_key:String = {"tractionmotor": "tractionmotors", "outernoise": "bogies"}.get(definition.label, "")
+    var location_key:String = {"tractionmotor": "tractionmotors", "tractionacmotor": "tractionmotors",
+            "outernoise": "bogies"}.get(definition.label, "")
     if location_key and locations[location_key]:
         offsets.clear()
         for location:float in locations[location_key]:
@@ -276,7 +277,7 @@ func running_sound(
         if definition.label == "outernoise":
             start_fraction = (randf_range(BOGIE_NOISE_ODD_START_MIN, BOGIE_NOISE_ODD_START_MAX) if index % 2
                     else randf_range(BOGIE_NOISE_EVEN_START_MIN, BOGIE_NOISE_EVEN_START_MAX))
-        elif definition.label == "tractionmotor" and location_key and locations[location_key]:
+        elif definition.label in ["tractionmotor", "tractionacmotor"] and location_key and locations[location_key]:
             start_fraction = randf()
         var emitter:Array[SfxEvent] = [event]
         MmdSoundEventBuilder.shape_emitter(emitter, definition, start_fraction)
@@ -347,6 +348,8 @@ func _running_formula(definition:MmdSoundSourceDefinition, event:SfxEvent, key:S
     match definition.label:
         "tractionmotor":
             _traction_motor(definition, event, key, ao, af, fo, ff, combined)
+        "tractionacmotor", "inverter":
+            _inverter(definition, event, key, ao, af, fo, ff)
         # DynObj.cpp:8081-8092, divisors from DynObj.cpp:5806
         "ventilator":
             var series:RailVehicleElectricSeriesEngine = _engine as RailVehicleElectricSeriesEngine
@@ -517,6 +520,25 @@ func _traction_motor(
     _tone(event, definition, key, "%s + %s * %s" % [fo,
             _n(definition.frequency_factor * _engine.get_transmission_ratio()
             * (COMBINED_REVOLUTIONS_NORMALIZER if combined else 1.0)), rotation], [rotation])
+
+
+## DynObj.cpp:8739-8793: an induction motor's inverters and the motors they drive, heard while the
+## inverters run - pitched by their frequency, as loud as the square root of the share of the force
+## the motors give, driving or braking; the motors only of a vehicle with power of its own
+## (DynObj.cpp:6144)
+func _inverter(
+        definition:MmdSoundSourceDefinition, event:SfxEvent, key:StringName, ao:String, af:String,
+        fo:String, ff:String) -> void:
+    var frequency:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_ENGINE_INVERTER_FREQUENCY)
+    var share:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_ENGINE_INVERTER_FORCE_SHARE)
+    var induction:bool = _engine != null and _engine.get_type() == RailVehicleEngine.ELECTRIC_INDUCTION_MOTOR
+    if not induction or (definition.label == "tractionacmotor" and _power <= 0.0):
+        _gate(event, _derive(StringName("%s_active" % key), "0.0", []))
+        return
+    _gate(event, _derive(StringName("%s_active" % key), "float(%s > 0.001)" % frequency, [frequency]))
+    _modulate(event, _derive(StringName("%s_gain" % key), "clamp(%s + %s * sqrt(abs(%s)), 0.0, 2.0)"
+            % [ao, af, share], [share]), SfxParameterModulation.Target.GAIN)
+    _tone(event, definition, key, "%s + %s * %s" % [fo, ff, frequency], [frequency])
 
 
 ## DynObj.cpp:8266-8290: a diesel's turbocharger, heard from the master controller position

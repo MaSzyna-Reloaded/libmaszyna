@@ -47,6 +47,12 @@ namespace godot {
             bool blending_velocity_correction = false;
             bool blending_load_correction = false;
             double blending_min_ed_brake_request = 0.0;
+            /* MED_FrEDFactor: how much of the ED force braking now the EP brake leaves out */
+            double blending_ed_force_factor = 1.0;
+            /* MED_FirstDelayED, MED_ScndDelayED: the delay before the ED brake comes in [s], and
+             * before it grows once it is in */
+            double blending_ed_first_delay = 0.0;
+            double blending_ed_next_delay = 0.0;
 
         public:
             MAKE_GS_NR(CouplerCheck, coupler_check);
@@ -60,5 +66,8 @@ namespace godot {
             MAKE_GS(bool, blending_velocity_correction);
             MAKE_GS(bool, blending_load_correction);
             MAKE_GS(double, blending_min_ed_brake_request);
+            MAKE_GS(double, blending_ed_force_factor);
+            MAKE_GS(double, blending_ed_first_delay);
+            MAKE_GS(double, blending_ed_next_delay);
     };
 } // namespace godot

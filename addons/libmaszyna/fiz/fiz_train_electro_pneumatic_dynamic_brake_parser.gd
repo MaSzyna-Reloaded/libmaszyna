@@ -13,8 +13,12 @@ class_name FizTrainElectroPneumaticDynamicBrakeParser
 ## EP_max_Vel=48`. Properties use their canonical public names directly.
 
 
+## The EP brake's fuse starts switched on, as the original's Mover has it (EpFuse, MOVER.h:1646) - no
+## FIZ key sets it; off, the ED/EP blending would ask no ED braking of the trainset (DynObj.cpp:3454)
 func create_node() -> RailVehicleElectroPneumaticDynamicBrake:
-    return MaszynaMoverRailVehicleElectroPneumaticDynamicBrake.new()
+    var node := MaszynaMoverRailVehicleElectroPneumaticDynamicBrake.new()
+    node.ep_brake_fuse = true
+    return node
 
 
 func parse(p: MaszynaParser, context: FizImportContext, prefix: String = "") -> void:
@@ -27,7 +31,7 @@ func parse(p: MaszynaParser, context: FizImportContext, prefix: String = "") -> 
     if prefix == "DCEMUED:":
         _apply_dcemued(kv, node)
     else:
-        _apply_blending(kv, node)
+        _apply_blending(kv, node, context)
 
 
 func _get_node(context: FizImportContext) -> RailVehicleElectroPneumaticDynamicBrake:
@@ -35,13 +39,14 @@ func _get_node(context: FizImportContext) -> RailVehicleElectroPneumaticDynamicB
     return node as RailVehicleElectroPneumaticDynamicBrake
 
 
-func _apply_blending(kv: Dictionary, node: RailVehicleElectroPneumaticDynamicBrake) -> void:
-    if kv.has("MED_Vmax"):
-        node.blending_max_velocity = FizLineUtil.get_float(kv, "MED_Vmax")
+## LoadFIZ_Blending (Mover.cpp:11740-11752): on the line, MED_Vmax and MED_Vref without a value
+## take the vehicle's Vmax (Param., read before it)
+func _apply_blending(kv: Dictionary, node: RailVehicleElectroPneumaticDynamicBrake, context: FizImportContext) -> void:
+    var max_velocity: float = context.controller.max_velocity if context.controller != null else 0.0
+    node.blending_max_velocity = FizLineUtil.get_float(kv, "MED_Vmax") if kv.has("MED_Vmax") else max_velocity
     if kv.has("MED_Vmin"):
         node.blending_min_velocity = FizLineUtil.get_float(kv, "MED_Vmin")
-    if kv.has("MED_Vref"):
-        node.blending_reference_velocity = FizLineUtil.get_float(kv, "MED_Vref")
+    node.blending_reference_velocity = FizLineUtil.get_float(kv, "MED_Vref") if kv.has("MED_Vref") else max_velocity
     if kv.has("MED_amax"):
         node.blending_max_deceleration = FizLineUtil.get_float(kv, "MED_amax")
     if kv.has("MED_EPVC"):
@@ -50,6 +55,12 @@ func _apply_blending(kv: Dictionary, node: RailVehicleElectroPneumaticDynamicBra
         node.blending_load_correction = FizLineUtil.get_bool(kv, "MED_Ncor")
     if kv.has("MED_MinBrakeReqED"):
         node.blending_min_ed_brake_request = FizLineUtil.get_float(kv, "MED_MinBrakeReqED")
+    if kv.has("MED_FrEDFactor"):
+        node.blending_ed_force_factor = FizLineUtil.get_float(kv, "MED_FrEDFactor")
+    if kv.has("MED_FirstDelayED"):
+        node.blending_ed_first_delay = FizLineUtil.get_float(kv, "MED_FirstDelayED")
+    if kv.has("MED_ScndDelayED"):
+        node.blending_ed_next_delay = FizLineUtil.get_float(kv, "MED_ScndDelayED")
 
 
 func _apply_dcemued(kv: Dictionary, node: RailVehicleElectroPneumaticDynamicBrake) -> void:

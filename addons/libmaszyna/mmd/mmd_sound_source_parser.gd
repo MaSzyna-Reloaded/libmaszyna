@@ -63,6 +63,8 @@ const _BARE_SINGLE_LABELS:Dictionary = {
     "springbrakeoff": true,
     # running sounds (DynObj.cpp:5710, 5801, 5916, 6123; Train.cpp:8571)
     "tractionmotor": true,
+    "tractionacmotor": true,
+    "inverter": true,
     "ventilator": true,
     "curve": true,
     "outernoise": true,
@@ -112,6 +114,8 @@ const _BARE_PARAMETERS:Dictionary = {
     "converter": [&"range"],
     "small-compressor": [&"range"],
     "tractionmotor": [&"range", &"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
+    "tractionacmotor": [&"range", &"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
+    "inverter": [&"range", &"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
     "ventilator": [&"range", &"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
     "curve": [&"range"],
     "outernoise": [&"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],

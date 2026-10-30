@@ -237,6 +237,8 @@ func apply_cntrl(kv: Dictionary, node: RailVehicleBrake, context: FizImportConte
         "automatic": node.cntrl_dynamic_brake_type = RailVehicleBrake.DYNAMIC_BRAKE_AUTOMATIC
     if kv.has("LocalBrakeTraxx"):
         node.cntrl_local_brake_traxx = FizLineUtil.get_bool(kv, "LocalBrakeTraxx")
+    if kv.has("SBD"):
+        node.cntrl_stop_brake_deceleration = FizLineUtil.get_float(kv, "SBD")
     if kv.has("ReleaseParkingBySpringBrake"):
         node.cntrl_release_parking_by_spring_brake = FizLineUtil.get_bool(kv, "ReleaseParkingBySpringBrake")
     if kv.has("ReleaseParkingBySpringBrakeWhenDoorIsOpen"):

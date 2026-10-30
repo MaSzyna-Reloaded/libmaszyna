@@ -206,9 +206,19 @@ drivermouseinput.cpp in it is in libreloaded's `TODO.md`.
   unmapped.
 * Shift+V/Ctrl+V (pantograph compressor) in cab 0 of the pantograph unit without
   `pantcompressor_sw` (`Train.cpp:2872`, `2915`).
-* Rest of TDynamicObject::Update's driver block (DynObj.cpp:3240-3400): the ED/PN brake force
-  split of an induction motor trainset, `EqvtPipePress = GetEPP()`, the unpowered-car copy of
-  MainCtrlPos/SpeedCtrl (DynObj.cpp:3272-3276).
+* Rest of TDynamicObject::Update's driver block (DynObj.cpp:3240-3604): `EqvtPipePress =
+  GetEPP()` (DynObj.cpp:3245) - not ported.
+* ED/EP blending (`MaszynaTrainsetBrakeBlending`, #310, #350), left out: the AI's `fMedAmax`
+  (`Driver.h:377`, set by the blending, DynObj.cpp:3395) - `maszyna_driver_braking.gd` reads
+  `MED_amax` instead, without the trainset's pneumatic limit and the rapid multiplier; the load
+  correction (`MED_Ncor`, read, used nowhere in the original either); the `MEDLOGS/` file.
+* `SplitEDPneumaticBrake` (original `cb4b6b9a`, 2026-05-03): a lever of its own for the ED brake,
+  the local lever then brakes an induction motor vehicle by the pneumatic brake directly
+  (Mover.cpp:4512-4520 there); the vendored Mover predates it.
+* Braking tests (`MaszynaBrakingTest`, #310) leave out: the hand brake of a vehicle with an
+  individual brake (DL2, EL16 - their train test passes with a note); the time the cylinders fill
+  in is only logged (the Mover's valves are slower than UIC 540, `MASZYNA_ORIGINAL_QUIRKS.md`). Each
+  test starts its vehicle from cold - one start for the three brakes would cut the run by two thirds.
 * Wheels turn at half speed: `MaszynaMoverRailVehicleWheels` adds `rad_to_deg(V*dt/D)`, the
   original `rad_to_deg(2*V*dt/D)` (DynObj.cpp:3780-3784 at df5a8a8);
   `test_rail_vehicle_wheel_angles.gd` checks only the front/rear ratio. Waiting for the operator.
@@ -234,9 +244,9 @@ drivermouseinput.cpp in it is in libreloaded's `TODO.md`.
 * MMD offsets of non-running sounds are used raw - not turned 180 degrees like the model
   (`MASZYNA_VEHICLE_FRAME`), so horns, compressor, brakes etc. sit mirrored (x, z). Running sounds
   convert (`MmdSoundBankInstancer._build_running_events()`).
-* Missing running sounds: `tractionacmotor:`/`inverter:`/`motorblower:` (`DynObj.cpp:5745-5800`,
-  `8012-8080`), `wheelflat:` (`4722`), `derail:` (`5910`), `transmission:` (`5822`), cab
-  `huntingnoise:` (`Train.cpp:8284`).
+* Missing running sounds (#507): `motorblower:` (`DynObj.cpp:5745-5800`,
+  `8012-8080`), `wheelflat:` (`4722`), `transmission:` (`5822`), cab `huntingnoise:`
+  (`Train.cpp:8284`).
 * Wiper sounds (`wiperfrompark:`, `wipertopark:`, `DynObj.cpp:4082-4099`) not played; the arm
   swing direction not checked in game.
 * Wheel clatter bump (`AccVert`, `DynObj.cpp:3533`, cab shake only).
@@ -579,7 +589,7 @@ is in libreloaded's `TODO.md`.
     `test_scenario_script_server.gd`.
   * *Asserts what it set* - keep only what a parser or `apply_config` turns into an effect:
     `test_train_controller_param_dimensions.gd`, `test_train_universal_controller.gd`,
-    `test_property_bindings.gd`, `test_train_ep_dynamic_brake_blending.gd`,
+    `test_property_bindings.gd`,
     `test_train_electric_engine_circuit.gd`, `test_train_engine_common.gd`,
     `test_train_brake_cntrl.gd`, `test_train_diesel_engine_mechanical.gd`,
     `test_train_controller_cntrl.gd`, `test_relay_list.gd`, `test_train_ai_hints.gd`,
@@ -618,8 +628,6 @@ is in libreloaded's `TODO.md`.
   after the key; green alone twice right after.
 * **EN57-702ra drives without the battery and the main switch** (report): not reproduced on the
   fixture; needs the operator's scenery and a probe of the ra/s/rb start state.
-* `test_train_electric_induction_engine.gd` fails 3 tests: `_powered_up_eim()` never closes the
-  line breaker.
 * Stary Jawor's eszelon at x10 runs ~20 km/h wanting 70 (controller jumps 0-7, `Ft` 0 half the
   time); at x1 it once stood 100 m short of E4 for ~17 s while 20 wagons released. The operator's
   stop with the local brake applied in full is not reproduced.

@@ -273,6 +273,10 @@ static func _static_init() -> void:
         # one event per location, suffixed with its index.
         # Traction motors, one per `tractionmotors:` location (DynObj.cpp:5710, 7933-8010)
         "tractionmotor": {"event_name": &"traction_motor", "controller": &"running"},
+        # An induction motor's motors as its inverters drive them, one per `tractionmotors:` location,
+        # and its inverters (DynObj.cpp:6144-6167, 6201-6205, 8739-8793)
+        "tractionacmotor": {"event_name": &"traction_ac_motor", "controller": &"running"},
+        "inverter": {"event_name": &"inverter", "controller": &"running"},
         # A diesel's turbocharger from the master controller position TurboPos: on (DynObj.cpp:6255-6259,
         # 8266-8290)
         "turbo": {"event_name": &"engine_turbo", "controller": &"running"},

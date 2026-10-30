@@ -31,6 +31,8 @@ const _LOCAL_BRAKE_FALLBACKS:Dictionary = {
 ## DynObj.cpp:5711, 6125; Train.cpp:8571)
 const _RUNNING_PLACEMENTS:Dictionary = {
     "tractionmotor": &"external",
+    "tractionacmotor": &"external",
+    "inverter": &"engine",
     "ventilator": &"engine",
     "curve": &"external",
     "outernoise": &"external",

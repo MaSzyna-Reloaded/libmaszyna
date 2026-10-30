@@ -24,6 +24,8 @@ namespace godot {
             static constexpr int DEFAULT_INVERTER_CONTROL_COUPLER_FLAG = 4;
 
         protected:
+            void _register_commands() override;
+            void _unregister_commands() override;
             /* The vehicle's Mover, taken when its simulation starts and dropped before it is freed */
             void _implementation_changed() override {
                 take_mover(
@@ -56,6 +58,31 @@ namespace godot {
             double get_force_full() const override;
             double get_field_current() const override;
             double get_motor_voltage() const override;
+
+            /* The ED/EP blending of an induction motor trainset (MaszynaTrainsetBrakeBlending) gives
+             * every vehicle on its control line its ED brake share and the holding brake with this
+             * command, p1 a Dictionary of the keys below (DynObj.cpp:3518-3525) */
+            static constexpr const char *ED_BRAKE_BLENDING_COMMAND = "ed_brake_blending";
+            /* The share of its ED brake force the vehicle brakes with, 0..1 (AnPos) */
+            static constexpr const char *BLENDING_ED_SHARE = "ed_share";
+            /* The holding brake of a standing trainset (ShuntMode) and whether it may let go
+             * (ShuntModeAllow) */
+            static constexpr const char *BLENDING_HOLDING = "holding";
+            static constexpr const char *BLENDING_HOLDING_ALLOWED = "holding_allowed";
+            /* The ED brake force the inverters give with all of them working [N]: 0 with one of them
+             * out (InvertersRatio) or without powered axles (DynObj.cpp:3373-3376) */
+            double get_ed_brake_force_available() const;
+            /* The frequency the inverters feed the motors at [Hz], 0 while they are off
+             * (InverterFrequency) - what the inverters' and the motors' sounds are pitched by */
+            double get_inverter_frequency() const;
+            /* The share of the available force the motors give now, -1..1, braking below 0
+             * (eimv_pr) - what the inverters' and the motors' sounds are as loud by */
+            double get_inverter_force_share() const;
+            /* The setpoint this vehicle's controller gives its trainset, -1..1, braking below */
+            double get_driven_setpoint() const;
+            bool get_holding_brake() const;
+            bool get_holding_brake_allowed() const;
+            void ed_brake_blending(const Dictionary &p_share);
 
         protected:
             void _apply_configuration() override;

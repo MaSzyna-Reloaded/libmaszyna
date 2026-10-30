@@ -13,6 +13,10 @@ namespace godot {
             /* What the owner's Mover model is configured with - the owner's own property */
             const Ref<MaszynaMoverEngineConfiguration> &configuration;
 
+            /* The controller's setpoint as the driven vehicle passes it on: eimic_real, full braking
+             * in the lowest position of a controller of type 2 (DynObj.cpp:3338-3342) */
+            static double _driven_setpoint(const TMoverParameters *p_mover);
+
         public:
             MaszynaMoverDriveUnit(
                     const MaszynaMoverComponent &p_owner, const Ref<MaszynaMoverEngineConfiguration> &p_configuration) :
@@ -50,6 +54,9 @@ namespace godot {
             double get_circuit_nmax_rpm() const;
             /* The power the EIM controller actually asks for, 0..1, braking below (eimic_real) */
             double get_eimic_real() const;
+            /* The setpoint the driven vehicle's controller gives its trainset, -1..1, braking below:
+             * what the ED/EP blending brakes by (DynObj.cpp:3338-3344) */
+            double get_driven_setpoint() const;
             void fill_config(Dictionary &p_config) const override;
             void fill_state(Dictionary &p_state) const override;
     };

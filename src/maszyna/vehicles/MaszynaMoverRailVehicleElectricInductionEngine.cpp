@@ -1,5 +1,6 @@
 #include "MaszynaMoverRailVehicleElectricInductionEngine.hpp"
 #include "maszyna/vehicles/MaszynaMoverBackend.hpp"
+#include "utils/Units.hpp"
 #include <algorithm>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -10,6 +11,22 @@ namespace godot {
                 &MaszynaMoverRailVehicleElectricInductionEngine::get_circuit_nmax_rpm);
         ClassDB::bind_method(
                 D_METHOD("get_eimic_real"), &MaszynaMoverRailVehicleElectricInductionEngine::get_eimic_real);
+        ClassDB::bind_method(
+                D_METHOD("get_ed_brake_force_available"),
+                &MaszynaMoverRailVehicleElectricInductionEngine::get_ed_brake_force_available);
+        ClassDB::bind_method(
+                D_METHOD("get_inverter_frequency"),
+                &MaszynaMoverRailVehicleElectricInductionEngine::get_inverter_frequency);
+        ClassDB::bind_method(
+                D_METHOD("get_inverter_force_share"),
+                &MaszynaMoverRailVehicleElectricInductionEngine::get_inverter_force_share);
+        ClassDB::bind_method(
+                D_METHOD("get_driven_setpoint"), &MaszynaMoverRailVehicleElectricInductionEngine::get_driven_setpoint);
+        ClassDB::bind_method(
+                D_METHOD("get_holding_brake"), &MaszynaMoverRailVehicleElectricInductionEngine::get_holding_brake);
+        ClassDB::bind_method(
+                D_METHOD("get_holding_brake_allowed"),
+                &MaszynaMoverRailVehicleElectricInductionEngine::get_holding_brake_allowed);
         ClassDB::bind_method(
                 D_METHOD("get_engine_configuration"),
                 &MaszynaMoverRailVehicleElectricInductionEngine::get_engine_configuration);
@@ -227,5 +244,60 @@ namespace godot {
 
     double MaszynaMoverRailVehicleElectricInductionEngine::get_eimic_real() const {
         return drive_unit_impl.get_eimic_real();
+    }
+
+    double MaszynaMoverRailVehicleElectricInductionEngine::get_ed_brake_force_available() const {
+        const TMoverParameters *mover = get_mover();
+        if (mover == nullptr || mover->InvertersRatio != 1.0 ||
+            mover->eimc[Maszyna::eimc_p_Fh] * mover->NPoweredAxles <= 0.0) {
+            return 0.0;
+        }
+        return mover->eimc[Maszyna::eimc_p_Fh] * Units::NEWTONS_PER_KILONEWTON;
+    }
+
+    double MaszynaMoverRailVehicleElectricInductionEngine::get_inverter_frequency() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr ? mover->InverterFrequency : 0.0;
+    }
+
+    double MaszynaMoverRailVehicleElectricInductionEngine::get_inverter_force_share() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr ? mover->eimv_pr : 0.0;
+    }
+
+    double MaszynaMoverRailVehicleElectricInductionEngine::get_driven_setpoint() const {
+        return drive_unit_impl.get_driven_setpoint();
+    }
+
+    bool MaszynaMoverRailVehicleElectricInductionEngine::get_holding_brake() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->ShuntMode;
+    }
+
+    bool MaszynaMoverRailVehicleElectricInductionEngine::get_holding_brake_allowed() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->ShuntModeAllow;
+    }
+
+    void MaszynaMoverRailVehicleElectricInductionEngine::_register_commands() {
+        RailVehicleElectricInductionEngine::_register_commands();
+        register_command(
+                ED_BRAKE_BLENDING_COMMAND,
+                callable_mp(this, &MaszynaMoverRailVehicleElectricInductionEngine::ed_brake_blending));
+    }
+
+    void MaszynaMoverRailVehicleElectricInductionEngine::_unregister_commands() {
+        RailVehicleElectricInductionEngine::_unregister_commands();
+        unregister_command(ED_BRAKE_BLENDING_COMMAND);
+    }
+
+    // Original engine: the ED share and the holding brake the driven vehicle wrote into every
+    // vehicle of its control line (DynObj.cpp:3518-3525)
+    void MaszynaMoverRailVehicleElectricInductionEngine::ed_brake_blending(const Dictionary &p_share) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        mover->AnPos = p_share.get(BLENDING_ED_SHARE, 0.0);
+        mover->ShuntMode = p_share.get(BLENDING_HOLDING, false);
+        mover->ShuntModeAllow = p_share.get(BLENDING_HOLDING_ALLOWED, false);
     }
 } // namespace godot

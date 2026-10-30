@@ -71,6 +71,7 @@ namespace godot {
 
     void MaszynaMoverVehicleServer::_on_vehicle_freed(const RID &p_vehicle) {
         diagnostics_velocity.erase(p_vehicle);
+        brake_blending.forget(p_vehicle);
     }
 
     /* The whole step of the vehicles on the Mover, in the phase order of the original's
@@ -160,6 +161,14 @@ namespace godot {
             rail_vehicles->vehicle_collect_current(p_vehicles[index], p_delta);
             controller->process_components(p_delta);
             rail_vehicles->vehicle_report_track_standing(p_vehicles[index]);
+        }
+        // the ED/EP brake blending of each induction motor trainset, once a frame as the original's
+        // TDynamicObject::Update() (DynObj.cpp:3314-3604): after every vehicle's components, the
+        // driven vehicle's controller among them (MaszynaMoverDriveUnit::process()), each vehicle
+        // taking its share for the next frame's steps
+        for (const Ref<VehicleController> &controller: p_controllers) {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): see stepping_advance()
+            brake_blending.process(static_cast<const RailVehicleController *>(controller.ptr()), p_delta);
         }
         if (diagnostics) {
             _check_velocity_jumps(p_vehicles, p_controllers, p_delta);

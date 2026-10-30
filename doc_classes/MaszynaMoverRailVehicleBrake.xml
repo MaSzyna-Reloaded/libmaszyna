@@ -9,6 +9,13 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="get_blending_force_at" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="velocity" type="float" />
+			<description>
+				The force of the brake with its cylinders at their full service pressure ([code]MaxBrakePress[0][/code]) at [param velocity] [km/h], in N - what the trainset's ED/EP blending shares out.
+			</description>
+		</method>
 		<method name="get_delay_setting" qualifiers="const">
 			<return type="int" />
 			<description>
@@ -69,10 +76,28 @@
 				The flow through the driver's brake valve into or out of the pipe ([code]dpMainValve[/code]).
 			</description>
 		</method>
+		<method name="get_max_brake_pressure_mass" qualifiers="const">
+			<return type="float" />
+			<description>
+				The mass the brake's pressure is rated for ([code]MaxBPMass[/code]), in kg; 0 without one.
+			</description>
+		</method>
 		<method name="get_operation_mode" qualifiers="const">
 			<return type="int" />
 			<description>
 				The operation mode the brake is set to, one bit of [member cntrl_brake_op_modes] ([code]BrakeOpModeFlag[/code]).
+			</description>
+		</method>
+		<method name="get_rapid_multiplier" qualifiers="const">
+			<return type="float" />
+			<description>
+				The brake's response multiplier at the delay setting in use: [member rapid_transfer] in P with R available, 1 otherwise.
+			</description>
+		</method>
+		<method name="get_time_controlled_local_brake" qualifiers="const">
+			<return type="float" />
+			<description>
+				The applied share of a time-controlled local brake lever - one that applies while it is held ([member cntrl_local_brake_traxx]) - 0-1 ([code]eim_localbrake[/code]).
 			</description>
 		</method>
 	</methods>
@@ -98,6 +123,10 @@
 		</member>
 		<member name="cntrl_local_brake_traxx" type="bool" setter="set_cntrl_local_brake_traxx" getter="get_cntrl_local_brake_traxx" default="false">
 			[code]Cntrl.LocalBrakeTraxx[/code]
+		</member>
+		<member name="cntrl_stop_brake_deceleration" type="float" setter="set_cntrl_stop_brake_deceleration" getter="get_cntrl_stop_brake_deceleration" default="0.0">
+			[code]Cntrl.SBD[/code]
+			The deceleration the holding brake keeps a standing induction motor trainset at, in m/s² ([code]StopBrakeDecc[/code]).
 		</member>
 		<member name="compressor_emergency_valve_area" type="float" setter="set_compressor_emergency_valve_area" getter="get_compressor_emergency_valve_area" default="0.0">
 			[code]Brake:EVArea[/code]

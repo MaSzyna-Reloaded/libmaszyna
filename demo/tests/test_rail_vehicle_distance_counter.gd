@@ -32,6 +32,10 @@ func before_each() -> void:
             MaszynaVehicleData.DriverType.DRIVER_HEAD)
     await step(2)
     train.send_command("battery", true)
+    # an inactive cab of a vehicle with InactiveCabFlag's emergency brake vents the pipe
+    # (Mover.cpp:4087), which its ED/EP blending answers with full service braking
+    # (DynObj.cpp:3420-3423): the cab is switched on
+    train.send_command("cab_activation", true)
     await step(2)
 
 
@@ -93,6 +97,11 @@ func test_off_once_the_train_has_run_its_own_length() -> void:
     var off:bool = await wait_simulated_until(func() -> bool: return _distance() < 0.0,
             length / absf(train.get_velocity()) + SWITCH_OFF_MARGIN, "the counter's switch-off at the train's length")
     if not off:
+        var brake:MaszynaMoverRailVehicleBrake = RailVehicleServer.vehicle_component_get(
+                train.get_rid(), RailVehicleComponentType.COMPONENT_BRAKES) as MaszynaMoverRailVehicleBrake
+        gut.p("velocity %.2f m/s, cylinders %.2f bar, AEIM %.2f, emergency valve %.4f" % [
+                train.get_velocity(), brake.get_air_pressure(), brake.get_local_aeim_position(),
+                brake.get_emergency_valve_flow()])
         return
     assert_signal_emit_count(master_controller, "distance_counter_cleared", 1)
     assert_false(train.get_state()["distance_counter_enabled"], "its lamp out")

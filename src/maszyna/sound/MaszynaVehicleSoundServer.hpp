@@ -107,6 +107,10 @@ namespace godot {
                 QUANTITY_ENGINE_FILL,
                 QUANTITY_ENGINE_DYNAMIC_BRAKE_ACTIVE,
                 QUANTITY_ENGINE_RESISTOR_FAN_ROTATION,
+                /* An induction motor's inverters: their frequency [Hz] and the motors' force share,
+                 * -1..1 (DynObj.cpp:8739-8793) */
+                QUANTITY_ENGINE_INVERTER_FREQUENCY,
+                QUANTITY_ENGINE_INVERTER_FORCE_SHARE,
                 QUANTITY_MOTOR_MOMENTUM,
                 QUANTITY_MASTER_CONTROLLER_POSITION,
                 QUANTITY_CAR_ENGINE_RUNNING,
