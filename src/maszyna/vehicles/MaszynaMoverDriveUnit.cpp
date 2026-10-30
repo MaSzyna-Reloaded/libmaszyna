@@ -91,6 +91,20 @@ namespace godot {
         return p_mover != nullptr ? p_mover->eimic_real : 0.0;
     }
 
+    double MaszynaMoverDriveUnit::_driven_setpoint(const TMoverParameters *p_mover) {
+        // the vendored Mover has no emergency positions of the controller (EIMCtrlMainEmergency,
+        // EIMCtrlEmergencyPositions()), so the lowest is 0
+        if (p_mover->EIMCtrlType == MaszynaMoverEngineConfiguration::EIM_CONTROL_TYPE_2 && p_mover->MainCtrlPos <= 0) {
+            return -1.0;
+        }
+        return p_mover->eimic_real;
+    }
+
+    double MaszynaMoverDriveUnit::get_driven_setpoint() const {
+        const TMoverParameters *p_mover = owner.get_mover();
+        return p_mover != nullptr ? _driven_setpoint(p_mover) : 0.0;
+    }
+
     bool MaszynaMoverDriveUnit::get_relay_novolt() const {
         TMoverParameters *p_mover = owner.get_mover();
         return p_mover != nullptr ? p_mover->NoVoltRelay : false;
@@ -253,10 +267,11 @@ namespace godot {
             !vehicles->vehicle_has_person_role(controller->get_rid(), VehiclePersonRole::VEHICLE_PERSON_ROLE_DRIVER)) {
             return;
         }
-        // Original engine: DynObj.cpp:3246-3283 - the driven vehicle turns the position of its
+        // Original engine: DynObj.cpp:3304-3343 - the driven vehicle turns the position of its
         // integrated controller into the power setpoint every step and passes it along the
         // trainset; without it eimic_real stays 0 and an induction motor never pulls. The
-        // train-wide ED/PN brake force split that follows it there is not ported (TODO.md).
+        // trainset's ED/EP brake blending that follows it there is a step of its own
+        // (MaszynaTrainsetBrakeBlending), which brakes by its setpoint (get_driven_setpoint()).
         const bool diesel = p_mover->EngineType == Maszyna::TEngineType::DieselEngine ||
                             p_mover->EngineType == Maszyna::TEngineType::DieselElectric;
         const bool induction = p_mover->EngineType == Maszyna::TEngineType::ElectricInductionMotor;
@@ -282,8 +297,8 @@ namespace godot {
                 p_mover->CheckSpeedCtrl(p_delta);
             }
             p_mover->eimic_real = std::min(p_mover->eimic, p_mover->eimicSpeedCtrl);
-            // the trainset gets traction only; braking is the ED/PN split's business
-            p_mover->SendCtrlToNext("EIMIC", std::max(0.0, p_mover->eimic_real), p_mover->CabActive);
+            // the trainset gets traction only; braking is the ED/EP blending's business
+            p_mover->SendCtrlToNext("EIMIC", std::max(0.0, _driven_setpoint(p_mover)), p_mover->CabActive);
         }
     }
 } // namespace godot

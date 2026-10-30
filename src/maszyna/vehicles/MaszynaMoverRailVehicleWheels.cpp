@@ -8,7 +8,9 @@ namespace godot {
         constexpr double AXLE_INERTIA_APPROXIMATION_FACTOR = 472.0;
     } // namespace
 
-    void MaszynaMoverRailVehicleWheels::_bind_methods() {}
+    void MaszynaMoverRailVehicleWheels::_bind_methods() {
+        ClassDB::bind_method(D_METHOD("get_axle_count"), &MaszynaMoverRailVehicleWheels::get_axle_count);
+    }
 
 
     void MaszynaMoverRailVehicleWheels::_apply_configuration() {
@@ -82,6 +84,11 @@ namespace godot {
     double MaszynaMoverRailVehicleWheels::get_rotation_acceleration_rps2() const {
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->nrot_eps : 0.0;
+    }
+
+    int MaszynaMoverRailVehicleWheels::get_axle_count() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr ? mover->NAxles : 0;
     }
 
     bool MaszynaMoverRailVehicleWheels::get_slipping() const {

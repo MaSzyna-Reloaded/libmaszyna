@@ -9,6 +9,18 @@
 	<tutorials>
 	</tutorials>
 	<members>
+		<member name="blending_ed_first_delay" type="float" setter="set_blending_ed_first_delay" getter="get_blending_ed_first_delay" default="0.0">
+			[code]Blending:MED_FirstDelayED[/code]
+			The delay before the ED brake comes in, in s.
+		</member>
+		<member name="blending_ed_force_factor" type="float" setter="set_blending_ed_force_factor" getter="get_blending_ed_force_factor" default="1.0">
+			[code]Blending:MED_FrEDFactor[/code]
+			How much of the ED force braking now the EP brake leaves out.
+		</member>
+		<member name="blending_ed_next_delay" type="float" setter="set_blending_ed_next_delay" getter="get_blending_ed_next_delay" default="0.0">
+			[code]Blending:MED_ScndDelayED[/code]
+			The delay before the ED brake grows once it is in, in s.
+		</member>
 		<member name="blending_load_correction" type="bool" setter="set_blending_load_correction" getter="get_blending_load_correction" default="false">
 			[code]Blending:MED_Ncor[/code]
 			Whether EP braking force is corrected for the effect of brake pad pressure on the friction coefficient.

@@ -2,6 +2,7 @@
 #include "cabin/Cabin3D.hpp"
 #include "maszyna/scenery/MaszynaTrackData.hpp"
 #include "maszyna/vehicles/MaszynaMoverRailVehicleBrake.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleElectricInductionEngine.hpp"
 #include "player/TrainSoundListener3D.hpp"
 #include "roads/RoadServer.hpp"
 #include "simulation/SimulationServer.hpp"
@@ -82,6 +83,8 @@ namespace godot {
                 "engine_fill",
                 "engine_dynamic_brake_active",
                 "engine_resistor_fan_rotation",
+                "engine_inverter_frequency",
+                "engine_inverter_force_share",
                 "motor_momentum",
                 "master_controller_position",
                 "car_engine_running",
@@ -211,6 +214,8 @@ namespace godot {
         BIND_ENUM_CONSTANT(QUANTITY_ENGINE_FILL);
         BIND_ENUM_CONSTANT(QUANTITY_ENGINE_DYNAMIC_BRAKE_ACTIVE);
         BIND_ENUM_CONSTANT(QUANTITY_ENGINE_RESISTOR_FAN_ROTATION);
+        BIND_ENUM_CONSTANT(QUANTITY_ENGINE_INVERTER_FREQUENCY);
+        BIND_ENUM_CONSTANT(QUANTITY_ENGINE_INVERTER_FORCE_SHARE);
         BIND_ENUM_CONSTANT(QUANTITY_MOTOR_MOMENTUM);
         BIND_ENUM_CONSTANT(QUANTITY_MASTER_CONTROLLER_POSITION);
         BIND_ENUM_CONSTANT(QUANTITY_CAR_ENGINE_RUNNING);
@@ -1067,6 +1072,16 @@ namespace godot {
                 const RailVehicleElectricSeriesEngine *series =
                         Object::cast_to<RailVehicleElectricSeriesEngine>(engine);
                 return series != nullptr ? series->get_resistor_fan_rotation() : 0.0;
+            }
+            case QUANTITY_ENGINE_INVERTER_FREQUENCY: {
+                const MaszynaMoverRailVehicleElectricInductionEngine *induction =
+                        Object::cast_to<MaszynaMoverRailVehicleElectricInductionEngine>(engine);
+                return induction != nullptr ? induction->get_inverter_frequency() : 0.0;
+            }
+            case QUANTITY_ENGINE_INVERTER_FORCE_SHARE: {
+                const MaszynaMoverRailVehicleElectricInductionEngine *induction =
+                        Object::cast_to<MaszynaMoverRailVehicleElectricInductionEngine>(engine);
+                return induction != nullptr ? induction->get_inverter_force_share() : 0.0;
             }
             case QUANTITY_MOTOR_MOMENTUM:
                 return p_entry.motor_momentum;

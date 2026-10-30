@@ -764,6 +764,22 @@ static func _static_init() -> void:
             "config_max_property": "",
             "mesh_path_field": "mesh_path",
         },
+        # The EP brake's fuse (ggEPFuseButton, Train.cpp:12261; OnCommand_epbrakecontroltoggle,
+        # Train.cpp:2378-2429): off, the EP brake and the ED/EP blending's ED brake are off too. A
+        # toggle gauge flips it; a push one (the Vectron's) only turns it on and springs back
+        "epbrake_bt": {
+            "widget_class": CabinButton,
+            "shape_from_button_type": true,
+            "push_controller_mode": CabinButton.ControllerMode.On,
+            "fixed_fields": {
+                "monostable": false,
+                "command": "switch_ep_fuse",
+                "state_property": "dcemued_ep_fuse",
+                "action": "ep_brake_control_toggle",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
         # Confirmed against the original engine's own source (vehicle/Gauge.cpp:182,
         # `scale *= mul`, called from vehicle/Train.cpp's per-label gauge.Load(...) sites):
         # pressure-family gauge labels (brakepress/brakepressb, pipepress/pipepressb, scndpress,
@@ -2729,6 +2745,9 @@ static func resolve_fields(label:String, button_type:CabinButton.ButtonType, veh
             if push:
                 fields["state_property"] = ""
                 fields["value_rest"] = entry.get("push_value_rest", 0.0)
+                # a push that only turns its function on, never off on its release
+                if entry.has("push_controller_mode"):
+                    fields["controller_mode"] = entry["push_controller_mode"]
         # A switch whose kind is the vehicle's rather than the gauge's: the pantograph switches
         # spring back when the vehicle's pantograph switches are impulse ones (PantSwitchType,
         # Train.cpp:3170)

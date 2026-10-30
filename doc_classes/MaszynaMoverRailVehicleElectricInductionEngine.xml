@@ -15,10 +15,46 @@
 				The engine's highest speed [rpm] ([code]nmax[/code]).
 			</description>
 		</method>
+		<method name="get_driven_setpoint" qualifiers="const">
+			<return type="float" />
+			<description>
+				The setpoint this vehicle's controller gives its trainset, -1-1, braking below 0: [method get_eimic_real], full braking in the lowest position of a controller of type 2. The ED/EP blending brakes by it.
+			</description>
+		</method>
+		<method name="get_ed_brake_force_available" qualifiers="const">
+			<return type="float" />
+			<description>
+				The ED brake force the inverters give with all of them working, in N; 0 with one of them out or without powered axles.
+			</description>
+		</method>
 		<method name="get_eimic_real" qualifiers="const">
 			<return type="float" />
 			<description>
 				The traction an EIM controller actually asks for, -1-1 ([code]eimic_real[/code]).
+			</description>
+		</method>
+		<method name="get_holding_brake" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the holding brake of a standing trainset holds the vehicle ([code]ShuntMode[/code]).
+			</description>
+		</method>
+		<method name="get_holding_brake_allowed" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the holding brake may let go ([code]ShuntModeAllow[/code]).
+			</description>
+		</method>
+		<method name="get_inverter_force_share" qualifiers="const">
+			<return type="float" />
+			<description>
+				The share of the available force the motors give now, -1-1, braking below 0 ([code]eimv_pr[/code]) - what the inverters' and the motors' sounds are as loud by.
+			</description>
+		</method>
+		<method name="get_inverter_frequency" qualifiers="const">
+			<return type="float" />
+			<description>
+				The frequency the inverters feed the motors at [Hz], 0 while they are off ([code]InverterFrequency[/code]) - what the inverters' and the motors' sounds are pitched by.
 			</description>
 		</method>
 	</methods>

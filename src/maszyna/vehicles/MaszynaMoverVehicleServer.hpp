@@ -1,5 +1,6 @@
 #pragma once
 #include "maszyna/maszyna-mover/McZapkie/MOVER.h"
+#include "maszyna/vehicles/MaszynaTrainsetBrakeBlending.hpp"
 #include "utils/RIDHash.hpp"
 #include "vehicles/base/VehicleImplementationServer.hpp"
 #include "vehicles/rail/RailVehicleController.hpp"
@@ -32,6 +33,8 @@ namespace godot {
             bool diagnostics = false;
             /* The velocity each vehicle had after the last step, for the kick diagnostics */
             RIDMap<double> diagnostics_velocity;
+            /* The ED/EP brake blending of the induction motor trainsets, stepped once a frame */
+            MaszynaTrainsetBrakeBlending brake_blending;
 
             /* Diagnostics: a velocity jump within one frame is a kick - with consistent track
              * movement it comes from the forces, typically a coupler reacting to an inconsistent

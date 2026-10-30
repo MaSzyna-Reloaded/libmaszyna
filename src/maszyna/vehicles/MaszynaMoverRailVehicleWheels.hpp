@@ -34,6 +34,8 @@ namespace godot {
             double get_rotation_acceleration_rps2() const override;
             bool get_slipping() const override;
             double get_flat() const override;
+            /* The vehicle's axles (NAxles), as the axle arrangement gives them */
+            int get_axle_count() const;
 
         protected:
             /* The wheels turned on by a step, from the vehicle's velocity and the powered axles'

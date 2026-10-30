@@ -35,6 +35,15 @@ namespace godot {
         BIND_PROPERTY(
                 MaszynaMoverRailVehicleElectroPneumaticDynamicBrake, Variant::FLOAT, blending_min_ed_brake_request,
                 "blending");
+        BIND_PROPERTY(
+                MaszynaMoverRailVehicleElectroPneumaticDynamicBrake, Variant::FLOAT, blending_ed_force_factor,
+                "blending");
+        BIND_PROPERTY(
+                MaszynaMoverRailVehicleElectroPneumaticDynamicBrake, Variant::FLOAT, blending_ed_first_delay,
+                "blending");
+        BIND_PROPERTY(
+                MaszynaMoverRailVehicleElectroPneumaticDynamicBrake, Variant::FLOAT, blending_ed_next_delay,
+                "blending");
     }
 
 
@@ -93,6 +102,9 @@ namespace godot {
         p_mover->MED_EPVC = get_blending_velocity_correction();
         p_mover->MED_Ncor = get_blending_load_correction();
         p_mover->MED_MinBrakeReqED = get_blending_min_ed_brake_request();
+        p_mover->MED_FrED_factor = get_blending_ed_force_factor();
+        p_mover->MED_ED_Delay1 = get_blending_ed_first_delay();
+        p_mover->MED_ED_Delay2 = get_blending_ed_next_delay();
     }
 
 

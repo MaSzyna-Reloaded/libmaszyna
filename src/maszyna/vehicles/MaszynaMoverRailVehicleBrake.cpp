@@ -1,5 +1,8 @@
 #include "MaszynaMoverRailVehicleBrake.hpp"
 #include "maszyna/vehicles/MaszynaMoverBackend.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleElectricInductionEngine.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleElectroPneumaticDynamicBrake.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleWheels.hpp"
 #include "utils/Units.hpp"
 #include "utils/UserSettings.hpp"
 #include "utils/utils.hpp"
@@ -19,6 +22,11 @@ namespace godot {
         constexpr double DEFAULT_CONTROL_PIPE_PRESSURE = 5.0;
         constexpr double CONTROL_PIPE_PRESSURE_JITTER = 0.001;
         constexpr double CONTROL_PIPE_PRESSURE_JITTER_RANGE = 10.0;
+        /* The ED/EP blending (DynObj.cpp:3535-3598): an EP share below it is no share, one above
+         * the vehicle's limit is held at this part of it, a valve position below this is none */
+        constexpr double EP_FORCE_MIN = 0.01;
+        constexpr double EP_LIMIT_MARGIN = 0.999;
+        constexpr double AEIM_POSITION_MIN = 0.009;
     } // namespace
 
     void MaszynaMoverRailVehicleBrake::_bind_methods() {
@@ -43,6 +51,14 @@ namespace godot {
                 D_METHOD("get_edb_cylinder_pressure"), &MaszynaMoverRailVehicleBrake::get_edb_cylinder_pressure);
         ClassDB::bind_method(D_METHOD("get_delay_setting"), &MaszynaMoverRailVehicleBrake::get_delay_setting);
         ClassDB::bind_method(D_METHOD("get_operation_mode"), &MaszynaMoverRailVehicleBrake::get_operation_mode);
+        ClassDB::bind_method(
+                D_METHOD("get_blending_force_at", "velocity"), &MaszynaMoverRailVehicleBrake::get_blending_force_at);
+        ClassDB::bind_method(
+                D_METHOD("get_max_brake_pressure_mass"), &MaszynaMoverRailVehicleBrake::get_max_brake_pressure_mass);
+        ClassDB::bind_method(D_METHOD("get_rapid_multiplier"), &MaszynaMoverRailVehicleBrake::get_rapid_multiplier);
+        ClassDB::bind_method(
+                D_METHOD("get_time_controlled_local_brake"),
+                &MaszynaMoverRailVehicleBrake::get_time_controlled_local_brake);
         BIND_ENUM_CONSTANT(BRAKE_METHOD_P10_BGU);
         BIND_ENUM_CONSTANT(BRAKE_METHOD_P10_BG);
         BIND_ENUM_CONSTANT(BRAKE_METHOD_D1);
@@ -133,6 +149,7 @@ namespace godot {
                 "NoHandle,Westinghouse,FV4a,M394,M254,FVE408,FVel6,D2,Knorr,FD1,BS2,testH,St113,MHZ_P,MHZ_T,MHZ_EN57,"
                 "MHZ_K5P,MHZ_K8P,MHZ_6P")
         BIND_PROPERTY(MaszynaMoverRailVehicleBrake, Variant::BOOL, cntrl_local_brake_traxx, "cntrl")
+        BIND_PROPERTY(MaszynaMoverRailVehicleBrake, Variant::FLOAT, cntrl_stop_brake_deceleration, "cntrl")
         BIND_PROPERTY_W_HINT(
                 MaszynaMoverRailVehicleBrake, Variant::INT, brake_method, "brake", PROPERTY_HINT_ENUM,
                 enum_hint(
@@ -418,6 +435,15 @@ namespace godot {
         if (p_mover->Hamulec && (p_mover->Hamulec->GetSoundFlag() & Maszyna::sf_Acc) != 0) {
             emit_signal(accelerator_activated_signal);
         }
+        // DynObj.cpp:3575-3578 - the EP velocity correction's clock, once the trainset blends
+        if (!blending_share.is_empty()) {
+            if (blending_share.get(BLENDING_ED_BRAKING, false)) {
+                ep_velocity_correction_time = 0.0;
+            } else {
+                ep_velocity_correction_time += p_delta;
+            }
+            _apply_blending_share();
+        }
     }
 
     bool MaszynaMoverRailVehicleBrake::get_alarm_chain_pulled() const {
@@ -572,6 +598,141 @@ namespace godot {
         return mover != nullptr ? mover->LocalBrakePosAEIM : 0.0;
     }
 
+    double MaszynaMoverRailVehicleBrake::get_blending_force_at(const double p_velocity) const {
+        // DynObj.cpp:3364-3372: Nmax * GetFC(Nmax / (NAxles * NBpA), MED_Vref) - the original hands
+        // GetFC(Vel, N) its arguments the other way round (MASZYNA_ORIGINAL_QUIRKS.md); BrakeForceP()
+        // is the same force with them in their places. It computes and changes nothing, but is not
+        // declared const.
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER_BRAKE(mover, 0.0);
+        return mover->BrakeForceP(mover->MaxBrakePress[0], p_velocity);
+    }
+
+    double MaszynaMoverRailVehicleBrake::get_max_brake_pressure_mass() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr ? mover->MBPM : 0.0;
+    }
+
+    double MaszynaMoverRailVehicleBrake::get_rapid_multiplier() const {
+        const TMoverParameters *mover = get_mover();
+        if (mover == nullptr) {
+            return 1.0;
+        }
+        constexpr int PASSENGER_AND_RAPID = Maszyna::bdelay_P + Maszyna::bdelay_R;
+        const bool rapid_available = (mover->BrakeDelays & PASSENGER_AND_RAPID) == PASSENGER_AND_RAPID;
+        return rapid_available && (mover->BrakeDelayFlag & Maszyna::bdelay_P) != 0 ? mover->RapidMult : 1.0;
+    }
+
+    double MaszynaMoverRailVehicleBrake::get_time_controlled_local_brake() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr ? mover->eim_localbrake : 0.0;
+    }
+
+    void MaszynaMoverRailVehicleBrake::_register_commands() {
+        RailVehicleBrake::_register_commands();
+        register_command(
+                EP_BRAKE_BLENDING_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleBrake::ep_brake_blending));
+    }
+
+    void MaszynaMoverRailVehicleBrake::_unregister_commands() {
+        RailVehicleBrake::_unregister_commands();
+        unregister_command(EP_BRAKE_BLENDING_COMMAND);
+    }
+
+    // Original engine: the EP share of the ED/EP blending, which the driven vehicle wrote into every
+    // vehicle of its control line (DynObj.cpp:3504-3603). Here each vehicle takes the trainset's
+    // numbers and works its own share out: the force its axles are asked for, held at eped times
+    // its mass less the ED force it brakes with itself, turned into the position of its local
+    // valve (LocalBrakePosAEIM, Mover.cpp:4025-4028).
+    void MaszynaMoverRailVehicleBrake::ep_brake_blending(const Dictionary &p_share) {
+        blending_share = p_share.duplicate();
+        if (p_share.get(BLENDING_ED_BRAKING, false)) {
+            ep_velocity_correction_time = 0.0;
+        }
+        _apply_blending_share();
+    }
+
+    void MaszynaMoverRailVehicleBrake::_apply_blending_share() {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER_BRAKE(mover);
+        const double force_per_axle = blending_share.get(BLENDING_FORCE_PER_AXLE, 0.0);
+        const double force_extra = blending_share.get(BLENDING_FORCE_EXTRA, 0.0);
+        const double time_controlled_local_brake = blending_share.get(BLENDING_TIME_CONTROLLED_LOCAL_BRAKE, 0.0);
+
+        // the engine's ED/EP ratio and the ED force it brakes with now; a vehicle without an
+        // induction motor, a trailer, keeps the Mover's default (Mover.cpp:497) and brakes with none
+        double ed_ep_ratio = MaszynaMoverRailVehicleElectricInductionEngine::DEFAULT_ELECTRODYNAMIC_EP_RATIO;
+        double ed_force = 0.0;
+        const Ref<MaszynaMoverRailVehicleElectricInductionEngine> engine(
+                train_controller_node != nullptr
+                        ? train_controller_node->get_component(VehicleComponentType::COMPONENT_ENGINE)
+                        : Ref<VehicleComponent>());
+        if (engine.is_valid()) {
+            ed_ep_ratio = engine->get_electrodynamic_ep_ratio();
+            ed_force = std::min(engine->get_force_max(), 0.0) * Units::NEWTONS_PER_KILONEWTON;
+        }
+        const double mass = train_controller_node != nullptr ? train_controller_node->get_mass_total() : 0.0;
+        const Ref<MaszynaMoverRailVehicleWheels> wheels(
+                train_controller_node != nullptr
+                        ? train_controller_node->get_component(VehicleComponentType::COMPONENT_WHEELS)
+                        : Ref<VehicleComponent>());
+        const int axles = wheels.is_valid() ? wheels->get_axle_count() : 0;
+
+        // DynObj.cpp:3504-3565 - every vehicle the same per axle; one above its limit is held just
+        // under it, and the rest of the trainset takes over what it leaves (force_extra)
+        double force = (force_per_axle * axles) + force_extra;
+        if (force > EP_FORCE_MIN && force > (mass * ed_ep_ratio) + ed_force) {
+            force = std::max((mass * ed_ep_ratio * EP_LIMIT_MARGIN) + ed_force, 0.0);
+        }
+
+        // DynObj.cpp:3579-3584 - the force at full service pressure, at the vehicle's velocity
+        // while the EP velocity correction holds (MED_EPVC) or at its reference velocity
+        double reference_velocity = 0.0;
+        bool velocity_correction = false;
+        double min_velocity = 0.0;
+        double max_velocity = 0.0;
+        const Ref<MaszynaMoverRailVehicleElectroPneumaticDynamicBrake> blending(
+                train_controller_node != nullptr ? train_controller_node->get_component(
+                                                           static_cast<VehicleComponentType::Type>(
+                                                                   RailVehicleComponentType::COMPONENT_EP_ED_BRAKE))
+                                                 : Ref<VehicleComponent>());
+        if (blending.is_valid()) {
+            reference_velocity = blending->get_blending_reference_velocity();
+            velocity_correction = blending->get_blending_velocity_correction();
+            min_velocity = blending->get_blending_min_velocity();
+            max_velocity = blending->get_blending_max_velocity();
+        }
+        velocity_correction = velocity_correction &&
+                              (mover->MED_EPVC_Time < 0.0 || ep_velocity_correction_time < mover->MED_EPVC_Time);
+        // safe_clamp() (utilities.h:291): the bounds taken in either order
+        const double velocity =
+                velocity_correction && train_controller_node != nullptr
+                        ? std::clamp(
+                                  train_controller_node->get_speed(), std::min(min_velocity, max_velocity),
+                                  std::max(min_velocity, max_velocity))
+                        : reference_velocity;
+        const double full_force = get_blending_force_at(velocity);
+
+        // DynObj.cpp:3585-3598 - a position above the cylinder's spring and slack adjuster, which
+        // the valve has to overcome before the shoes touch
+        double position = full_force > 0.0 ? force / full_force : 0.0;
+        const double full_cylinder_force = mover->P2FTrans * mover->BrakeCylMult[0] * mover->MaxBrakePress[0];
+        if (position <= AEIM_POSITION_MIN) {
+            position = 0.0;
+        } else if (full_cylinder_force != 0.0) {
+            const double dead_share = ((mover->BrakeSlckAdj / mover->BrakeCylMult[0]) + mover->BrakeCylSpring) /
+                                      (mover->P2FTrans * mover->MaxBrakePress[0]);
+            position = dead_share + ((1.0 - dead_share) * position);
+        }
+        // DynObj.cpp:3599-3603 - a time-controlled local brake brakes with its lever's share as well;
+        // the original drops that share under an AI driver (DynObj.cpp:3345), which is not ported
+        if (mover->LocHandleTimeTraxx) {
+            mover->eim_localbrake = time_controlled_local_brake;
+            position = std::max(position, time_controlled_local_brake);
+        }
+        mover->LocalBrakePosAEIM = position;
+    }
+
     double MaszynaMoverRailVehicleBrake::get_edb_cylinder_pressure() const {
         const TMoverParameters *mover = get_mover();
         if (mover == nullptr || !mover->Hamulec) {
@@ -719,6 +880,7 @@ namespace godot {
         p_mover->LocalBrake = local_brake_type_map.at(get_cntrl_local_brake_type()); // LocalBrake
         p_mover->MBrake = get_cntrl_manual_brake_present();                          // ManualBrake
         p_mover->LocHandleTimeTraxx = get_cntrl_local_brake_traxx();                 // LocalBrakeTraxx
+        p_mover->StopBrakeDecc = get_cntrl_stop_brake_deceleration();                // SBD
         p_mover->DynamicBrakeType = get_cntrl_dynamic_brake_type();                  // DynamicBrake
         p_mover->ReleaseParkingBySpringBrake = get_cntrl_release_parking_by_spring_brake();
         p_mover->ReleaseParkingBySpringBrakeWhenDoorIsOpen = get_cntrl_release_parking_by_spring_brake_when_door_open();
