@@ -422,6 +422,7 @@ namespace godot {
             void instance_set_layer_mask(const RID &p_instance, uint32_t p_mask) override;
             void instance_set_visibility_range(const RID &p_instance, float p_begin, float p_end);
             void instance_set_material_overlay(const RID &p_instance, const Ref<Material> &p_material) override;
+            Ref<Material> instance_get_material_overlay(const RID &p_instance) const override;
             void instance_set_shader_parameter(
                     const RID &p_instance, const StringName &p_name, const Variant &p_value) override;
             /// The skins of the instance's replaceable materials (dynamic materials, by slot), swapped
