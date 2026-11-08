@@ -47,8 +47,13 @@ static var lua_importer = preload("res://addons/libmaszyna/scenery/maszyna_lua_i
 ## 59: the terrain files of `terrain` read (.txtf, .btf); 60: `heightmap_terrain` read; 61: a `model`
 ## node's `scale` clause read (MaszynaNodeModelImporter.import()); 62: tracks straightened as the
 ## original straightens them (maszyna_node_track_importer.gd, _straighten()); 63: a region file read
-## only where what it was made of is missing (compile(), maszyna_terrain_importer.gd)
-const CACHE_FORMAT_VERSION:int = 63
+## only where what it was made of is missing (compile(), maszyna_terrain_importer.gd); 64: the flat
+## faces facing up densified (MaszynaTrianglesImporter)
+const CACHE_FORMAT_VERSION:int = 64
+## Whether a scenery's big flat faces facing up are split for the snow's drifts
+## (MaszynaTrianglesImporter): a scenery compiled each way is cached apart
+const DENSIFY_SETTING:String = "maszyna/import/densify_flat_faces"
+const DENSIFY_DEFAULT:bool = false
 ## The root the scenery's nodes are packed under (_pack_objects())
 const PACKED_ROOT_NAME:String = "Scenery"
 const CACHE_DIRECTORY:String = "scenery_compiled"
@@ -570,7 +575,8 @@ static func _get_parameters_hash(parameters:Dictionary) -> String:
 
 static func _get_cache_path(source_path:String, parameters_hash:String) -> String:
     return (
-        "%s:%s:%s" % [CACHE_FORMAT_VERSION, source_path, parameters_hash]
+        "%s:%s:%s:%s" % [CACHE_FORMAT_VERSION, ProjectSettings.get_setting(DENSIFY_SETTING), source_path,
+                parameters_hash]
     ).md5_text() + ".res"
 
 
