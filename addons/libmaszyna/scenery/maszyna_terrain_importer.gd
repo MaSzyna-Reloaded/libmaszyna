@@ -31,7 +31,7 @@ static var _binary_cache:ResourceCache = ResourceCache.create(BINARY_CACHE_DIREC
 func import(p:MaszynaParser, context:MaszynaImporterContext) -> Array:
     var tokens:Array = p.get_tokens_until("endterrain")
     tokens.pop_back()
-    var scenery_dir:String = MaszynaGameDirectory.get_game_dir().path_join("scenery")
+    var scenery_dir:String = MaszynaGameDirectory.data_path_resolve(MaszynaSceneryProvider.SCENERY_DIRECTORY)
     var relocated:bool = not context.origin == Vector3.ZERO or not context.rotate == Vector3.ZERO
     var objects:Array = []
     for token:Variant in tokens:

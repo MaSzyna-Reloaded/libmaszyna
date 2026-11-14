@@ -171,7 +171,7 @@ func load_binary_terrain(path:String) -> void:
 static func get_scenario_region_file(scenario:String) -> String:
     if scenario == RAINSTED_SCENARIO:
         return ""
-    var scenery_dir:String = MaszynaGameDirectory.get_game_dir().path_join("scenery")
+    var scenery_dir:String = MaszynaGameDirectory.data_path_resolve(MaszynaSceneryProvider.SCENERY_DIRECTORY)
     var region_file:String = scenario.lstrip(RAINSTED_PREFIX).get_basename() + REGION_EXTENSION
     var path:String = scenery_dir.path_join(MaszynaDataPath.resolve(scenery_dir, region_file))
     return path if MaszynaSBTTerrainProvider.is_region(path) else ""
