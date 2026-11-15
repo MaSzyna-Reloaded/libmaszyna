@@ -209,7 +209,10 @@ func vehicle_search(vehicles:Array[VehicleData], query:String) -> Array[VehicleD
         return false)
 
 
-## A livery for each skin of the vehicle's index, named after the skin
+## A livery for each skin of the vehicle's index, named after the skin; its title, description and
+## authors those its index describes it by, as the original launcher shows them
+## (vehicle_picker.cpp:151-168): its name but "?", its operator, place and revision, the authors of
+## its texture and photos
 func livery_list(vehicle:VehicleInfo) -> Array[VehicleLivery]:
     var liveries:Array[VehicleLivery] = []
     var indexed:MaszynaVehiclesBank.Vehicle = _vehicles.get(vehicle.vehicle)
@@ -218,6 +221,19 @@ func livery_list(vehicle:VehicleInfo) -> Array[VehicleLivery]:
     for skin:MaszynaVehiclesBank.SkinSet in indexed.skins:
         var livery:VehicleLivery = VehicleLivery.new()
         livery.name = skin.name
+        livery.title = skin.title
+        var fields:PackedStringArray = skin.description
+        fields.resize(MaszynaVehiclesBank.SkinDescription.size())
+        livery.description = ", ".join(PackedStringArray([
+                fields[MaszynaVehiclesBank.SkinDescription.OPERATOR],
+                fields[MaszynaVehiclesBank.SkinDescription.LOCATION],
+                fields[MaszynaVehiclesBank.SkinDescription.REVISION_DATE],
+                fields[MaszynaVehiclesBank.SkinDescription.REVISION_COMPANY],
+        ].filter(func(field:String) -> bool: return not field == "")))
+        for author:String in [fields[MaszynaVehiclesBank.SkinDescription.TEXTURE_AUTHOR],
+                fields[MaszynaVehiclesBank.SkinDescription.PHOTO_AUTHOR]]:
+            if author and not author in livery.authors:
+                livery.authors.append(author)
         liveries.append(livery)
     return liveries
 
