@@ -6,6 +6,13 @@ extends MaszynaStartupTest
 ## there (Train.cpp:3150). Report reports#72: the hint to raise the pantograph showed O and P.
 
 const SCENERY:String = "startup_impuls_v1.scn"
+## A gesture's name for the followed steps the asserts report: CabinLogic.Gesture is C++'s, which
+## GDScript cannot list as it lists its own enums
+const GESTURE_NAMES:Dictionary[CabinLogic.Gesture, String] = {
+    CabinLogic.Gesture.PRESS: "PRESS",
+    CabinLogic.Gesture.INCREASE: "INCREASE",
+    CabinLogic.Gesture.DECREASE: "DECREASE",
+}
 const DRIVEN:String = "ed78-024a"
 ## Simulated seconds the driver is given to hint the pantograph
 const HINT_SECONDS:float = 30.0
@@ -38,7 +45,7 @@ func test_the_pantograph_is_raised_by_what_its_hint_shows() -> void:
         var entry:Dictionary = _entry(driver)
         if not entry:
             break
-        followed.append("%s: %s %s" % [entry["text"], entry["control"], CabinLogic.Gesture.keys()[entry["gesture"]]])
+        followed.append("%s: %s %s" % [entry["text"], entry["control"], GESTURE_NAMES[entry["gesture"]]])
         assert_has([MaszynaCabinPantographPresets.SELECTOR, MaszynaCabinPantographPresets.VALVES_LEVER],
                 entry["control"], "by the selector or the valves lever, not O or P: %s" % [followed])
         if not is_passing():
