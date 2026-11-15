@@ -20,8 +20,7 @@ const DESCRIPTION_PREFIX: String = "//"
 const UNKNOWN_FIELD: String = "?"
 ## The labels of the description's fields in a skin's search text, from the name on
 const DESCRIPTION_LABELS: PackedStringArray = ["n:", ":i:", ":d:", ":r:", ":c:", ":t:", ":p:"]
-## The revision date's field of a description and the date's part that holds the year
-const DESCRIPTION_DATE_FIELD: int = 4
+## The date's part of the revision date ("dd.mm.yyyy") that holds the year
 const DATE_YEAR_PART: int = 2
 ## A skin without a revision year
 const NO_YEAR: int = -1
@@ -70,6 +69,21 @@ const CATEGORY_CODES: Dictionary[String, Category] = {
 }
 
 
+## The places of a skin's description (vehicles_bank::parse_meta(), launcher/textures_scanner.cpp:
+## 146-160): the format's version, the vehicle's name, its operator, where it is kept, the date of
+## its revision, who revised it, who made the texture and who took its photos
+enum SkinDescription {
+    VERSION,
+    NAME,
+    OPERATOR,
+    LOCATION,
+    REVISION_DATE,
+    REVISION_COMPANY,
+    TEXTURE_AUTHOR,
+    PHOTO_AUTHOR,
+}
+
+
 class Vehicle:
     ## The vehicle's directory as a `dynamic` names it ("/dynamic/pkp/en57_v1")
     var data_path: String
@@ -99,6 +113,9 @@ class SkinSet:
     var title: String = ""
     ## The year of the description's revision date ("dd.mm.yyyy"); NO_YEAR without one
     var revision_year: int = NO_YEAR
+    ## The description's fields as written (SkinDescription), each without the spaces round it;
+    ## empty without a description
+    var description: PackedStringArray = []
     ## Every field of the description, lower case and labelled, for the search to look in
     ## (ui::skin_meta::search_lowered); empty without a description
     var search_text: String = ""
@@ -205,7 +222,9 @@ static func parse_skin(line: String, skin_name: String) -> SkinSet:
     skin.search_text = labelled.to_lower()
     var title: String = fields[1] if fields.size() > 1 else ""
     skin.title = "" if title == UNKNOWN_FIELD else title
-    var date: String = fields[DESCRIPTION_DATE_FIELD] if fields.size() > DESCRIPTION_DATE_FIELD else ""
+    for field: String in fields:
+        skin.description.append(field.strip_edges())
+    var date: String = fields[SkinDescription.REVISION_DATE] if fields.size() > SkinDescription.REVISION_DATE else ""
     var year: String = date.get_slice(".", DATE_YEAR_PART)
     if not date == UNKNOWN_FIELD and year.is_valid_int():
         skin.revision_year = year.to_int()

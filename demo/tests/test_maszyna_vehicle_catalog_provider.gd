@@ -140,3 +140,25 @@ func test_the_search_is_the_launchers_on_the_vehicles_skins() -> void:
     assert_eq(skins.call(VehicleCatalogServer.vehicle_search(vehicles, ">2010")), ["E186_241"] as Array[String])
     assert_eq(skins.call(VehicleCatalogServer.vehicle_search(vehicles, "146 |db |rail_polska")),
             ["146_226-6"] as Array[String])
+
+
+## The vehicle of the provider's index whose name ends with [param file_name]
+func _vehicle(file_name:String) -> VehicleInfo:
+    return VehicleCatalogServer.vehicle_list().filter(
+            func(info:VehicleInfo) -> bool: return info.vehicle.ends_with(file_name))[0]
+
+
+func test_a_livery_has_the_title_description_and_authors_its_index_gives() -> void:
+    var livery:VehicleLivery = VehicleCatalogServer.livery_list(_vehicle("f140ms"))[1]
+
+    assert_eq(livery.name, "E186_241")
+    assert_eq(livery.title, "Siemens ą")
+    assert_eq(livery.description, "E186-241, Łódź, 03.04.2015, Rail_Polska")
+    assert_eq(livery.authors, PackedStringArray(["Jan_K", "Ola"]))
+
+
+func test_a_livery_described_in_part_has_what_its_index_gives() -> void:
+    var livery:VehicleLivery = VehicleCatalogServer.livery_list(_vehicle("p160dc"))[0]
+
+    assert_eq(livery.title, "146-226")
+    assert_eq(livery.description, "DB, ?")
