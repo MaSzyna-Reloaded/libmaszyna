@@ -21,6 +21,9 @@ namespace godot {
             /// The vertices of the submodel of that geometry index, in its own frame - only they are
             /// read of the vertex chunk
             PackedVector3Array parse_submodel_positions(const Ref<FileAccess> &p_file, int p_index) const;
+            /// The whole file as it is stored, for a tool writing it back
+            /// (MaszynaE3DModelReader::read_complete()): nothing of it is read by the game
+            Dictionary parse_complete(const Ref<FileAccess> &p_file) const;
 
         protected:
             static void _bind_methods();
@@ -52,6 +55,8 @@ namespace godot {
             ChunkHeader _read_chunk_header(const Ref<FileAccess> &p_file) const;
             int u32s(uint32_t p_value) const;
             SubModelData _read_submodel(const Ref<FileAccess> &p_file, int p_chunk_size) const;
+            /* A submodel's record of p_record_size bytes as stored, every field and the bytes past them */
+            Dictionary _read_submodel_complete(const Ref<FileAccess> &p_file, int p_record_size) const;
             /* Where the vertex chunk is and how long a vertex in it is (VNT0, VNT2), 0 without one */
             struct VertexChunk {
                     uint64_t position = 0;
