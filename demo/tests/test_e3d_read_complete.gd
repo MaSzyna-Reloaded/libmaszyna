@@ -2,7 +2,7 @@ extends MaszynaGutTest
 
 ## A model's E3D file read whole for a tool writing it back (MaszynaE3DModelReader.read_complete()):
 ## its chunks cover the file byte for byte, every submodel with all its fields as stored - what the
-## game's read leaves out too - the vertices and indices given by their length alone (#462)
+## game's read leaves out too - every other chunk as its bytes, the vertices' and indices' too (#462)
 
 const MODEL:String = "res://tests/fixtures/models/sem/karzelki/ktmnb.e3d"
 const CHUNK_HEADER_SIZE:int = 8
@@ -23,10 +23,7 @@ func test_the_chunks_cover_the_file_byte_for_byte() -> void:
         size += CHUNK_HEADER_SIZE
         if chunk.has("submodels"):
             size += chunk["submodels"].size() * (SUB0_RECORD_SIZE if chunk["id"] == "SUB0" else SUB1_RECORD_SIZE)
-        elif chunk.has("length"):
-            size += int(chunk["length"])
-        else:
-            size += chunk["bytes"].size()
+        size += chunk["bytes"].size()
     size += complete.get("trailing", PackedByteArray()).size()
     assert_eq(size, FileAccess.get_file_as_bytes(ProjectSettings.globalize_path(MODEL)).size())
 
