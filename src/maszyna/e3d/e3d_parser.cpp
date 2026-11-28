@@ -306,25 +306,22 @@ namespace godot {
 
     namespace {
         /// A chunk of the complete read (parse_complete()): its id, and its submodels' records (SUB0,
-        /// SUB1), the length of its data of geometry (VNT*, IDX*), or its bytes
+        /// SUB1) or its bytes
         constexpr const char *COMPLETE_ID = "id";
         constexpr const char *COMPLETE_CHUNKS = "chunks";
         constexpr const char *COMPLETE_SUBMODELS = "submodels";
-        constexpr const char *COMPLETE_LENGTH = "length";
         constexpr const char *COMPLETE_BYTES = "bytes";
         constexpr const char *COMPLETE_TRAILING = "trailing";
-        constexpr const char *VERTEX_CHUNK_PREFIX = "VNT";
-        constexpr const char *INDEX_CHUNK_PREFIX = "IDX";
         constexpr int COLOR_COMPONENTS = 4;
-
-        PackedFloat32Array read_color(const Ref<FileAccess> &p_file) {
-            PackedFloat32Array color;
-            for (int component = 0; component < COLOR_COMPONENTS; component++) {
-                color.push_back(p_file->get_float());
-            }
-            return color;
-        }
     } // namespace
+
+    static PackedFloat32Array read_color(const Ref<FileAccess> &p_file) {
+        PackedFloat32Array color;
+        for (int component = 0; component < COLOR_COMPONENTS; component++) {
+            color.push_back(p_file->get_float());
+        }
+        return color;
+    }
 
     /* TSubModel::deserialize()'s fields in their order (Model3d.cpp:1873-1916), by their names
      * there: each as stored - the signed ones signed, the colours with their alpha, the cones as
@@ -366,8 +363,8 @@ namespace godot {
     }
 
     /* The file's chunks in its order, as stored: what the game skips too (parse()) - a submodel's
-     * every field, a chunk the game knows not as its bytes - but the vertices and indices, of which
-     * only the length is given: a tool keeps them in its own format */
+     * every field, a chunk the game knows not as its bytes - the vertices and indices too: a
+     * submodel's of points or lines are drawn of none of the game's geometry */
     Dictionary MaszynaE3DParser::parse_complete(const Ref<FileAccess> &p_file) const {
         Dictionary complete;
         const ChunkHeader root = _read_chunk_header(p_file);
@@ -375,8 +372,11 @@ namespace godot {
         Array chunks;
         const uint64_t end = p_file->get_position() + root.data_len;
         while (p_file->get_position() < end) {
+            const uint64_t header = p_file->get_position();
             const ChunkHeader chunk = _read_chunk_header(p_file);
             if (chunk.len < 8) {
+                // no chunk: what is left is the file's trailing bytes
+                p_file->seek(header);
                 break;
             }
             const uint64_t start = p_file->get_position();
@@ -389,8 +389,8 @@ namespace godot {
                     submodels.push_back(_read_submodel_complete(p_file, record_size));
                 }
                 entry[COMPLETE_SUBMODELS] = submodels;
-            } else if (chunk.id.begins_with(VERTEX_CHUNK_PREFIX) || chunk.id.begins_with(INDEX_CHUNK_PREFIX)) {
-                entry[COMPLETE_LENGTH] = chunk.data_len;
+                // what the chunk holds past its last whole record
+                entry[COMPLETE_BYTES] = p_file->get_buffer(chunk.data_len % record_size);
             } else {
                 entry[COMPLETE_BYTES] = p_file->get_buffer(chunk.data_len);
             }
