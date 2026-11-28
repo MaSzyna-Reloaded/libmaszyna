@@ -597,6 +597,26 @@ static func parse_cabin_kinds(abs_mmd_path:String, parameters:Dictionary) -> Arr
     return kinds
 
 
+## The MMD's words as entries, as the game reads them - its includes followed and their parameters put
+## in (_tokenize_file()): each label at the top level, out of a block, opens one with the words after
+## it up to the next; a block's words ("{ ... }") are its own. For a tool keeping what of a vehicle's
+## MMD it does not model itself
+static func parse_entries(abs_mmd_path:String, parameters:Dictionary) -> Array[PackedStringArray]:
+    var context := MmdImportContext.new()
+    var entries:Array[PackedStringArray] = []
+    var entry:PackedStringArray = []
+    var depth:int = 0
+    for token:String in _tokenize_file(abs_mmd_path, context, parameters):
+        if depth == 0 and token.ends_with(":") and entry:
+            entries.append(entry)
+            entry = PackedStringArray()
+        entry.append(token)
+        depth = maxi(0, depth + token.count("{") - token.count("}"))
+    if entry:
+        entries.append(entry)
+    return entries
+
+
 ## The MMD's top-level `loads:` block, as the cargo names it maps to their own models. A vehicle
 ## declares one entry per cargo it can carry (`logs: loads/eaos_vrz-99_logs`), and `passengers` is
 ## one of those entries - which is why the passenger model comes out of here too. 235 vehicles of
