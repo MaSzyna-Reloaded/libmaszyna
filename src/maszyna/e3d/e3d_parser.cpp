@@ -304,6 +304,108 @@ namespace godot {
         return MaszynaE3DModelBuilder::build(_parse_file(p_file, false, vertices));
     }
 
+    namespace {
+        /// A chunk of the complete read (parse_complete()): its id, and its submodels' records (SUB0,
+        /// SUB1), the length of its data of geometry (VNT*, IDX*), or its bytes
+        constexpr const char *COMPLETE_ID = "id";
+        constexpr const char *COMPLETE_CHUNKS = "chunks";
+        constexpr const char *COMPLETE_SUBMODELS = "submodels";
+        constexpr const char *COMPLETE_LENGTH = "length";
+        constexpr const char *COMPLETE_BYTES = "bytes";
+        constexpr const char *COMPLETE_TRAILING = "trailing";
+        constexpr const char *VERTEX_CHUNK_PREFIX = "VNT";
+        constexpr const char *INDEX_CHUNK_PREFIX = "IDX";
+        constexpr int COLOR_COMPONENTS = 4;
+
+        PackedFloat32Array read_color(const Ref<FileAccess> &p_file) {
+            PackedFloat32Array color;
+            for (int component = 0; component < COLOR_COMPONENTS; component++) {
+                color.push_back(p_file->get_float());
+            }
+            return color;
+        }
+    } // namespace
+
+    /* TSubModel::deserialize()'s fields in their order (Model3d.cpp:1873-1916), by their names
+     * there: each as stored - the signed ones signed, the colours with their alpha, the cones as
+     * cosines - and the bytes past the last one */
+    Dictionary MaszynaE3DParser::_read_submodel_complete(const Ref<FileAccess> &p_file, const int p_record_size) const {
+        Dictionary record;
+        record["iNext"] = u32s(p_file->get_32());
+        record["iChild"] = u32s(p_file->get_32());
+        record["eType"] = static_cast<int64_t>(p_file->get_32());
+        record["iName"] = u32s(p_file->get_32());
+        record["b_Anim"] = u32s(p_file->get_32());
+        record["iFlags"] = static_cast<int64_t>(p_file->get_32());
+        record["iMatrix"] = u32s(p_file->get_32());
+        record["iNumVerts"] = u32s(p_file->get_32());
+        record["iVboPtr"] = u32s(p_file->get_32());
+        record["iTexture"] = u32s(p_file->get_32());
+        record["fVisible"] = p_file->get_float();
+        record["fLight"] = p_file->get_float();
+        record["f4Ambient"] = read_color(p_file);
+        record["f4Diffuse"] = read_color(p_file);
+        record["f4Specular"] = read_color(p_file);
+        record["f4Emision"] = read_color(p_file);
+        record["fWireSize"] = p_file->get_float();
+        record["fSquareMaxDist"] = p_file->get_float();
+        record["fSquareMinDist"] = p_file->get_float();
+        record["fNearAttenStart"] = p_file->get_float();
+        record["fNearAttenEnd"] = p_file->get_float();
+        record["bUseNearAtten"] = static_cast<int64_t>(p_file->get_32());
+        record["iFarAttenDecay"] = static_cast<int64_t>(p_file->get_32());
+        record["fFarDecayRadius"] = p_file->get_float();
+        record["fCosFalloffAngle"] = p_file->get_float();
+        record["fCosHotspotAngle"] = p_file->get_float();
+        record["fCosViewAngle"] = p_file->get_float();
+        record["iNumIndices"] = static_cast<int64_t>(p_file->get_32());
+        record["iIndexPtr"] = static_cast<int64_t>(p_file->get_32());
+        record["fLightPower"] = p_file->get_float();
+        record[COMPLETE_BYTES] = p_file->get_buffer(p_record_size - SUBMODEL_READ_SIZE);
+        return record;
+    }
+
+    /* The file's chunks in its order, as stored: what the game skips too (parse()) - a submodel's
+     * every field, a chunk the game knows not as its bytes - but the vertices and indices, of which
+     * only the length is given: a tool keeps them in its own format */
+    Dictionary MaszynaE3DParser::parse_complete(const Ref<FileAccess> &p_file) const {
+        Dictionary complete;
+        const ChunkHeader root = _read_chunk_header(p_file);
+        complete[COMPLETE_ID] = root.id;
+        Array chunks;
+        const uint64_t end = p_file->get_position() + root.data_len;
+        while (p_file->get_position() < end) {
+            const ChunkHeader chunk = _read_chunk_header(p_file);
+            if (chunk.len < 8) {
+                break;
+            }
+            const uint64_t start = p_file->get_position();
+            Dictionary entry;
+            entry[COMPLETE_ID] = chunk.id;
+            if (chunk.id == "SUB0" || chunk.id == "SUB1") {
+                const int record_size = chunk.id == "SUB0" ? SUB0_SUBMODEL_SIZE : SUB1_SUBMODEL_SIZE;
+                Array submodels;
+                for (uint32_t record = 0; record < chunk.data_len / record_size; record++) {
+                    submodels.push_back(_read_submodel_complete(p_file, record_size));
+                }
+                entry[COMPLETE_SUBMODELS] = submodels;
+            } else if (chunk.id.begins_with(VERTEX_CHUNK_PREFIX) || chunk.id.begins_with(INDEX_CHUNK_PREFIX)) {
+                entry[COMPLETE_LENGTH] = chunk.data_len;
+            } else {
+                entry[COMPLETE_BYTES] = p_file->get_buffer(chunk.data_len);
+            }
+            chunks.push_back(entry);
+            p_file->seek(start + chunk.data_len);
+        }
+        complete[COMPLETE_CHUNKS] = chunks;
+        // whatever the file holds past its root chunk
+        if (p_file->get_position() < p_file->get_length()) {
+            complete[COMPLETE_TRAILING] =
+                    p_file->get_buffer(static_cast<int64_t>(p_file->get_length() - p_file->get_position()));
+        }
+        return complete;
+    }
+
     Ref<MaszynaE3DModelGeometry> MaszynaE3DParser::parse_geometry(const Ref<FileAccess> &p_file) const {
         VertexChunk vertices;
         std::vector<SubModelData> submodels = _parse_file(p_file, true, vertices);
