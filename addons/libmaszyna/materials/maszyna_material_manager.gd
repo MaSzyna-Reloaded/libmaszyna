@@ -291,9 +291,9 @@ func material_preload(
     files.materials.append(material)
     var max_size:int = _get_max_texture_size(max_texture_size)
     for texture_name:String in material.get_variant(season, weather).get_texture_paths():
-        var full_path:String = _get_texture_file(model_path, texture_name)
+        var full_path:String = texture_file_find(model_path, texture_name)
         if not full_path:
-            # named as the data names it: it is looked for in four places (_get_texture_file())
+            # named as the data names it: it is looked for in four places (texture_file_find())
             MaszynaFileIndexer.missing_file_add(texture_name, MaszynaFileIndexer.MASZYNA_FILE_TEXTURE)
             continue
         var texture_key:String = _get_texture_key(full_path, max_size)
@@ -470,7 +470,7 @@ func load_texture(
         return named
     if material_name.begins_with(GENERATED_TEXTURE_SCHEME):
         return _load_generated_texture(material_name)
-    var full_path:String = _get_texture_file(model_path, material_name)
+    var full_path:String = texture_file_find(model_path, material_name)
     if not full_path:
         MaszynaFileIndexer.missing_file_add(material_name, MaszynaFileIndexer.MASZYNA_FILE_TEXTURE)
         return UNKNOWN_TEXTURE
@@ -494,7 +494,7 @@ func is_material_translucent(material_name:String) -> bool:
         texture_name = variant.get_texture_path("tex1")
     if not ("@" in texture_name):
         return false
-    var full_path:String = _get_texture_file("", texture_name)
+    var full_path:String = texture_file_find("", texture_name)
     if not full_path:
         return false
     if _is_dds(full_path):
@@ -511,7 +511,7 @@ func get_material_texture_size(material_name:String) -> Vector2i:
     var texture_name:String = variant.get_texture_path("diffuse")
     if not texture_name:
         texture_name = variant.get_texture_path("tex1")
-    var full_path:String = _get_texture_file("", texture_name if texture_name else material_name)
+    var full_path:String = texture_file_find("", texture_name if texture_name else material_name)
     if not full_path:
         return Vector2i.ZERO
     if _is_dds(full_path):
@@ -591,8 +591,11 @@ func _load_generated_texture(texture_name:String) -> Texture2D:
     return PythonScreenServer.screen_get_texture(screen)
 
 
-## The texture's file in the game directory, empty when there is none
-func _get_texture_file(model_path:String, material_name:String) -> String:
+## The file a texture of this name is read of for a model of `model_path`, as the game looks for it -
+## of the model's path, of textures/ and the model's path, of the name alone, of textures/ and the
+## name, each in its default format first (Texture.cpp:1482-1504); empty when there is none. Whether
+## it is the vehicle's own file or the game's shared one is where it is
+func texture_file_find(model_path:String, material_name:String) -> String:
     # a texture's traits follow its name after a colon and are no part of the file's name:
     # "peronowe/krawedz_zolty2:#" is krawedz_zolty2.dds (Texture.cpp:1310-1318)
     var trait_position:int = material_name.rfind(":")
