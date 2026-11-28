@@ -9,6 +9,13 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="read_complete" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="path" type="String" />
+			<description>
+				Returns the whole [code].e3d[/code] file at [param path] as it is stored, for a tool writing it back; none of it is read by the game. [code]id[/code] is the file's chunk, [code]chunks[/code] its chunks in its order - each its [code]id[/code] and: a submodels chunk ([code]SUB0[/code], [code]SUB1[/code]) its [code]submodels[/code], each record's fields by their names in the original ([code]iFlags[/code], [code]f4Ambient[/code], [code]fCosFalloffAngle[/code]...) as stored and the bytes past them as [code]bytes[/code]; a vertex or index chunk ([code]VNT*[/code], [code]IDX*[/code]) its data's [code]length[/code]; any other its [code]bytes[/code]. [code]trailing[/code] holds what the file has past its chunk. Empty of a [code].t3d[/code] or of a file that cannot be opened.
+			</description>
+		</method>
 		<method name="read_description" qualifiers="static">
 			<return type="MaszynaE3DModel" />
 			<param index="0" name="path" type="String" />

@@ -37,6 +37,8 @@ namespace godot {
         ClassDB::bind_static_method(
                 "MaszynaE3DModelReader", D_METHOD("read_submodel_positions", "path", "index"),
                 &MaszynaE3DModelReader::read_submodel_positions);
+        ClassDB::bind_static_method(
+                "MaszynaE3DModelReader", D_METHOD("read_complete", "path"), &MaszynaE3DModelReader::read_complete);
     }
 
     Ref<MaszynaE3DModel> MaszynaE3DModelReader::read_model(const String &p_path) {
@@ -61,5 +63,19 @@ namespace godot {
                 p_path, [p_index](const auto &p_parser, const Ref<FileAccess> &p_file) {
                     return p_parser.parse_submodel_positions(p_file, p_index);
                 });
+    }
+    Dictionary MaszynaE3DModelReader::read_complete(const String &p_path) {
+        if (p_path.get_extension().to_lower() == "t3d") {
+            return {};
+        }
+        const Ref<FileAccess> file = FileAccess::open(p_path, FileAccess::ModeFlags::READ);
+        if (file.is_null()) {
+            UtilityFunctions::push_error("Failed to open model file: " + p_path);
+            return {};
+        }
+        MaszynaE3DParser *parser = memnew(MaszynaE3DParser);
+        Dictionary complete = parser->parse_complete(file);
+        memdelete(parser);
+        return complete;
     }
 } // namespace godot

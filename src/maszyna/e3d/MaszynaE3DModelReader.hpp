@@ -26,5 +26,8 @@ namespace godot {
             /* The vertices of the submodel of that geometry index (MaszynaE3DSubModel::geometry_index),
              * in its own frame */
             static PackedVector3Array read_submodel_positions(const String &p_path, int p_index);
+            /* The whole .e3d as it is stored, for a tool writing it back - none of it read by the game;
+             * empty of a .t3d or of none */
+            static Dictionary read_complete(const String &p_path);
     };
 } // namespace godot
