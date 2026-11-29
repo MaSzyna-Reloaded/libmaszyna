@@ -41,6 +41,10 @@ var _dashboard_light:Callable = _switch.bind(DASHBOARD_LIGHT)
 var _timetable_light:Callable = _switch.bind(TIMETABLE_LIGHT)
 var _instrument_light_type:InstrumentLightType
 var _cabin:RID
+## The channel of the vehicle's lights the cab light shines on - its end's (cab.<end>.level), none for a
+## cab of no end - and the level it was set to last
+var _channel:StringName = &""
+var _channel_level:float = -1.0
 
 
 func _init(instrument_light_type:InstrumentLightType) -> void:
@@ -53,6 +57,7 @@ func control_ids() -> Array[StringName]:
 
 func register(_vehicle_rid:RID, cabin:RID) -> void:
     _cabin = cabin
+    _channel = RailVehicleServer.cab_light_get_channel(RailVehicleServer.cabin_get_kind(cabin))
     CabinSystem.register_control(cabin, CAB_LIGHT, _cab_light)
     CabinSystem.register_control(cabin, CAB_LIGHT_DIM, _cab_light_dim)
     CabinSystem.register_control(cabin, INSTRUMENT_LIGHT, _instrument_light)
@@ -92,6 +97,10 @@ func _light(state:CabinState) -> void:
         level = ((DIMMED_LEVEL if state.get_value(CAB_LIGHT_DIM, false) else 1.0)
                 * (1.0 if power110 else LOW_VOLTAGE_LEVEL))
     CabinSystem.cabin_set_light_level(_cabin, level)
+    # the vehicle's light channel of its end, as the simulation sets its lamps'
+    if _channel and not level == _channel_level:
+        _channel_level = level
+        VehicleServer.light_channel_set_level(state.vehicle_rid, _channel, level)
     # the instrument, dashboard and timetable lights share the instrument light's power (Train.cpp:9562-9574)
     var light_power:bool = powered
     var instrument_light:bool = bool(state.get_value(INSTRUMENT_LIGHT, false))
