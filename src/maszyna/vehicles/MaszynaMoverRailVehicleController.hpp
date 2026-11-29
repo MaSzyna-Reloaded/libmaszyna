@@ -85,6 +85,11 @@ namespace godot {
              * their intensity */
             void _set_light_levels();
             void _set_light_level(const StringName &p_channel, double p_level, double &p_r_set);
+            /* The exhaust's channel and the level it was set to last (VehicleServer's emitter channels),
+             * none yet set: the smoke its diesel engine gives */
+            StringName exhaust_channel;
+            double exhaust_level = LIGHT_LEVEL_UNSET;
+            void _set_exhaust_level();
             /* The reverser sent to the joined vehicles after a cab activation (cab_activation()) */
             void _send_direction() const;
             static int _track_category(TrackServer::TrackTypeGroup p_group);

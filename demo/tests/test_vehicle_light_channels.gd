@@ -75,3 +75,13 @@ func test_the_cab_light_shines_on_its_ends_channel():
     assert_gt(_level(RailVehicleServer.cab_light_get_channel(FRONT_CAB)), 0.0)
     assert_eq(_level(RailVehicleServer.cab_light_get_channel(REAR_CAB)), -1.0, "the rear cab's untouched")
     lights.unregister()
+
+
+## A diesel's exhaust set by its engine on the vehicle's emitter channel - none while it stands still
+## and cold - and none of a vehicle of no diesel
+func test_a_diesels_exhaust_is_set_on_its_channel() -> void:
+    await step(2)
+    var exhaust:StringName = RailVehicleServer.exhaust_get_channel(0)
+    assert_true(VehicleServer.emitter_channel_get_levels(train.get_rid()).has(exhaust), "the SM42's diesel sets it")
+    assert_eq(float(VehicleServer.emitter_channel_get_levels(train.get_rid()).get(exhaust, -1.0)), 0.0,
+            "no smoke of an engine not running")
