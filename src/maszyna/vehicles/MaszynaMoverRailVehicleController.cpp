@@ -5,6 +5,7 @@
 #include "maszyna/vehicles/MaszynaMoverBackend.hpp"
 #include "maszyna/vehicles/MaszynaMoverCoupling.hpp"
 #include "vehicles/base/VehicleServer.hpp"
+#include "vehicles/rail/RailVehicleServer.hpp"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/core/math.hpp>
@@ -79,6 +80,9 @@ namespace godot {
      * Mover must not outlive the vehicle either way. */
     MaszynaMoverRailVehicleController::MaszynaMoverRailVehicleController() {
         set_implementation(MaszynaMoverVehicleServer::IMPLEMENTATION_NAME);
+        for (double &level: lamp_levels) {
+            level = LIGHT_LEVEL_UNSET;
+        }
     }
 
     MaszynaMoverRailVehicleController::~MaszynaMoverRailVehicleController() {
@@ -140,6 +144,13 @@ namespace godot {
     void MaszynaMoverRailVehicleController::_initialize_simulation() {
         MaszynaMoverVehicleServer *implementation = MaszynaMoverVehicleServer::get_instance();
         ERR_FAIL_NULL(implementation);
+        // the channels its lights shine on, as the core names them (RailVehicleServer)
+        if (const RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance(); rail_vehicles != nullptr) {
+            for (int index = 0; index < LAMP_COUNT; ++index) {
+                lamp_channels[index] = rail_vehicles->lamp_get_channel(LAMPS[index].end, LAMPS[index].type);
+            }
+            compartments_channel = rail_vehicles->interior_light_get_channel();
+        }
         // the vehicle used to be named by its node; what identifies one now is its vehicle id
         mover_vehicle = get_rid();
         mover_implementation = ObjectID(implementation->get_instance_id());
@@ -556,6 +567,63 @@ namespace godot {
             _consume_coupler_events();
             _consume_events();
             _consume_cabin_events();
+            _set_light_levels();
+        }
+    }
+
+    const MaszynaMoverRailVehicleController::Lamp MaszynaMoverRailVehicleController::LAMPS[] = {
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_UPPER, Maszyna::end::front,
+             Maszyna::light::headlight_upper},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_LEFT, Maszyna::end::front,
+             Maszyna::light::headlight_left},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT, Maszyna::end::front,
+             Maszyna::light::headlight_right},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT, Maszyna::end::front,
+             Maszyna::light::redmarker_left},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_REDMARKER_RIGHT, Maszyna::end::front,
+             Maszyna::light::redmarker_right},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_UPPER, Maszyna::end::rear,
+             Maszyna::light::headlight_upper},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_LEFT, Maszyna::end::rear,
+             Maszyna::light::headlight_left},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT, Maszyna::end::rear,
+             Maszyna::light::headlight_right},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT, Maszyna::end::rear,
+             Maszyna::light::redmarker_left},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_REDMARKER_RIGHT, Maszyna::end::rear,
+             Maszyna::light::redmarker_right},
+    };
+    const int MaszynaMoverRailVehicleController::LAMP_COUNT = static_cast<int>(std::size(LAMPS));
+
+    /* The lamps lit by their bits of the Mover - set by the vehicle's commands, by the lighting's
+     * preset along the trainset or by the driver - only on the low voltage (DynObj.cpp:1146, 1234),
+     * the headlights at their dimmed level while dimmed; the compartments' lights at their intensity,
+     * half on the battery's 24 V (Mover.cpp:2176) */
+    void MaszynaMoverRailVehicleController::_set_light_levels() {
+        const bool powered = mover->Power24vIsAvailable || mover->Power110vIsAvailable;
+        const Ref<RailVehicleLighting> lighting = get_component(VehicleComponentType::COMPONENT_LIGHTING);
+        const double headlight = lighting.is_valid() && lighting->get_headlights_dimmed()
+                                         ? lighting->get_head_light_dimmed_multiplier()
+                                         : 1.0;
+        for (int index = 0; index < LAMP_COUNT; ++index) {
+            const Lamp &lamp = LAMPS[index];
+            const bool head = lamp.type <= RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT;
+            const double on = head ? headlight : 1.0;
+            const bool lit = powered && (mover->iLights[lamp.mover_end] & lamp.mover_light) != 0;
+            _set_light_level(lamp_channels[index], lit ? on : 0.0, lamp_levels[index]);
+        }
+        _set_light_level(compartments_channel, mover->CompartmentLights.intensity, compartments_level);
+    }
+
+    /* A light's level set to the vehicle's channel when it is another than set last */
+    void MaszynaMoverRailVehicleController::_set_light_level(
+            const StringName &p_channel, const double p_level, double &p_r_set) {
+        if (p_level == p_r_set) {
+            return;
+        }
+        p_r_set = p_level;
+        if (VehicleServer *vehicles = VehicleServer::get_instance(); vehicles != nullptr) {
+            vehicles->light_channel_set_level(get_rid(), p_channel, p_level);
         }
     }
 
