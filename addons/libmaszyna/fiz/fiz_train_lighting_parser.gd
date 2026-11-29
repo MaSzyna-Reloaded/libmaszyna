@@ -17,6 +17,10 @@ const LIGHT_REAR_END_SIGNALS: int = 1 << 6
 const LIGHT_AUXILIARY_LEFT: int = 1 << 7
 const LIGHT_AUXILIARY_RIGHT: int = 1 << 8
 
+## The keys of Light: that are the lighting's - LMaxVoltage is the battery's, and a line of it alone
+## makes no lighting: a vehicle written without one keeps none
+const LIGHTING_KEYS: Array[String] = ["Light", "LGeneratorEngine", "AlterLight", "AlterLMaxVoltage"]
+
 ## Rows of the LightsList: table being read, and its declared Size= (LightsPosNo)
 var _lights_rows: Array[RailVehicleLightListItem] = []
 var _lights_size: int = 0
@@ -41,6 +45,12 @@ func _get_node(context: FizImportContext) -> RailVehicleLighting:
 
 
 func _parse_light(kv: Dictionary, context: FizImportContext) -> void:
+    # LMaxVoltage is the battery's nominal voltage, RailVehiclePowerSupply's - not a
+    # RailVehicleLighting property (FizTrainPowerSupplyParser)
+    if kv.has("LMaxVoltage"):
+        context.battery_voltage = FizLineUtil.get_float(kv, "LMaxVoltage")
+    if not LIGHTING_KEYS.any(func(key: String) -> bool: return kv.has(key)):
+        return
     var node := _get_node(context)
 
     if kv.has("Light"):
@@ -51,11 +61,6 @@ func _parse_light(kv: Dictionary, context: FizImportContext) -> void:
         node.light_alternative_source = FizTrainControllerParser.parse_power_source(FizLineUtil.get_string(kv, "AlterLight"))
     if kv.has("AlterLMaxVoltage"):
         node.light_alternative_max_voltage = FizLineUtil.get_float(kv, "AlterLMaxVoltage")
-
-    # LMaxVoltage is the battery's nominal voltage, RailVehiclePowerSupply's - not a
-    # RailVehicleLighting property (FizTrainPowerSupplyParser)
-    if kv.has("LMaxVoltage"):
-        context.battery_voltage = FizLineUtil.get_float(kv, "LMaxVoltage")
 
 
 func _parse_headlights(kv: Dictionary, context: FizImportContext) -> void:
