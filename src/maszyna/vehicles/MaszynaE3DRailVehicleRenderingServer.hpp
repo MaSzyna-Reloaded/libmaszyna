@@ -24,6 +24,8 @@ namespace godot {
         public:
             /* A door's submodels: itself and the two below it a folding door turns (DynObj.cpp:592-622) */
             static constexpr int DOOR_ELEMENTS = 3;
+            /* The lamps' submodels of a model: both ends' headlamps and red markers */
+            static constexpr int LAMP_SUBMODELS = 10;
 
         private:
             static MaszynaE3DRailVehicleRenderingServer *singleton;
@@ -121,7 +123,11 @@ namespace godot {
             static void _show_air_coupler(
                     const Visual &p_visual, const MaszynaVisual &p_maszyna, const String &p_name, bool p_on,
                     bool p_xon);
-            void _update_lights(const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna);
+            void _update_lights(const Visual &p_visual, MaszynaVisual &p_maszyna);
+            /* The light channels of the lamps by their submodels' bindings, and the compartments'
+             * lights' channel */
+            StringName light_state_channels[LAMP_SUBMODELS];
+            StringName interior_channel;
             void _update_smoke(const RID &p_vehicle, const Visual &p_visual) const;
             void _build_load(const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna);
             void _update_load(const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna);
