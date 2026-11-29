@@ -141,6 +141,7 @@ namespace godot {
                         LIGHT_STATE_BINDINGS[index].end, LIGHT_STATE_BINDINGS[index].type);
             }
             interior_channel = rail_vehicles->interior_light_get_channel();
+            exhaust_channel = rail_vehicles->exhaust_get_channel(0);
         }
         if (VehicleServer *vehicle_server = VehicleServer::get_instance(); vehicle_server != nullptr) {
             vehicle_server->connect(
@@ -395,7 +396,7 @@ namespace godot {
         ERR_FAIL_NULL(visual);
         ERR_FAIL_NULL(maszyna);
         _update_lights(*visual, *maszyna);
-        _update_smoke(p_vehicle, *visual);
+        _update_smoke(*visual);
         _update_interior_lights(p_vehicle, *visual, *maszyna);
     }
 
@@ -1006,64 +1007,21 @@ namespace godot {
         }
     }
 
-    /// Drives the particle emitters the model carries. The rate follows the original
-    /// (smoke_source::update(), particles.cpp:172-211) and the opacity its dizel_fill
-    /// (particles.cpp:330), but only for a diesel: the original runs these branches for every
-    /// engine type and reads the diesel-electric characteristic even on an electric. A vehicle
-    /// without a diesel engine gets the template's own rate, like a scenery chimney - the server
-    /// starts a vehicle's emitters silent, so even that has to be said.
-    void MaszynaE3DRailVehicleRenderingServer::_update_smoke(const RID &p_vehicle, const Visual &p_visual) const {
+    /// Drives the particle emitters the model carries at the exhaust's channel its diesel sets
+    /// (MaszynaMoverRailVehicleController::_set_exhaust_level(), particles.cpp:172-211, 330). A
+    /// vehicle without a diesel engine gets the template's own rate, like a scenery chimney - the
+    /// server starts a vehicle's emitters silent, so even that has to be said.
+    void MaszynaE3DRailVehicleRenderingServer::_update_smoke(const Visual &p_visual) const {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        const VehicleServer *vehicle_server = VehicleServer::get_instance();
-        const Ref<RailVehicleController> vehicle =
-                vehicle_server != nullptr
-                        ? Ref<RailVehicleController>(vehicle_server->vehicle_get_controller(p_vehicle))
-                        : Ref<RailVehicleController>();
-        if (models == nullptr || vehicle.is_null() || !p_visual.model.is_valid()) {
+        if (models == nullptr || !p_visual.model.is_valid()) {
             return;
         }
-        const Ref<RailVehicleEngine> engine =
-                component<RailVehicleEngine>(p_vehicle, VehicleComponentType::COMPONENT_ENGINE);
-        const Ref<RailVehicleDieselEngine> diesel_engine = engine;
-        const Ref<RailVehicleElectricEngine> electric_engine = engine;
-        const int engine_type = engine.is_valid() ? engine->get_type() : RailVehicleEngine::NONE;
-        if (engine_type != RailVehicleEngine::DIESEL && engine_type != RailVehicleEngine::DIESEL_ELECTRIC) {
-            models->instance_set_smoke_intensity(p_visual.model, 1.0);
-            return;
-        }
-        // particles.cpp:188-205
-        static constexpr double SPINUP_RATE = 4.0;
-        static constexpr double SMOKE_SCALE = 0.01;
-        static constexpr double LOAD_SCALE = 0.005;
-        static constexpr double RATE_SCALE = 0.02;
-        const double revolutions = engine->get_rpm_count(); // rev/s, as the Mover keeps enrot
-        const double max_rpm = diesel_engine.is_valid() ? diesel_engine->get_max_rpm() : 0.0;
-        const double power = engine->get_power(); // kW
-        const double current = electric_engine.is_valid() ? electric_engine->get_motor_current() : 0.0;
-        const double direction = static_cast<double>(vehicle->get_direction_absolute());
-
-        double intensity;
-        if (diesel_engine.is_valid() && diesel_engine->get_spinup()) {
-            intensity = revolutions / SPINUP_RATE * SMOKE_SCALE;
-        } else {
-            // The original compares rev/min against rev/s (particles.cpp:196), which leaves the
-            // deficit nearly constant and makes the rate track the engine power. Kept as it is:
-            // reading both in rev/min would stop a diesel from smoking at full revs, which is
-            // where it smokes most.
-            const double revolutions_deficit = (max_rpm - revolutions) / Units::SECONDS_PER_MINUTE;
-            const double load = power * LOAD_SCALE;
-            if (Math::is_zero_approx(direction) || Math::is_zero_approx(current)) {
-                intensity = revolutions_deficit * RATE_SCALE * load;
-            } else {
-                intensity = revolutions_deficit * (Math::sqrt(Math::abs(current)) * SMOKE_SCALE) * RATE_SCALE * load;
-            }
-        }
-        // dizel_fill scales the opacity of a newly born particle in the original
-        // (particles.cpp:330). Godot has no channel for that which does not also reach the
-        // particles already in the air, so it scales how many are born instead - the plume thins
-        // out rather than stepping down as a whole (see FINDINGS.md).
-        const double fill = CLAMP(diesel_engine.is_valid() ? diesel_engine->get_fill() : 0.0, 0.0, 1.0);
-        models->instance_set_smoke_intensity(p_visual.model, static_cast<float>(CLAMP(intensity, 0.0, 1.0) * fill));
+        // the exhaust as its engine sets its channel (the vehicle's controller); a vehicle of no
+        // exhaust channel - no diesel - smokes as its template does
+        const Variant level = p_visual.channels.get(exhaust_channel, Variant());
+        models->instance_set_smoke_intensity(
+                p_visual.model,
+                level.get_type() == Variant::NIL ? 1.0F : static_cast<float>(static_cast<double>(level)));
     }
 
     // Original engine: every low-poly cab is drawn, but in the view from inside the player's

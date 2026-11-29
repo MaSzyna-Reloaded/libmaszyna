@@ -128,7 +128,9 @@ namespace godot {
              * lights' channel */
             StringName light_state_channels[LAMP_SUBMODELS];
             StringName interior_channel;
-            void _update_smoke(const RID &p_vehicle, const Visual &p_visual) const;
+            /* The channel of the exhaust's smoke the vehicle's engine sets */
+            StringName exhaust_channel;
+            void _update_smoke(const Visual &p_visual) const;
             void _build_load(const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna);
             void _update_load(const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna);
             void _update_low_poly_cabs(const RID &p_vehicle, const Visual &p_visual) const;
