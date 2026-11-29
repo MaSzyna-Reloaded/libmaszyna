@@ -144,6 +144,20 @@ func vehicle_free(vehicle:RID) -> void:
         PersonServer.person_free(record.driver)
 
 
+## The vehicle's sound built anew of its MMD as it reads now, the vehicle and its simulation left as
+## they are: its sound players, built once it came within earshot (_build_sounds()), taken out - their
+## banks let go of as they leave the tree (MaszynaVehicleSoundServer) - and built again; one not built
+## yet waits for its turn as before
+func vehicle_sounds_rebuild(vehicle:RID) -> void:
+    var record:Vehicle = _vehicles.get(vehicle)
+    if not record or not record.sound_mount:
+        return
+    remove_child(record.sound_mount)
+    record.sound_mount.queue_free()
+    record.sound_mount = null
+    _build_sounds(vehicle)
+
+
 ## What the vehicle was created from
 func vehicle_get_dynamic(vehicle:RID) -> VehicleData:
     return _vehicles[vehicle].dynamic

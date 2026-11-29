@@ -175,6 +175,10 @@ func vehicle_free(vehicle:RID) -> void:
     MaszynaVehicleSystem.vehicle_free(vehicle)
 
 
+func vehicle_sounds_rebuild(vehicle:RID) -> void:
+    MaszynaVehicleSystem.vehicle_sounds_rebuild(vehicle)
+
+
 func vehicle_get_data(vehicle:RID) -> VehicleData:
     return MaszynaVehicleSystem.vehicle_get_dynamic(vehicle)
 
