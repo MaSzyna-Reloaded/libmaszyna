@@ -151,6 +151,27 @@ func test_vehicles_of_one_type_have_their_own_sound_built_within_earshot() -> vo
     assert_eq(_sound_players().size(), 0, "the sound goes with its vehicle")
 
 
+## A vehicle's sound built anew of its MMD (vehicle_sounds_rebuild()): its players of before gone, as
+## many built again, the vehicle left as it is; one of no sound built yet not built ahead of its turn
+func test_a_vehicles_sound_is_built_anew_of_its_mmd() -> void:
+    var vehicle:RID = await _create("system_test_0")
+    MaszynaVehicleSystem.vehicle_sounds_rebuild(vehicle)
+    assert_eq(_sound_players().size(), 0, "not built ahead of the listener coming near")
+    var player:Player = PLAYER_SCENE.instantiate()
+    add_child_autoqfree(player)
+    await wait_until(func() -> bool: return _sound_players().size() == PLAYERS_PER_VEHICLE, SOUND_TIMEOUT)
+    var before:Array[Node] = _sound_players()
+
+    MaszynaVehicleSystem.vehicle_sounds_rebuild(vehicle)
+    await wait_idle_frames(2)
+
+    var after:Array[Node] = _sound_players()
+    assert_eq(after.size(), PLAYERS_PER_VEHICLE, "as many players built again")
+    for sound_player:Node in after:
+        assert_false(sound_player in before, "a player of its own anew")
+    assert_true(VehicleServer.vehicle_exists(vehicle), "the vehicle left as it is")
+
+
 ## The sound players the system has built, for whatever vehicles
 func _sound_players() -> Array[Node]:
     return MaszynaVehicleSystem.find_children("", "SfxPlayer3D", true, false)
