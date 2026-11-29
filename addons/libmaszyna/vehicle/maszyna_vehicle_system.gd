@@ -42,9 +42,10 @@ class Vehicle:
 ## A mirror's glass is a submodel with nothing under it, named after a mirror - the data marks
 ## mirrors by name only: dynamic/pkp/elf_v1 "zwierciadlo", dynamic/pkp/impuls_v1 "szybka_lusterko_l"
 const MIRROR_GLASS_NAME_PARTS:Array[String] = ["zwierciad", "luster", "lustr"]
-## Whether the mirror glass reflects the scene (PlanarMirror3D)
+## Whether the mirror glass reflects the scene (PlanarMirror3D) - off by default: still experimental,
+## and a scene render per mirror in view
 const REAL_MIRRORS_SETTING:StringName = &"maszyna/rendering/real_mirrors"
-const REAL_MIRRORS_DEFAULT:bool = true
+const REAL_MIRRORS_DEFAULT:bool = false
 ## Original engine: where a moving car keeps across its road (TDynamicObject::Init(),
 ## DynObj.cpp:2310-2327) - in the middle of a road narrower than 3.5 m; else 0.75 m off the centre
 ## line when its lane leaves more than 1.5 m free, in the middle of its lane when more than 0.1 m,
