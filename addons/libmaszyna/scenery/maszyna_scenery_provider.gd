@@ -73,6 +73,16 @@ static var _file_in_parse:String = ""
 
 
 static var _file_in_parse_mutex:Mutex = Mutex.new()
+
+
+## Whether the sceneries compiled are kept on disk and read back of it (ResourceCache.enabled): a
+## game by its player's setting
+static func set_cache_enabled(enabled:bool) -> void:
+    _cache.enabled = enabled
+
+
+static func is_cache_enabled() -> bool:
+    return _cache.enabled
 ## The files read so far in this parse that are parsed again - included with parameters, or small;
 ## grass.inc is included tens of thousands of times. Emptied as the parse ends
 static var _include_buffers:Dictionary[String, PackedByteArray] = {}

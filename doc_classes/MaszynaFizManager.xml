@@ -33,4 +33,9 @@
 			</description>
 		</method>
 	</methods>
+	<members>
+		<member name="cache_enabled" type="bool" setter="set_cache_enabled" getter="is_cache_enabled" default="true">
+			Whether the descriptions read are kept on disk and read back of it ([member ResourceCache.enabled]): a game switches it by its player's setting, a tool off when its reader gives what is not on disk yet.
+		</member>
+	</members>
 </class>

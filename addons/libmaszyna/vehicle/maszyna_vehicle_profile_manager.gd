@@ -29,6 +29,9 @@ const CACHE_DIRECTORY:String = "vehicle_profiles"
 const PROFILE_MEMORY_LIMIT:int = 900
 
 var _cache:ResourceCache = ResourceCache.create(CACHE_DIRECTORY)
+## Whether the profiles drawn are kept on disk and read back of it (ResourceCache.enabled)
+var cache_enabled:bool:
+    set = set_cache_enabled, get = is_cache_enabled
 ## The profiles in memory, least recently used first (a Dictionary keeps its insertion order)
 var _profiles:Dictionary[String, Texture2D] = {}
 var _viewport:SubViewport
@@ -62,6 +65,14 @@ func _on_data_unload_requested() -> void:
         _model.free()
         _model = null
         _attachments.clear()
+
+
+func set_cache_enabled(enabled:bool) -> void:
+    _cache.enabled = enabled
+
+
+func is_cache_enabled() -> bool:
+    return _cache.enabled
 
 
 func clear_cache() -> void:
