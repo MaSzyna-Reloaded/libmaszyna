@@ -133,6 +133,18 @@ func test_a_two_button_cab_closes_only_with_the_close_all_button() -> void:
     assert_false(bool(_state("doors_left_remote_open")), "the close-all button does")
 
 
+## Differs from the original: the close-all key without its button closes each side by its own
+func test_without_the_close_all_button_its_key_closes_both_sides_by_their_buttons() -> void:
+    var controls:Array[StringName] = [MaszynaCabinDoors.LEFT_OPEN, MaszynaCabinDoors.LEFT_CLOSE,
+            MaszynaCabinDoors.RIGHT_OPEN, MaszynaCabinDoors.RIGHT_CLOSE]
+    _doors_behaviour(front_cabin, controls)
+    await _click(front_cabin, MaszynaCabinDoors.LEFT_OPEN)
+    await _click(front_cabin, MaszynaCabinDoors.RIGHT_OPEN)
+    assert_true(bool(_state("doors_left_remote_open")) and bool(_state("doors_right_remote_open")), "both sides open")
+    await _click(front_cabin, MaszynaCabinDoors.ALL_CLOSE)
+    assert_false(bool(_state("doors_left_remote_open")) or bool(_state("doors_right_remote_open")), "both closed")
+
+
 func test_a_delayed_close_all_button_closes_on_its_release() -> void:
     var controls:Array[StringName] = [MaszynaCabinDoors.ALL_OPEN, MaszynaCabinDoors.ALL_CLOSE]
     _doors_behaviour(front_cabin, controls, CabinButton.ButtonType.PUSH_DELAYED)

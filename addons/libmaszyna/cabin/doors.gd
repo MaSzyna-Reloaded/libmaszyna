@@ -195,10 +195,16 @@ func _open_all(state:CabinState, action:StringName, _value:Variant) -> Variant:
 
 
 # Train.cpp:7630-7685 - a delayed button closes on its release
-func _close_all(state:CabinState, action:StringName, _value:Variant) -> Variant:
+func _close_all(state:CabinState, action:StringName, value:Variant) -> Variant:
     var doors:RailVehicleDoors = state.vehicle_component(VehicleComponentType.COMPONENT_DOORS) as RailVehicleDoors
-    if not doors or not _driver_controlled(doors.close_method) or not _present[ALL_CLOSE]:
+    if not doors or not _driver_controlled(doors.close_method):
         return null
+    # differs from the original, where the key does nothing in a cab without the close-all button
+    # (ggDoorAllOffButton): it closes each side by the side's own close button or toggle - the
+    # driver's hints show this key whatever the cab, and an EN57AL's has only the per-side ones
+    if not _present[ALL_CLOSE]:
+        _close(state, action, value, RailVehicleController.SIDE_LEFT)
+        return _close(state, action, value, RailVehicleController.SIDE_RIGHT)
     var delayed:bool = _all_close_type == CabinButton.ButtonType.PUSH_DELAYED
     var released:bool = action == &"release"
     if not released and not action in [&"hold", &"toggle"]:
