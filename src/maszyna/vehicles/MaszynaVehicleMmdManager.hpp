@@ -58,6 +58,10 @@ namespace godot {
              * MaszynaVehicleMmdData, and the version of what it puts into it - raised whenever it
              * changes */
             void set_mmd_data_reader(const Callable &p_reader, int p_format_version);
+            /* Whether what is read is kept on disk and read back of it (ResourceCache.enabled): a game
+             * by its player's setting, off for a tool whose reader gives what is not on disk yet */
+            void set_cache_enabled(bool p_enabled);
+            bool is_cache_enabled() const;
             /* The MMD data of the type p_data_path/p_file_name in its skin p_livery - of the vehicle
              * p_vehicle_id when its MMD names the vehicle; null when the data cannot be read */
             Ref<Resource> load_mmd_data(

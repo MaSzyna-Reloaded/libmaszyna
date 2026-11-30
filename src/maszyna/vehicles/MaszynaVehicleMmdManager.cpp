@@ -20,6 +20,9 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("load_mmd_data", "data_path", "file_name", "livery", "vehicle_id"),
                 &MaszynaVehicleMmdManager::load_mmd_data);
+        ClassDB::bind_method(D_METHOD("set_cache_enabled", "enabled"), &MaszynaVehicleMmdManager::set_cache_enabled);
+        ClassDB::bind_method(D_METHOD("is_cache_enabled"), &MaszynaVehicleMmdManager::is_cache_enabled);
+        ADD_PROPERTY(PropertyInfo(Variant::BOOL, "cache_enabled"), "set_cache_enabled", "is_cache_enabled");
     }
 
     MaszynaVehicleMmdManager *MaszynaVehicleMmdManager::get_instance() {
@@ -34,6 +37,14 @@ namespace godot {
 
     MaszynaVehicleMmdManager::~MaszynaVehicleMmdManager() {
         singleton = nullptr;
+    }
+
+    void MaszynaVehicleMmdManager::set_cache_enabled(const bool p_enabled) {
+        cache->set_enabled(p_enabled);
+    }
+
+    bool MaszynaVehicleMmdManager::is_cache_enabled() const {
+        return cache->is_enabled();
     }
 
     bool MaszynaVehicleMmdManager::names_vehicle(const String &p_abs_mmd_path) const {
