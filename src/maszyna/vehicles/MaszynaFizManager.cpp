@@ -15,6 +15,9 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("load_description", "data_path", "fiz_filename"), &MaszynaFizManager::load_description);
         ClassDB::bind_method(D_METHOD("load_description_at", "fiz_path"), &MaszynaFizManager::load_description_at);
+        ClassDB::bind_method(D_METHOD("set_cache_enabled", "enabled"), &MaszynaFizManager::set_cache_enabled);
+        ClassDB::bind_method(D_METHOD("is_cache_enabled"), &MaszynaFizManager::is_cache_enabled);
+        ADD_PROPERTY(PropertyInfo(Variant::BOOL, "cache_enabled"), "set_cache_enabled", "is_cache_enabled");
     }
 
     MaszynaFizManager *MaszynaFizManager::get_instance() {
@@ -28,6 +31,14 @@ namespace godot {
 
     MaszynaFizManager::~MaszynaFizManager() {
         singleton = nullptr;
+    }
+
+    void MaszynaFizManager::set_cache_enabled(const bool p_enabled) {
+        cache->set_enabled(p_enabled);
+    }
+
+    bool MaszynaFizManager::is_cache_enabled() const {
+        return cache->is_enabled();
     }
 
     void MaszynaFizManager::set_description_reader(const Callable &p_reader, const int p_format_version) {

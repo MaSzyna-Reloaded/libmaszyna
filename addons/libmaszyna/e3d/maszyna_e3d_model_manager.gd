@@ -10,12 +10,25 @@ extends Node
 
 var _cache = ResourceCache.create("e3d")
 var _geometry_cache = ResourceCache.create("e3d_geometry")
+## Whether the models read are kept on disk and read back of it, their descriptions and their
+## geometry alike (ResourceCache.enabled): a game by its player's setting
+var cache_enabled:bool:
+    set = set_cache_enabled, get = is_cache_enabled
 
 
 ## MaszynaE3DRenderingServer loads the models of registered scenery placements through this, on the
 ## streaming's worker threads
 func _ready() -> void:
     MaszynaE3DRenderingServer.model_set_loader(load_model)
+
+
+func set_cache_enabled(enabled:bool) -> void:
+    _cache.enabled = enabled
+    _geometry_cache.enabled = enabled
+
+
+func is_cache_enabled() -> bool:
+    return _cache.enabled
 
 
 func clear_cache():

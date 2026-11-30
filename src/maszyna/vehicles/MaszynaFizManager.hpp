@@ -39,6 +39,10 @@ namespace godot {
             /* What reads a .fiz into its description: (fiz_path: String) -> VehicleController, and
              * the version of what it builds - raised whenever the parser changes it */
             void set_description_reader(const Callable &p_reader, int p_format_version);
+            /* Whether what is read is kept on disk and read back of it (ResourceCache.enabled): a game
+             * by its player's setting, off for a tool whose reader gives what is not on disk yet */
+            void set_cache_enabled(bool p_enabled);
+            bool is_cache_enabled() const;
             /* The vehicle the .fiz of p_data_path/p_fiz_filename in the game's data describes */
             Ref<VehicleController> load_description(const String &p_data_path, const String &p_fiz_filename);
             /* The vehicle the .fiz at p_fiz_path describes; null without a reader */
