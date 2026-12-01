@@ -68,13 +68,14 @@ var _build_queue:Array[RID] = []
 var _auto_rewident:MaszynaAutoRewident = null
 ## The vehicles' destination signs
 var destination_signs:MaszynaDestinationSigns = null
-## REAL_MIRRORS_SETTING as the vehicles' mirrors show it
-var _real_mirrors:bool = ProjectSettings.get_setting(REAL_MIRRORS_SETTING)
+## REAL_MIRRORS_SETTING as the vehicles' mirrors show it, read as the system enters the tree
+var _real_mirrors:bool = REAL_MIRRORS_DEFAULT
 
 
 ## The editor drives no vehicle and plays no sound: CabinSystem, MaszynaVehicleSoundServer and DriverServer's
 ## drivers are the game's
 func _ready() -> void:
+    _real_mirrors = ProjectSettings.get_setting(REAL_MIRRORS_SETTING)
     destination_signs = MaszynaDestinationSigns.new()
     _reads.task_finished.connect(_on_read_finished)
     RailVehicleRenderingServer.vehicle_model_built.connect(_on_vehicle_model_built)
