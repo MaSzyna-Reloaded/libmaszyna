@@ -1,19 +1,12 @@
 @tool
 extends Node
 
-static var UNKNOWN_MATERIAL = preload("res://addons/libmaszyna/materials/unknown.tres")
-static var UNKNOWN_TEXTURE = preload("res://addons/libmaszyna/materials/missing_texture.png")
 const DDSTextureLoader = preload("res://addons/libmaszyna/materials/dds_texture_loader.gd")
 ## A texture file's default extension, looked for first in every place (Global.szDefaultExt)
 const DEFAULT_TEXTURE_EXTENSION: String = ".dds"
 ## The extensions then looked for in each place, in the original's order (texture_manager::find_on_disk(),
 ## Texture.cpp:1503) - but .ktx and .tex, which Godot reads not and the game data has none of
 const TEXTURE_EXTENSIONS: Array[String] = [".dds", ".tga", ".png", ".bmp", ".jpg"]
-const COLORED_MATERIAL: Material = preload("res://addons/libmaszyna/e3d/colored.tres")
-## A free spotlight drawn as a point of a constant size on the screen (types/free_spotlight.gdshader)
-## and its glare (types/free_spotlight_glare.gdshader) as the next pass
-const FREE_SPOTLIGHT_MATERIAL: ShaderMaterial = preload("types/free_spotlight.tres")
-const FREE_SPOTLIGHT_GLARE_MATERIAL: ShaderMaterial = preload("types/free_spotlight_glare.tres")
 ## The original's glare texture (opengl33renderer.cpp:102)
 const FREE_SPOTLIGHT_GLARE_TEXTURE: String = "fx/lightglare"
 ## Whether free spotlights - signals, lamps - get that point and glare, as the original draws them
@@ -46,6 +39,16 @@ const TIMETABLE_KEY: String = "$timetable"
 ## The diffuse texture of the materials (MaszynaMaterialFactory)
 const ALBEDO_TEXTURE_PARAMETER: StringName = &"texture_albedo"
 
+## What a material and a texture that cannot be found are drawn with, and the material of a
+## submodel drawn in its own colour; loaded as the manager enters the tree (_enter_tree())
+var UNKNOWN_MATERIAL: StandardMaterial3D
+var UNKNOWN_TEXTURE: Texture2D
+var COLORED_MATERIAL: Material
+## A free spotlight drawn as a point of a constant size on the screen (types/free_spotlight.gdshader)
+## and its glare (types/free_spotlight_glare.gdshader) as the next pass; loaded as the manager enters
+## the tree (_enter_tree())
+var FREE_SPOTLIGHT_MATERIAL: ShaderMaterial
+var FREE_SPOTLIGHT_GLARE_MATERIAL: ShaderMaterial
 ## The point with its glare, shared by every free spotlight; drawn at no size while
 ## RAILWAY_LIGHTS_VISIBILITY_IMPROVED_SETTING is off
 var _free_spotlight_material: ShaderMaterial = null
@@ -139,6 +142,16 @@ class MaterialOptions:
         if not x == weather:
             weather = x
             _refresh_managed_materials()
+
+
+## The manager's own materials and texture, loaded as it enters the tree - not as its script is
+## loaded, with every autoload, before the project's shader globals their shaders read exist
+func _enter_tree() -> void:
+    UNKNOWN_MATERIAL = load("res://addons/libmaszyna/materials/unknown.tres")
+    UNKNOWN_TEXTURE = load("res://addons/libmaszyna/materials/missing_texture.png")
+    COLORED_MATERIAL = load("res://addons/libmaszyna/e3d/colored.tres")
+    FREE_SPOTLIGHT_MATERIAL = load("res://addons/libmaszyna/materials/types/free_spotlight.tres")
+    FREE_SPOTLIGHT_GLARE_MATERIAL = load("res://addons/libmaszyna/materials/types/free_spotlight_glare.tres")
 
 
 func _ready() -> void:

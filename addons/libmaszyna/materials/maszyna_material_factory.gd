@@ -62,129 +62,13 @@ const LEGACY_TEXTURE_BINDINGS: Dictionary[int, String] = {
     1: "normalmap",
 }
 
-var DEFAULT_SHADER:MaszynaShaderMeta = MaszynaShaderMeta.new(
-    _apply_default_material,
-    preload("res://addons/libmaszyna/materials/types/default.tres"),
-    TextureMap.new(["diffuse", "normalmap"]),
-)
-
-# mat_colored.frag - untextured, the color comes from "param_color:" or the submodel
-var COLORED_SHADER:MaszynaShaderMeta = MaszynaShaderMeta.new(
-    _apply_colored,
-    preload("res://addons/libmaszyna/materials/types/default.tres"),
-    TextureMap.new([]),
-)
-
-# mat_reflmap.frag - the alpha of the reflmap texture scales the reflection
-var REFLMAP_SHADER:MaszynaShaderMeta = MaszynaShaderMeta.new(
-    _apply_reflmap,
-    preload("./types/reflmap.tres"),
-    TextureMap.new(["diffuse", "reflmap"]),
-)
-
-var MATERIAL_SHADER_FACTORIES: Dictionary[String, MaszynaShaderMeta] = {
-    # mat_default.frag - the plain textured material
-    "default": DEFAULT_SHADER,
-    # mat_default_0/1/2.frag only include mat_colored, mat_default and mat_reflmap
-    "default_0": COLORED_SHADER,
-    "default_1": DEFAULT_SHADER,
-    "default_2": REFLMAP_SHADER,
-    "colored": COLORED_SHADER,
-    "reflmap": REFLMAP_SHADER,
-    "reflmap_specgloss": MaszynaShaderMeta.new(
-        _apply_reflmap,
-        preload("./types/reflmap_specgloss.tres"),
-        TextureMap.new(["diffuse", "reflmap", "specgloss"]),
-    ),
-    # mat_default_detail.frag: the detail normal map alone, there is no base normal map
-    "default_detail": MaszynaShaderMeta.new(
-        _apply_detail_normalmap,
-        preload("./types/detail_normalmap.tres"),
-        TextureMap.new(["diffuse", "detailnormalmap"]),
-    ),
-    "detail_normalmap": MaszynaShaderMeta.new(
-        _apply_detail_normalmap,
-        preload("./types/detail_normalmap.tres"),
-        TextureMap.new(["diffuse", "normalmap", "detailnormalmap"]),
-    ),
-    "shadowlessnormalmap": MaszynaShaderMeta.new(
-        _apply_default_material,
-        preload("./types/shadowlessnormalmap.tres"),
-        TextureMap.new(["diffuse", "normalmap"]),
-    ),
-    "sunlessnormalmap": MaszynaShaderMeta.new(
-        _apply_default_material,
-        preload("./types/sunlessnormalmap.tres"),
-        TextureMap.new(["diffuse", "normalmap"]),
-    ),
-    "normalmap": MaszynaShaderMeta.new(
-        _apply_default_material,
-        preload("./types/normalmap.tres"),
-        TextureMap.new(["diffuse", "normalmap"]),
-    ),
-    "normalmap_specgloss": MaszynaShaderMeta.new(
-        _apply_default_material,
-        preload("./types/normalmap_specgloss.tres"),
-        TextureMap.new(["diffuse", "normalmap", "specgloss"]),
-    ),
-    # The *_specgloss types below take specular/gloss/metal from the specgloss texture as in the
-    # original: their plain shader built with MASZYNA_SPECGLOSS (types/specgloss.gdshaderinc).
-    "default_specgloss": MaszynaShaderMeta.new(
-        _apply_default_material,
-        preload("./types/normalmap_specgloss.tres"),
-        TextureMap.new(["diffuse", "specgloss"]),
-    ),
-    "detail_normalmap_specgloss": MaszynaShaderMeta.new(
-        _apply_detail_normalmap,
-        preload("./types/detail_normalmap.tres"),
-        TextureMap.new(["diffuse", "normalmap", "detailnormalmap", "specgloss"]),
-    ),
-    "shadowlessnormalmap_specgloss": MaszynaShaderMeta.new(
-        _apply_default_material,
-        preload("./types/shadowlessnormalmap.tres"),
-        TextureMap.new(["diffuse", "normalmap", "specgloss"]),
-    ),
-    "sunlessnormalmap_specgloss": MaszynaShaderMeta.new(
-        _apply_default_material,
-        preload("./types/sunlessnormalmap.tres"),
-        TextureMap.new(["diffuse", "normalmap", "specgloss"]),
-    ),
-    "parallax": MaszynaShaderMeta.new(
-        _apply_parallax,
-        preload("./types/parallax.tres"),
-        TextureMap.new(["diffuse", "normalmap"]),
-    ),
-    "detail_parallax": MaszynaShaderMeta.new(
-        _apply_parallax,
-        preload("./types/parallax.tres"),
-        TextureMap.new(["diffuse", "normalmap", "detailnormalmap"]),
-    ),
-    "parallax_specgloss": MaszynaShaderMeta.new(
-        _apply_parallax,
-        preload("./types/parallax_specgloss.tres"),
-        TextureMap.new(["diffuse", "normalmap", "specgloss"]),
-    ),
-    "detail_parallax_specgloss": MaszynaShaderMeta.new(
-        _apply_parallax,
-        preload("./types/parallax_specgloss.tres"),
-        TextureMap.new(["diffuse", "normalmap", "specgloss", "detailnormalmap"]),
-    ),
-    "water": MaszynaShaderMeta.new(
-        _apply_water,
-        preload("./types/water.tres"),
-        TextureMap.new(["normalmap", "dudvmap", "diffuse"]),
-    ),
-    "water_specgloss": MaszynaShaderMeta.new(
-        _apply_water,
-        preload("./types/water_specgloss.tres"),
-        TextureMap.new(["normalmap", "dudvmap", "diffuse", "specgloss"]),
-    ),
-    "rain_windscreen": MaszynaShaderMeta.new(
-        _apply_rain_windscreen,
-        preload("./types/rain_windscreen.tres"),
-        TextureMap.new(["diffuse", "raindropsatlas", "wipermask"]),
-    ),
-}
+## The types a material without "shader:" is drawn with, picked by its bound textures
+## (_get_shader_meta()), and every type by the name a .mat's "shader:" gives; built as the factory
+## enters the tree (_enter_tree())
+var DEFAULT_SHADER:MaszynaShaderMeta
+var COLORED_SHADER:MaszynaShaderMeta
+var REFLMAP_SHADER:MaszynaShaderMeta
+var MATERIAL_SHADER_FACTORIES:Dictionary[String, MaszynaShaderMeta] = {}
 
 ## How much farther from the camera a vehicle's low-poly interior is drawn [m]
 ## (MaterialOptions.low_poly_interior, types/draw_behind.gdshaderinc)
@@ -203,82 +87,212 @@ const VARIANT_SPECGLOSS: int = 4
 ## not tell from another is that one; one it does not tell from the base is not here. An
 ## alpha-blended and a specgloss variant draw specular_schlick_ggx where the type has
 ## specular_disabled: a blended surface mirrors the sky (types/blended_reflection.gdshaderinc), the
-## specgloss texture scales the specular term
-const SHADER_VARIANTS: Dictionary[String, Dictionary] = {
-    "res://addons/libmaszyna/materials/types/default.gdshader": {
-        VARIANT_BLEND: preload("./types/default_blend.gdshader"),
-        VARIANT_CULL: preload("./types/default_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/default_blend_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/detail_normalmap.gdshader": {
-        VARIANT_BLEND: preload("./types/detail_normalmap_blend.gdshader"),
-        VARIANT_CULL: preload("./types/detail_normalmap_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/detail_normalmap_blend_cull.gdshader"),
-        VARIANT_SPECGLOSS: preload("./types/detail_normalmap_specgloss.gdshader"),
-        VARIANT_BLEND | VARIANT_SPECGLOSS: preload("./types/detail_normalmap_blend_specgloss.gdshader"),
-        VARIANT_SPECGLOSS | VARIANT_CULL: preload("./types/detail_normalmap_specgloss_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_SPECGLOSS | VARIANT_CULL: preload("./types/detail_normalmap_blend_specgloss_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/normalmap.gdshader": {
-        VARIANT_BLEND: preload("./types/normalmap_blend.gdshader"),
-        VARIANT_CULL: preload("./types/normalmap_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/normalmap_blend_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/normalmap_specgloss.gdshader": {
-        VARIANT_BLEND: preload("./types/normalmap_specgloss_blend.gdshader"),
-        VARIANT_CULL: preload("./types/normalmap_specgloss_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/normalmap_specgloss_blend_cull.gdshader"),
-        VARIANT_SPECGLOSS: preload("./types/normalmap_specgloss_specgloss.gdshader"),
-        VARIANT_BLEND | VARIANT_SPECGLOSS: preload("./types/normalmap_specgloss_blend_specgloss.gdshader"),
-        VARIANT_SPECGLOSS | VARIANT_CULL: preload("./types/normalmap_specgloss_specgloss_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_SPECGLOSS | VARIANT_CULL: preload("./types/normalmap_specgloss_blend_specgloss_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/parallax.gdshader": {
-        VARIANT_BLEND: preload("./types/parallax_blend.gdshader"),
-        VARIANT_CULL: preload("./types/parallax_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/parallax_blend_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/parallax_specgloss.gdshader": {
-        VARIANT_BLEND: preload("./types/parallax_specgloss_blend.gdshader"),
-        VARIANT_CULL: preload("./types/parallax_specgloss_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/parallax_specgloss_blend_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/rain_windscreen.gdshader": {
-        VARIANT_CULL: preload("./types/rain_windscreen_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/rain_windscreen_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/shadowlessnormalmap.gdshader": {
-        VARIANT_BLEND: preload("./types/shadowlessnormalmap_blend.gdshader"),
-        VARIANT_CULL: preload("./types/shadowlessnormalmap_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/shadowlessnormalmap_blend_cull.gdshader"),
-        VARIANT_SPECGLOSS: preload("./types/shadowlessnormalmap_specgloss.gdshader"),
-        VARIANT_BLEND | VARIANT_SPECGLOSS: preload("./types/shadowlessnormalmap_blend_specgloss.gdshader"),
-        VARIANT_SPECGLOSS | VARIANT_CULL: preload("./types/shadowlessnormalmap_specgloss_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_SPECGLOSS | VARIANT_CULL: preload("./types/shadowlessnormalmap_blend_specgloss_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/sunlessnormalmap.gdshader": {
-        VARIANT_BLEND: preload("./types/sunlessnormalmap_blend.gdshader"),
-        VARIANT_CULL: preload("./types/sunlessnormalmap_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/sunlessnormalmap_blend_cull.gdshader"),
-        VARIANT_SPECGLOSS: preload("./types/sunlessnormalmap_specgloss.gdshader"),
-        VARIANT_BLEND | VARIANT_SPECGLOSS: preload("./types/sunlessnormalmap_blend_specgloss.gdshader"),
-        VARIANT_SPECGLOSS | VARIANT_CULL: preload("./types/sunlessnormalmap_specgloss_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_SPECGLOSS | VARIANT_CULL: preload("./types/sunlessnormalmap_blend_specgloss_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/water.gdshader": {
-        VARIANT_CULL: preload("./types/water_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/water_cull.gdshader"),
-    },
-    "res://addons/libmaszyna/materials/types/water_specgloss.gdshader": {
-        VARIANT_CULL: preload("./types/water_specgloss_cull.gdshader"),
-        VARIANT_BLEND | VARIANT_CULL: preload("./types/water_specgloss_cull.gdshader"),
-    },
-}
+## specgloss texture scales the specular term; loaded as the factory enters the tree (_enter_tree())
+var SHADER_VARIANTS:Dictionary[String, Dictionary] = {}
 ## The image formats with an alpha channel - what the original's has_alpha is (_texture_has_alpha())
 const ALPHA_FORMATS: Array[Image.Format] = [
     Image.FORMAT_DXT3, Image.FORMAT_DXT5, Image.FORMAT_LA8, Image.FORMAT_RGBA8, Image.FORMAT_RGBA4444,
     Image.FORMAT_RGBAF, Image.FORMAT_RGBAH, Image.FORMAT_BPTC_RGBA, Image.FORMAT_ETC2_RGBA8,
 ]
+
+
+## The types and their shaders' variants, loaded as the factory enters the tree - not as its script
+## is loaded, with every autoload, before the project's shader globals a type's shader reads exist
+func _enter_tree() -> void:
+    DEFAULT_SHADER = MaszynaShaderMeta.new(
+        _apply_default_material,
+        load("res://addons/libmaszyna/materials/types/default.tres"),
+        TextureMap.new(["diffuse", "normalmap"]),
+    )
+
+    # mat_colored.frag - untextured, the color comes from "param_color:" or the submodel
+    COLORED_SHADER = MaszynaShaderMeta.new(
+        _apply_colored,
+        load("res://addons/libmaszyna/materials/types/default.tres"),
+        TextureMap.new([]),
+    )
+
+    # mat_reflmap.frag - the alpha of the reflmap texture scales the reflection
+    REFLMAP_SHADER = MaszynaShaderMeta.new(
+        _apply_reflmap,
+        load("res://addons/libmaszyna/materials/types/reflmap.tres"),
+        TextureMap.new(["diffuse", "reflmap"]),
+    )
+
+    MATERIAL_SHADER_FACTORIES = {
+        # mat_default.frag - the plain textured material
+        "default": DEFAULT_SHADER,
+        # mat_default_0/1/2.frag only include mat_colored, mat_default and mat_reflmap
+        "default_0": COLORED_SHADER,
+        "default_1": DEFAULT_SHADER,
+        "default_2": REFLMAP_SHADER,
+        "colored": COLORED_SHADER,
+        "reflmap": REFLMAP_SHADER,
+        "reflmap_specgloss": MaszynaShaderMeta.new(
+            _apply_reflmap,
+            load("res://addons/libmaszyna/materials/types/reflmap_specgloss.tres"),
+            TextureMap.new(["diffuse", "reflmap", "specgloss"]),
+        ),
+        # mat_default_detail.frag: the detail normal map alone, there is no base normal map
+        "default_detail": MaszynaShaderMeta.new(
+            _apply_detail_normalmap,
+            load("res://addons/libmaszyna/materials/types/detail_normalmap.tres"),
+            TextureMap.new(["diffuse", "detailnormalmap"]),
+        ),
+        "detail_normalmap": MaszynaShaderMeta.new(
+            _apply_detail_normalmap,
+            load("res://addons/libmaszyna/materials/types/detail_normalmap.tres"),
+            TextureMap.new(["diffuse", "normalmap", "detailnormalmap"]),
+        ),
+        "shadowlessnormalmap": MaszynaShaderMeta.new(
+            _apply_default_material,
+            load("res://addons/libmaszyna/materials/types/shadowlessnormalmap.tres"),
+            TextureMap.new(["diffuse", "normalmap"]),
+        ),
+        "sunlessnormalmap": MaszynaShaderMeta.new(
+            _apply_default_material,
+            load("res://addons/libmaszyna/materials/types/sunlessnormalmap.tres"),
+            TextureMap.new(["diffuse", "normalmap"]),
+        ),
+        "normalmap": MaszynaShaderMeta.new(
+            _apply_default_material,
+            load("res://addons/libmaszyna/materials/types/normalmap.tres"),
+            TextureMap.new(["diffuse", "normalmap"]),
+        ),
+        "normalmap_specgloss": MaszynaShaderMeta.new(
+            _apply_default_material,
+            load("res://addons/libmaszyna/materials/types/normalmap_specgloss.tres"),
+            TextureMap.new(["diffuse", "normalmap", "specgloss"]),
+        ),
+        # The *_specgloss types below take specular/gloss/metal from the specgloss texture as in the
+        # original: their plain shader built with MASZYNA_SPECGLOSS (types/specgloss.gdshaderinc).
+        "default_specgloss": MaszynaShaderMeta.new(
+            _apply_default_material,
+            load("res://addons/libmaszyna/materials/types/normalmap_specgloss.tres"),
+            TextureMap.new(["diffuse", "specgloss"]),
+        ),
+        "detail_normalmap_specgloss": MaszynaShaderMeta.new(
+            _apply_detail_normalmap,
+            load("res://addons/libmaszyna/materials/types/detail_normalmap.tres"),
+            TextureMap.new(["diffuse", "normalmap", "detailnormalmap", "specgloss"]),
+        ),
+        "shadowlessnormalmap_specgloss": MaszynaShaderMeta.new(
+            _apply_default_material,
+            load("res://addons/libmaszyna/materials/types/shadowlessnormalmap.tres"),
+            TextureMap.new(["diffuse", "normalmap", "specgloss"]),
+        ),
+        "sunlessnormalmap_specgloss": MaszynaShaderMeta.new(
+            _apply_default_material,
+            load("res://addons/libmaszyna/materials/types/sunlessnormalmap.tres"),
+            TextureMap.new(["diffuse", "normalmap", "specgloss"]),
+        ),
+        "parallax": MaszynaShaderMeta.new(
+            _apply_parallax,
+            load("res://addons/libmaszyna/materials/types/parallax.tres"),
+            TextureMap.new(["diffuse", "normalmap"]),
+        ),
+        "detail_parallax": MaszynaShaderMeta.new(
+            _apply_parallax,
+            load("res://addons/libmaszyna/materials/types/parallax.tres"),
+            TextureMap.new(["diffuse", "normalmap", "detailnormalmap"]),
+        ),
+        "parallax_specgloss": MaszynaShaderMeta.new(
+            _apply_parallax,
+            load("res://addons/libmaszyna/materials/types/parallax_specgloss.tres"),
+            TextureMap.new(["diffuse", "normalmap", "specgloss"]),
+        ),
+        "detail_parallax_specgloss": MaszynaShaderMeta.new(
+            _apply_parallax,
+            load("res://addons/libmaszyna/materials/types/parallax_specgloss.tres"),
+            TextureMap.new(["diffuse", "normalmap", "specgloss", "detailnormalmap"]),
+        ),
+        "water": MaszynaShaderMeta.new(
+            _apply_water,
+            load("res://addons/libmaszyna/materials/types/water.tres"),
+            TextureMap.new(["normalmap", "dudvmap", "diffuse"]),
+        ),
+        "water_specgloss": MaszynaShaderMeta.new(
+            _apply_water,
+            load("res://addons/libmaszyna/materials/types/water_specgloss.tres"),
+            TextureMap.new(["normalmap", "dudvmap", "diffuse", "specgloss"]),
+        ),
+        "rain_windscreen": MaszynaShaderMeta.new(
+            _apply_rain_windscreen,
+            load("res://addons/libmaszyna/materials/types/rain_windscreen.tres"),
+            TextureMap.new(["diffuse", "raindropsatlas", "wipermask"]),
+        ),
+    }
+
+    SHADER_VARIANTS = {
+        "res://addons/libmaszyna/materials/types/default.gdshader": {
+            VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/default_blend.gdshader"),
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/default_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/default_blend_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/detail_normalmap.gdshader": {
+            VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/detail_normalmap_blend.gdshader"),
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/detail_normalmap_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/detail_normalmap_blend_cull.gdshader"),
+            VARIANT_SPECGLOSS: load("res://addons/libmaszyna/materials/types/detail_normalmap_specgloss.gdshader"),
+            VARIANT_BLEND | VARIANT_SPECGLOSS: load("res://addons/libmaszyna/materials/types/detail_normalmap_blend_specgloss.gdshader"),
+            VARIANT_SPECGLOSS | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/detail_normalmap_specgloss_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_SPECGLOSS | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/detail_normalmap_blend_specgloss_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/normalmap.gdshader": {
+            VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/normalmap_blend.gdshader"),
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/normalmap_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/normalmap_blend_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/normalmap_specgloss.gdshader": {
+            VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/normalmap_specgloss_blend.gdshader"),
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/normalmap_specgloss_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/normalmap_specgloss_blend_cull.gdshader"),
+            VARIANT_SPECGLOSS: load("res://addons/libmaszyna/materials/types/normalmap_specgloss_specgloss.gdshader"),
+            VARIANT_BLEND | VARIANT_SPECGLOSS: load("res://addons/libmaszyna/materials/types/normalmap_specgloss_blend_specgloss.gdshader"),
+            VARIANT_SPECGLOSS | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/normalmap_specgloss_specgloss_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_SPECGLOSS | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/normalmap_specgloss_blend_specgloss_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/parallax.gdshader": {
+            VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/parallax_blend.gdshader"),
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/parallax_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/parallax_blend_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/parallax_specgloss.gdshader": {
+            VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/parallax_specgloss_blend.gdshader"),
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/parallax_specgloss_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/parallax_specgloss_blend_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/rain_windscreen.gdshader": {
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/rain_windscreen_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/rain_windscreen_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/shadowlessnormalmap.gdshader": {
+            VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/shadowlessnormalmap_blend.gdshader"),
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/shadowlessnormalmap_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/shadowlessnormalmap_blend_cull.gdshader"),
+            VARIANT_SPECGLOSS: load("res://addons/libmaszyna/materials/types/shadowlessnormalmap_specgloss.gdshader"),
+            VARIANT_BLEND | VARIANT_SPECGLOSS: load("res://addons/libmaszyna/materials/types/shadowlessnormalmap_blend_specgloss.gdshader"),
+            VARIANT_SPECGLOSS | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/shadowlessnormalmap_specgloss_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_SPECGLOSS | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/shadowlessnormalmap_blend_specgloss_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/sunlessnormalmap.gdshader": {
+            VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/sunlessnormalmap_blend.gdshader"),
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/sunlessnormalmap_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/sunlessnormalmap_blend_cull.gdshader"),
+            VARIANT_SPECGLOSS: load("res://addons/libmaszyna/materials/types/sunlessnormalmap_specgloss.gdshader"),
+            VARIANT_BLEND | VARIANT_SPECGLOSS: load("res://addons/libmaszyna/materials/types/sunlessnormalmap_blend_specgloss.gdshader"),
+            VARIANT_SPECGLOSS | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/sunlessnormalmap_specgloss_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_SPECGLOSS | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/sunlessnormalmap_blend_specgloss_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/water.gdshader": {
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/water_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/water_cull.gdshader"),
+        },
+        "res://addons/libmaszyna/materials/types/water_specgloss.gdshader": {
+            VARIANT_CULL: load("res://addons/libmaszyna/materials/types/water_specgloss_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/water_specgloss_cull.gdshader"),
+        },
+    }
 
 
 func create(

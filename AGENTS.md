@@ -40,6 +40,13 @@ libmaszyna and libreloaded:
   never reported, planned or filed as a breach (`MmdSemanticCatalog`, the MMD roles' table, is
   data). Before citing the rule, check: does the class hold state that changes at runtime, hand out
   handles or take registrations? No - it is no server
+* REQUIRED, ABSOLUTE: **a constructor loads nothing and reads nothing that depends on the order
+  things start in** - libreloaded's rule (its `AGENTS.md` and `CODE_STYLE.md`, "Nothing is loaded
+  in a constructor"). `_init()`, a field's initializer and a `const` or `static var` of a
+  `preload()` read no project setting, no other server or autoload and no resource: that is
+  `_enter_tree()` or `_ready()`, or the owner's explicit API. The one exception: a plugin registers
+  its own project settings in its `_init()` (`MaszynaProjectSettings.register()` in
+  `libmaszyna_runtime.gd`) (operator, 2026-12-01)
 * libmaszyna knows nothing of the game (`maszyna-reloaded`): no game class, path, setting or
   input action is named in it
 * the Godot project is `demo/`, libmaszyna's test project (`demo/project.godot`, `demo/tests/`,
