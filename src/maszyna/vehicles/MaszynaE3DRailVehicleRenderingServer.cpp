@@ -28,6 +28,10 @@ namespace godot {
     MaszynaE3DRailVehicleRenderingServer *MaszynaE3DRailVehicleRenderingServer::singleton = nullptr;
 
     namespace {
+        /* What a door part gives of itself (VehicleRenderingServer::_vehicle_get_interactive_parts()):
+         * its id in the vehicle and its channel - toggled, as a part of no operation is */
+        const char *const INTERACTION_ID_KEY = "id";
+        const char *const INTERACTION_SOURCE_KEY = "source";
         /* Which submodel of the model shows which of the vehicle's lamps, of the lamp's light channel
          * (VehicleServer.light_channel_set_level()) - the headlamps' level below full is their
          * dimming (DynObj.cpp:1212-1320) */
@@ -316,7 +320,7 @@ namespace godot {
             maszyna->pendulums = _parts(*visual, appearance->get_pendulums());
             maszyna->pendulum_amplitude = appearance->get_pendulum_amplitude();
         }
-        maszyna->door_positions[0] = maszyna->door_positions[1] = -1.0;
+        maszyna->door_levels.clear();
         maszyna->door_step_positions[0] = maszyna->door_step_positions[1] = -1.0;
         for (const char *coupler: COUPLER_SUBMODELS) {
             for (const char *suffix: COUPLER_SUFFIXES) {
@@ -760,6 +764,37 @@ namespace godot {
     // along its z, turns about its x by its position in degrees, folds - itself and its first submodel
     // the other way twice as far about their z, that one's about y - or plugs out and slides; a step
     // slides along its x or turns about its y, by its share of the step range.
+    RailVehicleController::Side MaszynaE3DRailVehicleRenderingServer::_door_side(const int64_t p_door) {
+        return p_door % 2 == 0 ? RailVehicleController::SIDE_LEFT : RailVehicleController::SIDE_RIGHT;
+    }
+
+    int64_t MaszynaE3DRailVehicleRenderingServer::_door_number(const int64_t p_door) {
+        return p_door / 2;
+    }
+
+    Dictionary MaszynaE3DRailVehicleRenderingServer::_vehicle_get_interactive_parts(
+            const RID &p_vehicle, const RID &p_model) const {
+        Dictionary parts = RailVehicleRenderingServer::_vehicle_get_interactive_parts(p_vehicle, p_model);
+        const Visual *visual = _get_visual(p_vehicle);
+        if (visual == nullptr || p_model != visual->model) {
+            return parts;
+        }
+        const Ref<MaszynaRailVehicleAppearance> appearance = visual->appearance;
+        if (appearance.is_null()) {
+            return parts;
+        }
+        const PackedStringArray doors = appearance->get_doors();
+        for (int64_t first = 0; first < doors.size(); first += DOOR_ELEMENTS) {
+            const int64_t door = first / DOOR_ELEMENTS;
+            Dictionary interaction;
+            interaction[INTERACTION_ID_KEY] = RailVehicleDoors::door_part_id(_door_side(door), _door_number(door));
+            interaction[INTERACTION_SOURCE_KEY] =
+                    RailVehicleDoors::door_part_channel(_door_side(door), _door_number(door));
+            parts[doors[first]] = interaction;
+        }
+        return parts;
+    }
+
     void MaszynaE3DRailVehicleRenderingServer::_pose_doors(
             const RID &p_vehicle, Visual &p_visual, MaszynaVisual &p_maszyna) {
         const Ref<RailVehicleDoors> doors =
@@ -767,21 +802,25 @@ namespace godot {
         if ((p_maszyna.doors.is_empty() && p_maszyna.door_steps.is_empty()) || doors.is_null()) {
             return;
         }
-        const double positions[2] = {doors->get_left_position(), doors->get_right_position()};
+        // each door as its part's channel stands (RailVehicleDoors: its side's position)
+        PackedFloat64Array levels;
+        for (int64_t first = 0; first < p_maszyna.doors.size(); first += DOOR_ELEMENTS) {
+            const int64_t door = first / DOOR_ELEMENTS;
+            levels.push_back(p_visual.channels.get(
+                    RailVehicleDoors::door_part_channel(_door_side(door), _door_number(door)), 0.0));
+        }
         const double step_positions[2] = {doors->get_left_step_position(), doors->get_right_step_position()};
-        if (positions[0] == p_maszyna.door_positions[0] && positions[1] == p_maszyna.door_positions[1] &&
-            step_positions[0] == p_maszyna.door_step_positions[0] &&
+        if (levels == p_maszyna.door_levels && step_positions[0] == p_maszyna.door_step_positions[0] &&
             step_positions[1] == p_maszyna.door_step_positions[1]) {
             return;
         }
+        p_maszyna.door_levels = levels;
         for (int side = 0; side < 2; ++side) {
-            p_maszyna.door_positions[side] = positions[side];
             p_maszyna.door_step_positions[side] = step_positions[side];
         }
         const double range_out = doors->get_max_shift_plug();
         for (int64_t first = 0; first < p_maszyna.doors.size(); first += DOOR_ELEMENTS) {
-            // door n+1 odd: the left side, positions[0]
-            const auto position = static_cast<real_t>(positions[(first / DOOR_ELEMENTS) % 2]);
+            const auto position = static_cast<real_t>(levels[first / DOOR_ELEMENTS] * doors->get_max_shift());
             const Part &leaf = p_maszyna.doors[first];
             switch (doors->get_type()) {
                 case RailVehicleDoors::TYPE_SHIFT:
