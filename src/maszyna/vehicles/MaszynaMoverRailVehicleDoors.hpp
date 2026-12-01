@@ -71,6 +71,15 @@ namespace godot {
             void permit_doors(bool p_state, RailVehicleController::Side p_side) override;
             void operate_doors(bool p_state, RailVehicleController::Side p_side) override;
             void operate_doors_locally(bool p_state, RailVehicleController::Side p_side) override;
+            /* A request to open waits for the side's permit where the doors need one, then opens
+             * them as a passenger's handle does; one to close closes them so at once */
+            void request_doors(bool p_open, RailVehicleController::Side p_side) override;
+
+        protected:
+            void _register_commands() override;
+            void _unregister_commands() override;
+
+        public:
             void door_lock(bool p_state) override;
             void door_remote_control(bool p_state) override;
             void signal_departure(bool p_state) override;
@@ -86,6 +95,24 @@ namespace godot {
             void forbid_mirrors(bool p_state) override;
 
         private:
+            /* The levels of a side's door parts, of doors worked by hand alone - what its side's
+             * state is then; false of doors the Mover works */
+            bool _hand_levels(RailVehicleController::Side p_side, double &p_lowest, double &p_highest) const;
+            /* A door command sent along the control line both ways (RailVehicleServer) */
+            void _line_send(
+                    const StringName &p_command, const Variant &p_p1 = Variant(),
+                    const Variant &p_p2 = Variant()) const;
+            static Maszyna::side _mover_side(RailVehicleController::Side p_side);
+            /* A door command come along the control line, of the side the trainset sees */
+            void _on_line_operate(bool p_state, int64_t p_trainset_side);
+            void _on_line_permit(bool p_state, int64_t p_trainset_side);
+            void _on_line_lock(bool p_state);
+            void _on_line_step(bool p_state);
+            void _on_line_mode(bool p_state);
+            /* A request to open each side's doors waiting for its permit (request_doors()), by
+             * RailVehicleController::Side */
+            bool open_requested[2] = {false, false};
+
             const std::map<Voltage, float> voltage_map = {
                     {VOLTAGE_0, 0.0f}, {VOLTAGE_12, 12.0f}, {VOLTAGE_24, 24.0f}, {VOLTAGE_110, 110.0f}};
             const std::map<Type, int> door_type_map = {

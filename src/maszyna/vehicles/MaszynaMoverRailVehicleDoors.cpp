@@ -1,10 +1,96 @@
 #include "MaszynaMoverRailVehicleDoors.hpp"
 #include "maszyna/vehicles/MaszynaMoverBackend.hpp"
+#include "vehicles/rail/RailVehicleServer.hpp"
 #include <algorithm>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
+    namespace {
+        /* The door commands each vehicle takes along the trainset's control line from the one that
+         * gives them (RailVehicleServer::vehicle_send_line_command()), of the side the trainset sees:
+         * what the Mover sent along its own couplers (SendCtrlToNext: DoorOpen, DoorClose,
+         * DoorPermit, DoorLock, DoorStep, DoorMode) */
+        const char *const LINE_OPERATE_COMMAND = "doors_line_operate";
+        const char *const LINE_PERMIT_COMMAND = "doors_line_permit";
+        const char *const LINE_LOCK_COMMAND = "doors_line_lock";
+        const char *const LINE_STEP_COMMAND = "doors_line_step";
+        const char *const LINE_MODE_COMMAND = "doors_line_mode";
+        constexpr int64_t DOORS_LINE = RailVehicleController::COUPLING_FLAG_CONTROL;
+    } // namespace
+
     void MaszynaMoverRailVehicleDoors::_bind_methods() {}
+
+    bool MaszynaMoverRailVehicleDoors::_hand_levels(
+            const RailVehicleController::Side p_side, double &p_lowest, double &p_highest) const {
+        return _worked_by_hand() && _door_parts_levels(p_side, p_lowest, p_highest);
+    }
+
+    void MaszynaMoverRailVehicleDoors::_line_send(
+            const StringName &p_command, const Variant &p_p1, const Variant &p_p2) const {
+        RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
+        const RailVehicleController *controller = get_rail_vehicle_controller();
+        if (rail_vehicles == nullptr || controller == nullptr) {
+            return;
+        }
+        for (const RailVehicleController::CouplerEnd end:
+             {RailVehicleController::COUPLER_END_FRONT, RailVehicleController::COUPLER_END_REAR}) {
+            rail_vehicles->vehicle_send_line_command(controller->get_rid(), end, DOORS_LINE, p_command, p_p1, p_p2);
+        }
+    }
+
+    Maszyna::side MaszynaMoverRailVehicleDoors::_mover_side(const RailVehicleController::Side p_side) {
+        return p_side == RailVehicleController::SIDE_LEFT ? side::left : side::right;
+    }
+
+    void MaszynaMoverRailVehicleDoors::_register_commands() {
+        RailVehicleDoors::_register_commands();
+        register_command(LINE_OPERATE_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleDoors::_on_line_operate));
+        register_command(LINE_PERMIT_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleDoors::_on_line_permit));
+        register_command(LINE_LOCK_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleDoors::_on_line_lock));
+        register_command(LINE_STEP_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleDoors::_on_line_step));
+        register_command(LINE_MODE_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleDoors::_on_line_mode));
+    }
+
+    void MaszynaMoverRailVehicleDoors::_unregister_commands() {
+        RailVehicleDoors::_unregister_commands();
+        for (const char *command:
+             {LINE_OPERATE_COMMAND, LINE_PERMIT_COMMAND, LINE_LOCK_COMMAND, LINE_STEP_COMMAND, LINE_MODE_COMMAND}) {
+            unregister_command(command);
+        }
+    }
+
+    void MaszynaMoverRailVehicleDoors::_on_line_operate(const bool p_state, const int64_t p_trainset_side) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        mover->OperateDoorsRemotely(
+                _mover_side(_trainset_side(static_cast<RailVehicleController::Side>(p_trainset_side))), p_state);
+    }
+
+    void MaszynaMoverRailVehicleDoors::_on_line_permit(const bool p_state, const int64_t p_trainset_side) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        mover->PermitDoors(
+                _mover_side(_trainset_side(static_cast<RailVehicleController::Side>(p_trainset_side))), p_state,
+                range_t::local);
+    }
+
+    void MaszynaMoverRailVehicleDoors::_on_line_lock(const bool p_state) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        mover->LockDoors(p_state, range_t::local);
+    }
+
+    void MaszynaMoverRailVehicleDoors::_on_line_step(const bool p_state) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        mover->PermitDoorStep(p_state, range_t::local);
+    }
+
+    void MaszynaMoverRailVehicleDoors::_on_line_mode(const bool p_state) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        mover->ChangeDoorControlMode(p_state, range_t::local);
+    }
 
 
     int MaszynaMoverRailVehicleDoors::get_permit_preset() const {
@@ -42,21 +128,41 @@ namespace godot {
     }
 
     bool MaszynaMoverRailVehicleDoors::get_left_open() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_LEFT, lowest, highest)) {
+            return highest >= 1.0;
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::left].is_open : false;
     }
 
     bool MaszynaMoverRailVehicleDoors::get_left_door_closed() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_LEFT, lowest, highest)) {
+            return highest <= 0.0;
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::left].is_door_closed : true;
     }
 
     bool MaszynaMoverRailVehicleDoors::get_right_door_closed() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_RIGHT, lowest, highest)) {
+            return highest <= 0.0;
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::right].is_door_closed : true;
     }
 
     bool MaszynaMoverRailVehicleDoors::get_left_closed() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_LEFT, lowest, highest)) {
+            return highest <= 0.0;
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::left].is_closed : true;
     }
@@ -77,11 +183,21 @@ namespace godot {
     }
 
     double MaszynaMoverRailVehicleDoors::get_left_position() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_LEFT, lowest, highest)) {
+            return highest * get_max_shift();
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::left].position : 0.0;
     }
 
     double MaszynaMoverRailVehicleDoors::get_left_position_normalized() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_LEFT, lowest, highest)) {
+            return highest;
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::left].position / get_max_shift() : 0.0;
     }
@@ -106,11 +222,21 @@ namespace godot {
     }
 
     bool MaszynaMoverRailVehicleDoors::get_right_open() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_RIGHT, lowest, highest)) {
+            return highest >= 1.0;
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::right].is_open : false;
     }
 
     bool MaszynaMoverRailVehicleDoors::get_right_closed() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_RIGHT, lowest, highest)) {
+            return highest <= 0.0;
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::right].is_closed : true;
     }
@@ -131,11 +257,21 @@ namespace godot {
     }
 
     double MaszynaMoverRailVehicleDoors::get_right_position() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_RIGHT, lowest, highest)) {
+            return highest * get_max_shift();
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::right].position : 0.0;
     }
 
     double MaszynaMoverRailVehicleDoors::get_right_position_normalized() const {
+        double lowest = 0.0;
+        double highest = 0.0;
+        if (_hand_levels(RailVehicleController::SIDE_RIGHT, lowest, highest)) {
+            return highest;
+        }
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Doors.instances[side::right].position / get_max_shift() : 0.0;
     }
@@ -193,6 +329,8 @@ namespace godot {
         p_state["doors_departure_signal"] = get_departure_signal();
         p_state["doors_departure_signal_sounding"] = get_departure_signal_sounding();
         p_state["doors_remote_only"] = get_remote_only();
+        p_state["doors_left_open_requested"] = open_requested[RailVehicleController::SIDE_LEFT];
+        p_state["doors_right_open_requested"] = open_requested[RailVehicleController::SIDE_RIGHT];
         // what the cab's door permit switches check (Train.cpp:7203, 7220)
         p_state["doors_permit_preset_count"] = static_cast<int>(mover->Doors.permit_presets.size());
         p_state["doors_open_with_permit_after"] = mover->DoorsOpenWithPermitAfter;
@@ -201,6 +339,17 @@ namespace godot {
     void MaszynaMoverRailVehicleDoors::_do_process_component(const double p_delta) {
         TMoverParameters *p_mover = get_mover();
         ASSERT_MOVER(p_mover);
+        // a request to open taken once the side's doors may open (MOVER.h permit_needed)
+        for (const RailVehicleController::Side request_side:
+             {RailVehicleController::SIDE_RIGHT, RailVehicleController::SIDE_LEFT}) {
+            const auto &door =
+                    p_mover->Doors
+                            .instances[request_side == RailVehicleController::SIDE_LEFT ? side::left : side::right];
+            if (open_requested[request_side] && (!p_mover->Doors.permit_needed || door.open_permit)) {
+                open_requested[request_side] = false;
+                operate_doors_locally(true, request_side);
+            }
+        }
         p_mover->update_doors(p_delta);
         const auto &left_door = p_mover->Doors.instances[side::left];
         const auto &right_door = p_mover->Doors.instances[side::right];
@@ -221,6 +370,7 @@ namespace godot {
         right_open = right_door.is_open;
         right_closed = right_door.is_closed;
         _process_mirrors(p_delta);
+        _doors_update();
     }
 
     // DynObj.cpp:4207-4236: the mirrors fold above MirrorVelClose, with no cab active or when
@@ -279,39 +429,54 @@ namespace godot {
     void MaszynaMoverRailVehicleDoors::permit_step(const bool p_state) {
         TMoverParameters *mover = get_mover();
         ASSERT_MOVER(mover);
-        mover->PermitDoorStep(p_state);
+        mover->PermitDoorStep(p_state, range_t::local);
+        _line_send(LINE_STEP_COMMAND, p_state);
     }
 
     void
     MaszynaMoverRailVehicleDoors::operate_doors_locally(const bool p_state, const RailVehicleController::Side p_side) {
         TMoverParameters *mover = get_mover();
         ASSERT_MOVER(mover);
-        mover->OperateDoors(
-                p_side == RailVehicleController::SIDE_LEFT ? side::left : side::right, p_state, range_t::local);
+        mover->OperateDoors(_mover_side(p_side), p_state, range_t::local);
+        // doors worked by hand alone: every door of the side, as the hand opening them does
+        if (_worked_by_hand()) {
+            _door_parts_set_level(p_side, p_state ? 1.0 : 0.0);
+        }
+    }
+
+    void MaszynaMoverRailVehicleDoors::request_doors(const bool p_open, const RailVehicleController::Side p_side) {
+        open_requested[p_side] = p_open;
+        if (!p_open) {
+            operate_doors_locally(false, p_side);
+        }
     }
 
     void MaszynaMoverRailVehicleDoors::permit_doors(const bool p_state, const RailVehicleController::Side p_side) {
         TMoverParameters *mover = get_mover();
         ASSERT_MOVER(mover);
-        mover->PermitDoors(p_side == RailVehicleController::SIDE_LEFT ? side::left : side::right, p_state);
+        mover->PermitDoors(_mover_side(p_side), p_state, range_t::local);
+        _line_send(LINE_PERMIT_COMMAND, p_state, int64_t(_trainset_side(p_side)));
     }
 
     void MaszynaMoverRailVehicleDoors::operate_doors(const bool p_state, const RailVehicleController::Side p_side) {
         TMoverParameters *mover = get_mover();
         ASSERT_MOVER(mover);
-        mover->OperateDoors(p_side == RailVehicleController::SIDE_LEFT ? side::left : side::right, p_state);
+        mover->OperateDoorsRemotely(_mover_side(p_side), p_state);
+        _line_send(LINE_OPERATE_COMMAND, p_state, int64_t(_trainset_side(p_side)));
     }
 
     void MaszynaMoverRailVehicleDoors::door_lock(const bool p_state) {
         TMoverParameters *mover = get_mover();
         ASSERT_MOVER(mover);
-        mover->LockDoors(p_state);
+        mover->LockDoors(p_state, range_t::local);
+        _line_send(LINE_LOCK_COMMAND, p_state);
     }
 
     void MaszynaMoverRailVehicleDoors::door_remote_control(const bool p_state) {
         TMoverParameters *mover = get_mover();
         ASSERT_MOVER(mover);
-        mover->ChangeDoorControlMode(p_state);
+        mover->ChangeDoorControlMode(p_state, range_t::local);
+        _line_send(LINE_MODE_COMMAND, p_state);
     }
 
     void MaszynaMoverRailVehicleDoors::signal_departure(const bool p_state) {

@@ -2071,6 +2071,7 @@ namespace Maszyna {
             bool PermitDoorStep(bool const State, range_t const Notify = range_t::consist);
             bool ChangeDoorControlMode(bool const State, range_t const Notify = range_t::consist);
             bool OperateDoors(side const Door, bool const State, range_t const Notify = range_t::consist);
+            bool OperateDoorsRemotely(side const Door, bool const State);
             bool LockDoors(bool const State, range_t const Notify = range_t::consist);
             bool signal_departure(
                     bool const State,

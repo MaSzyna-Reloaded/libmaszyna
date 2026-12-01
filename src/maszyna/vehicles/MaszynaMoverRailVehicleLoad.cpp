@@ -1,5 +1,6 @@
 #include "MaszynaMoverRailVehicleLoad.hpp"
 #include "maszyna/vehicles/MaszynaMoverBackend.hpp"
+#include "vehicles/rail/RailVehicleDoors.hpp"
 #include "vehicles/rail/RailVehicleLoad.hpp"
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -123,17 +124,19 @@ namespace godot {
         if (exchange_unload < EXCHANGE_DONE && exchange_load < EXCHANGE_DONE) {
             return;
         }
+        const Ref<RailVehicleDoors> doors = train_controller_node->get_component(VehicleComponentType::COMPONENT_DOORS);
         if (mover->Vel < EXCHANGE_MAX_SPEED) {
             const int speed = get_load_exchange_speed();
             const int nominal = exchange_side == PLATFORM_SIDE_BOTH ? 2 : 1;
-            if (speed < nominal) {
-                const auto &left_door = mover->Doors.instances[side::left];
-                const auto &right_door = mover->Doors.instances[side::right];
-                if (_exchange_serves(PLATFORM_SIDE_LEFT) && !(left_door.is_open || left_door.is_opening)) {
-                    mover->OperateDoors(side::left, true, range_t::local);
+            // the doors opened as the vehicle's doors take a hand opening them - every door of a side
+            // worked by hand alone too (RailVehicleDoors)
+            if (speed < nominal && doors.is_valid()) {
+                if (_exchange_serves(PLATFORM_SIDE_LEFT) && !(doors->get_left_open() || doors->get_left_operating())) {
+                    doors->operate_doors_locally(true, RailVehicleController::SIDE_LEFT);
                 }
-                if (_exchange_serves(PLATFORM_SIDE_RIGHT) && !(right_door.is_open || right_door.is_opening)) {
-                    mover->OperateDoors(side::right, true, range_t::local);
+                if (_exchange_serves(PLATFORM_SIDE_RIGHT) &&
+                    !(doors->get_right_open() || doors->get_right_operating())) {
+                    doors->operate_doors_locally(true, RailVehicleController::SIDE_RIGHT);
                 }
             }
             if (speed > 0) {
@@ -172,9 +175,9 @@ namespace godot {
         if (close_control == Maszyna::control_t::passenger || close_control == Maszyna::control_t::mixed) {
             const double chance = close_control == Maszyna::control_t::passenger ? PASSENGER_DOORS_CLOSE_CHANCE
                                                                                  : MIXED_DOORS_CLOSE_CHANCE;
-            if (mover->Vel > EXCHANGE_MAX_SPEED || UtilityFunctions::randf() < chance) {
-                mover->OperateDoors(side::left, false, range_t::local);
-                mover->OperateDoors(side::right, false, range_t::local);
+            if ((mover->Vel > EXCHANGE_MAX_SPEED || UtilityFunctions::randf() < chance) && doors.is_valid()) {
+                doors->operate_doors_locally(false, RailVehicleController::SIDE_LEFT);
+                doors->operate_doors_locally(false, RailVehicleController::SIDE_RIGHT);
             }
         }
         if (mover->LoadAmount == 0.f) {
