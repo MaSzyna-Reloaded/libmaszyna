@@ -61,12 +61,14 @@ ELSE ()
     TARGET_COMPILE_DEFINITIONS(${LIBNAME} PRIVATE "MASZYNA_PYTHON_HOST_FILE=\"\"")
 ENDIF ()
 # beside the exported executable (an empty target)
+# in the project's directory of the library and named as it is, whatever the project names it
+# (LIBRELOADED_BINARY_DIR, ARCH_*)
 STRING(APPEND RELOADED_PLUGIN_DEPENDENCIES
         "; maszyna-python-host, the process PythonScreenServer runs CPython in\n"
-        "windows.x86_64 = { \"res://bin/libreloaded/windows/maszyna-python-host.64.exe\": \"\" }\n"
-        "linux.x86_64 = { \"res://bin/libreloaded/linux/maszyna-python-host.64\": \"\" }\n"
-        "linux.arm64 = { \"res://bin/libreloaded/linux/maszyna-python-host.arm64\": \"\" }\n"
-        "linux.rv64 = { \"res://bin/libreloaded/linux/maszyna-python-host.rv64\": \"\" }\n")
+        "windows.x86_64 = { \"res://${LIBRELOADED_BINARY_DIR}/windows/maszyna-python-host${ARCH_64}.exe\": \"\" }\n"
+        "linux.x86_64 = { \"res://${LIBRELOADED_BINARY_DIR}/linux/maszyna-python-host${ARCH_64}\": \"\" }\n"
+        "linux.arm64 = { \"res://${LIBRELOADED_BINARY_DIR}/linux/maszyna-python-host${ARCH_ARM64}\": \"\" }\n"
+        "linux.rv64 = { \"res://${LIBRELOADED_BINARY_DIR}/linux/maszyna-python-host${ARCH_RV64}\": \"\" }\n")
 
 FILE(GLOB_RECURSE MASZYNA_PLUGIN_DOC_XML LIST_DIRECTORIES NO CONFIGURE_DEPENDS "${MASZYNA_PLUGIN_DIR}/doc_classes/*.xml")
 LIST(APPEND DOC_XML ${MASZYNA_PLUGIN_DOC_XML})
