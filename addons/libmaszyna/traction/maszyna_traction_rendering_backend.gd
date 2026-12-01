@@ -6,10 +6,18 @@ class_name MaszynaTractionRenderingBackend
 ## wires sagging between the masts and the droppers, of copper or aluminium, with or without
 ## patina. Registered with TractionRenderingServer as "maszyna" (MaszynaSceneryProvider).
 
-const TRACTION_AL_MATERIAL: Material = preload("../materials/traction_al.tres")
-const TRACTION_CU_MATERIAL: Material = preload("../materials/traction_cu.tres")
-const TRACTION_AL_PATINA_MATERIAL: Material = preload("../materials/traction_al_patina.tres")
-const TRACTION_CU_PATINA_MATERIAL: Material = preload("../materials/traction_cu_patina.tres")
+## The wires' materials, of aluminium and copper, bright and with patina: handed to the backend by
+## MaszynaSceneryProvider as it enters the tree (traction_*_material)
+const TRACTION_AL_MATERIAL_PATH: String = "res://addons/libmaszyna/materials/traction_al.tres"
+const TRACTION_CU_MATERIAL_PATH: String = "res://addons/libmaszyna/materials/traction_cu.tres"
+const TRACTION_AL_PATINA_MATERIAL_PATH: String = "res://addons/libmaszyna/materials/traction_al_patina.tres"
+const TRACTION_CU_PATINA_MATERIAL_PATH: String = "res://addons/libmaszyna/materials/traction_cu_patina.tres"
+
+## The wires' materials, handed by whoever makes the backend - never loaded as it is made
+var traction_al_material: Material = null
+var traction_cu_material: Material = null
+var traction_al_patina_material: Material = null
+var traction_cu_patina_material: Material = null
 
 
 class MaszynaTractionState extends TractionState:
@@ -65,9 +73,9 @@ func build(base_state: TractionState) -> void:
     )
     var scn_span: MaszynaTractionData = span as MaszynaTractionData
     var copper: bool = not scn_span or scn_span.material == MaszynaTractionData.WireMaterial.COPPER
-    var material: Material = TRACTION_CU_MATERIAL if copper else TRACTION_AL_MATERIAL
+    var material: Material = traction_cu_material if copper else traction_al_material
     if span.damage_flag & MaszynaTractionData.DAMAGE_PATINA:
-        material = TRACTION_CU_PATINA_MATERIAL if copper else TRACTION_AL_PATINA_MATERIAL
+        material = traction_cu_patina_material if copper else traction_al_patina_material
     for instance: RID in [state.primary_mesh_instance, state.secondary_mesh_instance]:
         RenderingServer.instance_geometry_set_material_override(instance, material.get_rid())
     RenderingServer.instance_set_base(state.primary_mesh_instance, state.primary_mesh.get_rid() if state.primary_mesh else RID())
