@@ -115,7 +115,9 @@ endtrack
 func _import(source:String) -> Array:
     var parser:MaszynaParser = MaszynaParser.new()
     parser.initialize(source.to_utf8_buffer())
-    var track:MaszynaTrackData = TrackImporter.new().import(parser, MaszynaImporterContext.new())
+    var importer := TrackImporter.new()
+    importer.features = load(TrackImporter.FEATURES_PATH)
+    var track:MaszynaTrackData = importer.import(parser, MaszynaImporterContext.new())
     return [track, parser]
 
 

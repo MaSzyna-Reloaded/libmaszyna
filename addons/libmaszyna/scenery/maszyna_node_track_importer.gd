@@ -17,8 +17,9 @@ const STRUCTURES:Dictionary[MaszynaTrackData.MaszynaEnvironmentType, TrackData.S
     MaszynaTrackData.MaszynaEnvironmentType.TUNNEL: TrackData.STRUCTURE_TUNNEL,
 }
 ## What a track's textures say it is - its bed, a road's surface and centre line - by the textures'
-## names (TrackData's features; the .scn knows only textures)
-const FEATURES:MaszynaTrackFeatures = preload("maszyna_track_features.tres")
+## names (TrackData's features; the .scn knows only textures): handed to the importer by
+## MaszynaSceneryProvider as it enters the tree (features)
+const FEATURES_PATH:String = "res://addons/libmaszyna/scenery/maszyna_track_features.tres"
 ## The track types built so far; a road is read as a normal track (Track.cpp:397-438: road is
 ## tt_Normal with the road category), a crossroad of roads as its two curves (tt_Cross, Track.cpp:422-426),
 ## a turntable - `turn`, or `table` for a transfer table too - as a rail track (tt_Table, Track.cpp:407-416)
@@ -35,6 +36,10 @@ const TWO_CURVE_TYPES:Array[String] = ["switch", "cross"]
 ## A curve whose first control point lies nearer than this [m] to a third of its chord is a straight
 ## line to the original (TTrack::straightened(), Track.cpp:856)
 const STRAIGHT_TOLERANCE:float = 0.02
+
+## The features read of the textures (FEATURES_PATH), handed by whoever makes the importer - never
+## loaded as it is made
+var features:MaszynaTrackFeatures = null
 
 
 ## Plain data holder - scenery-loaded tracks are built directly against TrackServer/
@@ -121,14 +126,14 @@ func import(p:MaszynaParser, _context: MaszynaImporterContext) -> MaszynaTrackDa
 ## texture, a road's surface and centre line from its first, its shoulder from having a second
 func _read_features(data:MaszynaTrackData) -> void:
     if data.kind == TrackServer.TRACK_ROAD:
-        for rule:MaszynaRoadSurfaceRule in FEATURES.road_rules:
+        for rule:MaszynaRoadSurfaceRule in features.road_rules:
             if data.material1.match(rule.material):
                 data.surface = rule.surface
                 data.centre_line = rule.centre_line
                 break
         data.shoulder = not data.material2 == ""
         return
-    for rule:MaszynaTrackBedRule in FEATURES.bed_rules:
+    for rule:MaszynaTrackBedRule in features.bed_rules:
         if data.material2.match(rule.material):
             data.bed = rule.bed
             break
