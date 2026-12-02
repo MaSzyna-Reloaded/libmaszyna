@@ -98,16 +98,16 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
     var doors_present:Dictionary[StringName, bool] = {}
     for control_id:StringName in MaszynaCabinDoors.CONTROLS:
         doors_present[control_id] = controls.has_control(control_id)
+    # fuel/oil/water pump are RailVehicleDieselEngine's own commands (RailVehicleDieselEngine::
+    # _register_commands()) - a vehicle with another engine has none of them to call, whether its
+    # cab models the switch or not (the key works "whether a gauge is there or not", Train.cpp:3156,
+    # but only for a device the vehicle actually has)
+    var diesel:bool = VehicleServer.vehicle_component_get(
+            vehicle_rid, VehicleComponentType.COMPONENT_ENGINE) is RailVehicleDieselEngine
     var switch_behaviours:Array[RefCounted] = [
         MaszynaCabinBattery.new(),
         MaszynaCabinCabActivation.new(),
         MaszynaCabinCabLights.new(controls.instrument_light_type),
-        MaszynaCabinPump.new(&"fuelpump_sw", "fuel_pump", "fuel_pump_switch_off", "fuel_pump_enabled",
-                controls.button_type(&"fuelpump_sw")),
-        MaszynaCabinPump.new(&"oilpump_sw", "oil_pump", "oil_pump_switch_off", "oil_pump_enabled",
-                controls.button_type(&"oilpump_sw")),
-        MaszynaCabinPump.new(&"waterpump_sw", "water_pump", "water_pump_switch_off", "water_pump_enabled",
-                controls.button_type(&"waterpump_sw")),
         MaszynaCabinPump.new(&"motorblowersfront_sw", "motor_blowers_front", "motor_blowers_front_switch_off",
                 "motor_blowers_front_enabled", controls.button_type(&"motorblowersfront_sw")),
         MaszynaCabinPump.new(&"motorblowersrear_sw", "motor_blowers_rear", "motor_blowers_rear_switch_off",
@@ -127,6 +127,15 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
                 controls.button_type(MaszynaCabinDoorPermits.RIGHT_SWITCH)),
         MaszynaCabinDoors.new(doors_present, controls.button_type(MaszynaCabinDoors.ALL_CLOSE)),
     ]
+    if diesel:
+        switch_behaviours.append_array([
+            MaszynaCabinPump.new(&"fuelpump_sw", "fuel_pump", "fuel_pump_switch_off", "fuel_pump_enabled",
+                    controls.button_type(&"fuelpump_sw")),
+            MaszynaCabinPump.new(&"oilpump_sw", "oil_pump", "oil_pump_switch_off", "oil_pump_enabled",
+                    controls.button_type(&"oilpump_sw")),
+            MaszynaCabinPump.new(&"waterpump_sw", "water_pump", "water_pump_switch_off", "water_pump_enabled",
+                    controls.button_type(&"waterpump_sw")),
+        ])
     for behaviour:RefCounted in switch_behaviours:
         claimed.append_array(behaviour.control_ids())
     _behaviours.append_array(switch_behaviours)
