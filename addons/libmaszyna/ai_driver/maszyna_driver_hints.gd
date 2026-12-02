@@ -311,7 +311,11 @@ const COMMANDS:Dictionary = {
     Hint.DEPARTURE_SIGNAL_ON: [Device.OCCUPIED, &"doors_departure_signal", true],
     Hint.DEPARTURE_SIGNAL_OFF: [Device.OCCUPIED, &"doors_departure_signal", false],
     Hint.CAB_DEACTIVATION: [Device.OCCUPIED, &"cab_activation", false],
-    Hint.MAIN_CIRCUIT_GROUND_RESET: [Device.OCCUPIED, &"ground_relay_reset", null],
+    # the relay is the engine's, not the occupied cab's - an EMU's control car has no
+    # ground_relay_reset command to take it at all (no engine), so the relay on its motor car
+    # never got reset and the driver stayed at MASTER_CONTROLLER_SET_ZERO_SPEED forever
+    # (en57akm-1642 standing with its controller stepped down every frame)
+    Hint.MAIN_CIRCUIT_GROUND_RESET: [Device.CONTROLLING, &"ground_relay_reset", null],
     Hint.SPRING_BRAKE_OFF: [Device.OCCUPIED, &"set_spring_brake_active", false],
     Hint.SANDING_ON: [Device.CONTROLLING, &"sand", true],
     Hint.SANDING_OFF: [Device.CONTROLLING, &"sand", false],
