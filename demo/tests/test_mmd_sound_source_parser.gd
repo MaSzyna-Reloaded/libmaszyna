@@ -184,3 +184,68 @@ func test_parsing_stays_bounded_to_sounds_section_and_does_not_leak_internaldata
     var definitions:Array[MmdSoundSourceDefinition] = _parse()
     assert_null(_find(definitions, "brakesound"))
     assert_null(_find(definitions, "mainctrl"))
+
+
+# A block's own "offset: [a,b,c]" glued to whatever follows with no space - the game's own MMD
+# data has a "converter:" ending exactly "offset: [0,0.78,-4.7]}" with no space before the
+# block's closing "}" (52 files, 2026-12-02, reports#99). Without splitting the glued "]}" back
+# into its own tokens, the "}" is read as part of the array, the block's own close is never
+# found, and the next label is read as more fields of THIS block instead of a definition of its
+# own - which also corrupts this block's own sound_main if the swallowed label's own
+# "soundmain:" happens to be read as one of this block's fields (as it is for pantographupa
+# below: "en57-przetw_statyczna.wav" became "24150_eu07_pantograf_dosieci.flac" for real, in
+# en57-2000_v1's 6bs.mmd, the report this fixture was cut from).
+func test_glued_bracket_before_a_block_is_split_and_the_block_closes_on_it():
+    var definitions:Array[MmdSoundSourceDefinition] = _parse()
+    var convertera:MmdSoundSourceDefinition = _find(definitions, "convertera")
+    assert_not_null(convertera)
+    assert_eq(convertera.sound_main, "glued-convertera")
+    assert_eq(convertera.range, 35.0)
+    var pantographupa:MmdSoundSourceDefinition = _find(definitions, "pantographupa")
+    assert_not_null(pantographupa)
+    assert_eq(pantographupa.sound_main, "glued-pantup")
+
+
+func test_glued_bracket_before_a_begin_main_end_block_is_split():
+    var definitions:Array[MmdSoundSourceDefinition] = _parse()
+    var convertertb:MmdSoundSourceDefinition = _find(definitions, "convertertb")
+    assert_not_null(convertertb)
+    assert_eq(convertertb.sound_main, "glued-convertb")
+    var batterya:MmdSoundSourceDefinition = _find(definitions, "batterya")
+    assert_not_null(batterya)
+    assert_eq(batterya.sound_begin, "glued-bat-start")
+    assert_eq(batterya.sound_main, "glued-bat-mid")
+    assert_eq(batterya.sound_end, "glued-bat-stop")
+
+
+func test_glued_bracket_before_a_block_with_its_own_bracketed_field_is_split():
+    var definitions:Array[MmdSoundSourceDefinition] = _parse()
+    var convertertc:MmdSoundSourceDefinition = _find(definitions, "convertertc")
+    assert_not_null(convertertc)
+    assert_eq(convertertc.sound_main, "glued-convertc")
+    var dooropena:MmdSoundSourceDefinition = _find(definitions, "dooropena")
+    assert_not_null(dooropena)
+    assert_eq(dooropena.sound_main, "glued-dooropen")
+    assert_eq(dooropena.soundproofing.size(), 6)
+    assert_eq(dooropena.amplitude_factor, 2.0)
+
+
+# The most common real shape (38 of the 52 files): the glued block is the LAST one before
+# "endsounds" - nothing follows it inside sounds:/endsounds to resynchronize on, so a parser that
+# does not split the glue runs past "endsounds" entirely and into internaldata:.
+func test_glued_bracket_right_before_endsounds_does_not_leak_past_it():
+    var definitions:Array[MmdSoundSourceDefinition] = _parse()
+    var convertertd:MmdSoundSourceDefinition = _find(definitions, "convertertd")
+    assert_not_null(convertertd)
+    assert_eq(convertertd.sound_main, "glued-convertd")
+    assert_null(_find(definitions, "endsounds"))
+    assert_null(_find(definitions, "rainsound"))
+
+
+func test_glued_bracket_is_reported_as_a_diagnostic():
+    var context := MmdImportContext.new()
+    context.base_dir = FIXTURE_PATH.get_base_dir()
+    MmdSoundSourceParser.parse(FIXTURE_PATH, context)
+    var glued:Array[Dictionary] = context.diagnostics.filter(
+            func(d:Dictionary) -> bool: return d["code"] == "MMD_GLUED_BRACKET")
+    assert_eq(glued.size(), 4)
