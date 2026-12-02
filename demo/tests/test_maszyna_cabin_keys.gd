@@ -145,6 +145,41 @@ func test_a_shared_horn_lever_takes_both_horn_keys() -> void:
     logic.input(_action(&"horn_high", false))
 
 
+## fuel/oil/water pump are RailVehicleDieselEngine's own commands (RailVehicleDieselEngine::
+## _register_commands()) - SM42 (the fixture) has one, so the key still works with no widget and no
+## control even declared in the cab's MMD, same as every other switch here
+func test_water_pump_key_works_on_a_diesel_engine_with_no_widget_or_control() -> void:
+    var diesel:RailVehicleDieselEngine = VehicleServer.vehicle_component_get(
+            train.get_rid(), VehicleComponentType.COMPONENT_ENGINE) as RailVehicleDieselEngine
+    assert_not_null(diesel, "the fixture is a diesel engine")
+    logic.input(_action(&"water_pump_toggle", true))
+    logic.input(_action(&"water_pump_toggle", false))
+    await step(2)
+    assert_true(diesel.get_water_pump_enabled(), "the key switched the pump on with no widget built")
+
+
+## A vehicle with another engine has no fuel/oil/water pump to call at all - reports#99
+## (en57-2074rb'21: "Unknown command: water_pump_switch_off"): the cab tried the diesel-only
+## commands on an EN57 (RailVehicleElectricEngine) because the behaviour was built for every
+## vehicle regardless of its engine, and the command does not exist there to take the key
+func test_water_pump_key_does_nothing_without_a_diesel_engine() -> void:
+    var electric:VehicleController = build_vehicle("TestCabinKeysElectric")
+    var electric_cabin:RID = RailVehicleServer.vehicle_get_cabin(
+            electric.get_rid(), RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT)
+    var electric_logic:MaszynaCabinLogic = MaszynaCabinLogic.new(
+            func(_cabin:RID) -> MaszynaCabinControls: return MaszynaCabinControls.new())
+    electric_logic.register(electric.get_rid(), electric_cabin)
+    await step(2)
+    assert_null(VehicleServer.vehicle_component_get(electric.get_rid(), VehicleComponentType.COMPONENT_ENGINE),
+            "the fixture has no engine at all, let alone a diesel one")
+    # the key took nothing - this is also a regression test for the "Unknown command" push_error
+    # GUT fails the test on: a vehicle with no diesel engine has no water_pump command to call
+    electric_logic.input(_action(&"water_pump_toggle", true))
+    electric_logic.input(_action(&"water_pump_toggle", false))
+    await step(2)
+    electric_logic.unregister()
+
+
 ## The joint controller's handle stands where the controllers are, whoever moved them
 ## (Train.cpp:7699-7714): below the no-power position its keys apply the local brake
 ## (Train.cpp:1138), shown in its negative range - the 36WEa's handle stood still on "-" while its
