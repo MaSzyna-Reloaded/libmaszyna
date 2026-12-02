@@ -207,6 +207,16 @@ func test_the_line_breaker_hint_stays_while_an_engine_under_control_has_it_open(
             "the hint to open it reads the driver's own, closed")
 
 
+## en57akm-1642 stood forever, its controller stepped to zero every frame: MAIN_CIRCUIT_GROUND_RESET
+## sent ground_relay_reset to the occupied cab, which has no engine and no such command on an EMU's
+## control car - the relay actually on the motor car (situation.controlling) never reset, so
+## prepare() (maszyna_driver_traction.gd:152) kept finding it open and re-cueing the hint forever
+func test_main_circuit_ground_reset_targets_the_controlling_vehicle_not_the_occupied_one() -> void:
+    assert_eq(MaszynaDriverHints.COMMANDS[MaszynaDriverHints.Hint.MAIN_CIRCUIT_GROUND_RESET][0],
+            MaszynaDriverHints.Device.CONTROLLING,
+            "the ground relay is the controlling vehicle's engine - an occupied control car may have no engine at all")
+
+
 ## reports#80: the doors passengers close by hand are closed on a player's train too, once its engine
 ## is set past idle or it moves (control_doors(), Driver.cpp:6545-6566; Doors(), Driver.cpp:4396-4411)
 ## - left open, they held the station dispatch for ever
