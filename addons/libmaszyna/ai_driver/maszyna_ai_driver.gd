@@ -973,7 +973,13 @@ func _update(driver:RID) -> void:
     var closing_doors:bool = remote_close \
             and (not MaszynaDriverHints.is_done(situation, MaszynaDriverHints.Hint.DOOR_RIGHT_CLOSE, 0.0) \
                 or not MaszynaDriverHints.is_done(situation, MaszynaDriverHints.Hint.DOOR_LEFT_CLOSE, 0.0))
-    if own_doors and own_doors.permit_required and not own_doors.permit_list and not closing_doors:
+    # never before the departure time (is_done()'s own check for this hint, never consulted for an
+    # action callable, cue()'s doc notwithstanding): closing_doors alone never holds this off, since
+    # no door still exchanging a Mixed-controlled, permit-needing vehicle ever opens without the
+    # permit this very block would otherwise keep revoking from the moment the train stopped
+    # (en57akm-1562/1642 stuck at Dębica past their departure time)
+    if own_doors and own_doors.permit_required and not own_doors.permit_list and not closing_doors \
+            and not state.route.waiting_for_departure:
         MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.DOOR_PERMIT_REVOKE_ALL, 0.0,
                 func() -> void:
                     MaszynaDriverHints.send(vehicle, "doors_left_permit", false)
