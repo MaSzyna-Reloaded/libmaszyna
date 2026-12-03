@@ -402,11 +402,11 @@ static func _parse_block_field(
                 definition.crossfade_percent = clampi(int(tokens[i]), 0, 100)
                 i += 1
         "soundproofing:":
-            var value:Dictionary = _read_float_list(tokens, i, 6)
+            var value:Dictionary = _read_float_list(tokens, i, 6, context, source_file, definition.label)
             definition.soundproofing = value["value"]
             i += int(value["consumed"])
         "offset:":
-            var value:Dictionary = _read_float_list(tokens, i, 3)
+            var value:Dictionary = _read_float_list(tokens, i, 3, context, source_file, definition.label)
             var numbers:PackedFloat32Array = value["value"]
             if numbers.size() == 3:
                 definition.offset = Vector3(numbers[0], numbers[1], numbers[2])
@@ -461,7 +461,34 @@ static func _parse_block_field(
     return i - start
 
 
-static func _read_float_list(tokens:Array[String], i:int, count:int) -> Dictionary:
+## `[a,b,c]` (its own tokens) or bare `a b c`. Tolerates the list's own "[" glued to its first
+## value and its "]" glued to whatever follows with no space - a `converter:` block's "offset:"
+## ends exactly that way, glued to the block's own closing "}" ("offset: [0,0.78,-4.7]}"), in 52
+## of the game's own MMD files (2026-12-02, reports#99): without this the "}" is read as part of
+## the list, the block never finds its own close, and the next sound label (pantographup:,
+## battery:, ...) is read as more of this block's fields instead of a definition of its own.
+static func _read_float_list(
+        tokens:Array[String], i:int, count:int, context:MmdImportContext = null,
+        source_file:String = "", label:String = "") -> Dictionary:
+    if i < tokens.size() and tokens[i].begins_with("[") and not tokens[i] == "[":
+        var token:String = tokens[i]
+        var close:int = token.find("]")
+        var inner:String = token.substr(1, close - 1) if close >= 0 else token.substr(1)
+        var values := PackedFloat32Array()
+        for part:String in inner.split(",", false):
+            if values.size() < count:
+                values.append(float(part))
+        var consumed:int = 1
+        if close >= 0:
+            var trailing:String = token.substr(close + 1)
+            if trailing:
+                tokens.insert(i + 1, trailing)
+        if context:
+            context.add_diagnostic(
+                    "warning", "MMD_GLUED_BRACKET",
+                    "'%s' has no space before its closing bracket or what follows it - read as %s"
+                            % [token, values], source_file, 0, label)
+        return {"value": values, "consumed": consumed}
     var values := PackedFloat32Array()
     var start:int = i
     var bracketed:bool = i < tokens.size() and tokens[i] == "["
