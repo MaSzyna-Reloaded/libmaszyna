@@ -21,6 +21,8 @@ func before_each() -> void:
     add_child_autoqfree(_camera)
     _camera.make_current()
     SceneryHUDMouseServer.mouse_set_camera(_camera.get_instance_id())
+    # vehicles picked whole, whatever view a player of an earlier test left (Player._show_view())
+    SceneryHUDMouseServer.mouse_set_vehicles_active(true)
 
 
 func after_each() -> void:

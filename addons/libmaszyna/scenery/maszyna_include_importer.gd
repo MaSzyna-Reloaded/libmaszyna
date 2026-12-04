@@ -22,7 +22,7 @@ func import(p: MaszynaParser, context: MaszynaImporterContext):
 ## A scenery file read where it is named - by an "include", or by a "terrain" directive
 ## (maszyna_terrain_importer.gd) - its path relative to scenery/ as it exists on disk
 func include_file(filename:String, parameters:Dictionary, context:MaszynaImporterContext) -> Array:
-    var final_path = MaszynaGameDirectory.get_game_dir().path_join("scenery").path_join(filename)
+    var final_path = MaszynaGameDirectory.data_path_resolve(MaszynaSceneryProvider.SCENERY_DIRECTORY).path_join(filename)
     var file = FileAccess.open(final_path, FileAccess.READ)
     if file:
         # The original engine uses the same "include" for parameterised object instances and for
@@ -57,5 +57,5 @@ func include_file(filename:String, parameters:Dictionary, context:MaszynaImporte
 ## Include path relative to scenery/, as it exists on disk. Also used by MaszynaSceneryProvider's
 ## include prescan.
 func resolve_filename(filename: String) -> String:
-    var scenery_dir: String = MaszynaGameDirectory.get_game_dir().path_join("scenery")
+    var scenery_dir: String = MaszynaGameDirectory.data_path_resolve(MaszynaSceneryProvider.SCENERY_DIRECTORY)
     return MaszynaDataPath.resolve(scenery_dir, filename)

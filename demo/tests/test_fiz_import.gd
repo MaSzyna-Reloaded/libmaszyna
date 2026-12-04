@@ -71,6 +71,23 @@ func test_the_battery_voltage_comes_from_light() -> void:
     assert_eq(power_supply.battery_voltage, 110.0, "LMaxVoltage=110")
 
 
+## Light: of the battery's voltage alone describes the battery, not a lighting: a vehicle written so,
+## its lighting taken out, reads back without one
+func test_a_light_line_of_the_battery_voltage_alone_makes_no_lighting() -> void:
+    var path: String = "user://test_fiz_battery_light.fiz"
+    var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+    file.store_string("Param. Category=train M=2000\nCntrl. BatteryStart=Manual\nLight: LMaxVoltage=24\n")
+    file.close()
+    var description: VehicleController = FizVehicleBuilder.create_description(path)
+    DirAccess.remove_absolute(path)
+    var power_supply: RailVehiclePowerSupply = description.get_rail_component(
+            RailVehicleComponentType.COMPONENT_POWER_SUPPLY)
+    assert_not_null(power_supply)
+    if power_supply:
+        assert_eq(power_supply.battery_voltage, 24.0, "LMaxVoltage=24, the battery's")
+    assert_null(description.get_component(VehicleComponentType.COMPONENT_LIGHTING), "no lighting of it")
+
+
 ## A vehicle with a cab - a master controller - has the cab's horns and radio, and fills the state
 ## of every one of them
 func test_a_vehicle_with_a_cab_has_its_components() -> void:

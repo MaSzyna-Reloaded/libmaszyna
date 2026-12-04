@@ -25,13 +25,11 @@ static var time_importer = preload("res://addons/libmaszyna/scenery/maszyna_time
 static var config_importer = preload("res://addons/libmaszyna/scenery/maszyna_config_importer.gd").new()
 static var node_importer = preload("res://addons/libmaszyna/scenery/maszyna_node_importer.gd").new()
 static var event_importer = preload("res://addons/libmaszyna/scenery/maszyna_event_importer.gd").new()
-## A lit model no `lights` event is aimed at - it has lights but no aspects
 ## What a scenery's drivers think with, by name (DriverServer.implementation_register()): the
 ## original's driver (MaszynaAIDriver), registered by the provider before any scenery is loaded
 const DRIVER_IMPLEMENTATION:StringName = &"maszyna"
 ## The order that gives a driver its timetable (simulationstateserializer.cpp:845, endtrainset)
 const TIMETABLE_ORDER:String = "Timetable:"
-const GENERIC_SIGNAL_HEAD_KIND:SignalHeadKind = preload("res://addons/libreloaded/signalling/generic_signal_head_kind.tres")
 static var origin_importer = preload("res://addons/libmaszyna/scenery/maszyna_origin_importer.gd").new()
 static var endorigin_importer = preload("res://addons/libmaszyna/scenery/maszyna_endorigin_importer.gd").new()
 static var rotate_importer = preload("res://addons/libmaszyna/scenery/maszyna_rotate_importer.gd").new()
@@ -73,6 +71,16 @@ static var _file_in_parse:String = ""
 
 
 static var _file_in_parse_mutex:Mutex = Mutex.new()
+
+
+## Whether the sceneries compiled are kept on disk and read back of it (ResourceCache.enabled): a
+## game by its player's setting
+static func set_cache_enabled(enabled:bool) -> void:
+    _cache.enabled = enabled
+
+
+static func is_cache_enabled() -> bool:
+    return _cache.enabled
 ## The files read so far in this parse that are parsed again - included with parameters, or small;
 ## grass.inc is included tens of thousands of times. Emptied as the parse ends
 static var _include_buffers:Dictionary[String, PackedByteArray] = {}
@@ -88,17 +96,28 @@ static var _saving_subscenes_mutex:Mutex = Mutex.new()
 var _sounds:Dictionary[int, MaszynaScenerySounds] = {}
 ## The scenario of each MaSzyna scenery running, by its node's ObjectID (scenario_start())
 var _scenarios:Dictionary[int, MaszynaScenario] = {}
+## The kind of a lit model no `lights` event is aimed at - it has lights but no aspects
+## (assign_signal_head_kinds()); loaded as the provider enters the tree
+var GENERIC_SIGNAL_HEAD_KIND:SignalHeadKind
 
 
 func _init() -> void:
     title = TITLE
 
 
+## The traction's backend is handed its wires' materials, the tracks' importer the features of their
+## textures, and the generic signal head kind is loaded, as the provider enters the tree - never as it
+## is made
 func _enter_tree() -> void:
+    GENERIC_SIGNAL_HEAD_KIND = load("res://addons/libreloaded/signalling/generic_signal_head_kind.tres")
+    node_importer.track_importer.features = load(node_importer.track_importer.FEATURES_PATH)
     DriverServer.implementation_register(DRIVER_IMPLEMENTATION, MaszynaAIDriver.new())
-    TractionRenderingServer.backend_register(
-        MaszynaTractionData.RENDERING_BACKEND, MaszynaTractionRenderingBackend.new()
-    )
+    var traction: MaszynaTractionRenderingBackend = MaszynaTractionRenderingBackend.new()
+    traction.traction_al_material = load(MaszynaTractionRenderingBackend.TRACTION_AL_MATERIAL_PATH)
+    traction.traction_cu_material = load(MaszynaTractionRenderingBackend.TRACTION_CU_MATERIAL_PATH)
+    traction.traction_al_patina_material = load(MaszynaTractionRenderingBackend.TRACTION_AL_PATINA_MATERIAL_PATH)
+    traction.traction_cu_patina_material = load(MaszynaTractionRenderingBackend.TRACTION_CU_PATINA_MATERIAL_PATH)
+    TractionRenderingServer.backend_register(MaszynaTractionData.RENDERING_BACKEND, traction)
 
 
 func _ready() -> void:
@@ -152,7 +171,7 @@ func scenario_stop(root:SceneryContentNode) -> void:
 ## ($stary_jawor_eszelon.scn)
 func list() -> Array[SceneryInfo]:
     var sceneries:Array[SceneryInfo] = []
-    var scenery_dir:String = MaszynaGameDirectory.get_game_dir().path_join(SCENERY_DIRECTORY)
+    var scenery_dir:String = MaszynaGameDirectory.data_path_resolve(SCENERY_DIRECTORY)
     for file:String in DirAccess.get_files_at(scenery_dir):
         if file.get_extension().to_lower() == SCENERY_EXTENSION and not file.begins_with(NO_SCENARIO_MARK):
             var info:SceneryInfo = SceneryInfo.new()
@@ -245,8 +264,8 @@ func compile(root:SceneryContentNode, id:String, parameters:Dictionary) -> Compi
             context.dependencies.merge(text_dependencies)
         SceneryLoadMeasurement.print_process(CONVERT_TAG, "parsed")
         await SceneryServer.run_on_worker(
-            root, assign_signal_head_kinds.bind(context.models, context.events), SceneryServer.PARSE_PROGRESS,
-            SceneryContentNode.LoadStage.FILES, tr("Parsing %s") % filename
+            root, assign_signal_head_kinds.bind(context.models, context.events, GENERIC_SIGNAL_HEAD_KIND),
+            SceneryServer.PARSE_PROGRESS, SceneryContentNode.LoadStage.FILES, tr("Parsing %s") % filename
         )
         SceneryLoadMeasurement.print_process(CONVERT_TAG, "signal heads")
         var chunk_descriptors:Variant = await SceneryServer.run_on_worker(
@@ -522,8 +541,7 @@ static func _is_cache_valid(
             var game_prefix:String = MaszynaGameDirectory.get_game_dir() + "/"
             var on_disk:String = dependency_path
             if dependency_path.begins_with(game_prefix):
-                on_disk = game_prefix.path_join(MaszynaDataPath.resolve(
-                    game_prefix, dependency_path.trim_prefix(game_prefix)))
+                on_disk = MaszynaGameDirectory.data_path_resolve(dependency_path.trim_prefix(game_prefix))
             if FileAccess.file_exists(on_disk):
                 return false
             continue
@@ -557,7 +575,7 @@ static func _get_cache_path(source_path:String, parameters_hash:String) -> Strin
 
 
 static func _get_source_path(filename:String) -> String:
-    var scenery_dir:String = MaszynaGameDirectory.get_game_dir().path_join(SCENERY_DIRECTORY)
+    var scenery_dir:String = MaszynaGameDirectory.data_path_resolve(SCENERY_DIRECTORY)
     return scenery_dir.path_join(ReloadedPluginServer.data_path_resolve(scenery_dir, filename)).simplify_path()
 
 
@@ -787,9 +805,10 @@ static func _make_importer_callback(importer, context) -> Callable:
 ## at it (Event.cpp:1741-1803). Every lit model, and every model such an event is aimed at, is
 ## given a kind made of those events (MaszynaSignalHeadKindFactory); the copies of one include
 ## end up with equal kinds, which are then one resource. A lit model no event reaches gets the
-## generic kind. Target names are matched in lower case, as the original reads them (Event.cpp:327).
+## generic kind, `generic_kind` (GENERIC_SIGNAL_HEAD_KIND). Target names are matched in lower case,
+## as the original reads them (Event.cpp:327).
 static func assign_signal_head_kinds(
-    models:Array[ModelData], scenery_events:Array[MaszynaEventData]
+    models:Array[ModelData], scenery_events:Array[MaszynaEventData], generic_kind:SignalHeadKind
 ) -> void:
     var events_by_target:Dictionary[String, Array] = {}
     for event:MaszynaEventData in scenery_events:
@@ -804,7 +823,7 @@ static func assign_signal_head_kinds(
         var events:Array = events_by_target.get(model_data.name.to_lower(), []) if model_data.name else []
         if not events:
             var scn_model:MaszynaModelData = model_data as MaszynaModelData
-            model_data.signal_head_kind = GENERIC_SIGNAL_HEAD_KIND if scn_model and scn_model.lights else null
+            model_data.signal_head_kind = generic_kind if scn_model and scn_model.lights else null
             continue
         var aspects:Dictionary = {}
         for event:MaszynaEventData in events:

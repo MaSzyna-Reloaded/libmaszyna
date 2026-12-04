@@ -6,7 +6,8 @@ class_name MaszynaHeightmapTerrainLooks
 ## diffuse texture, normal map and specular/gloss map - of the season and the weather of now - copied
 ## into three texture arrays of one size each, and what the terrain's shader needs of each layer.
 
-const TERRAIN_SHADER:Shader = preload("heightmap_terrain.gdshader")
+## The terrain's shader, loaded as a look is made (make())
+const TERRAIN_SHADER_PATH:String = "res://addons/libmaszyna/terrain/heightmap_terrain.gdshader"
 ## The sides of the arrays: diffuse, normal maps, specular/gloss maps (opengl33terrain.cpp:26)
 const DIFFUSE_SIZE:int = 1024
 const NORMAL_SIZE:int = 512
@@ -44,7 +45,7 @@ static func make(manifest:MaszynaHeightmapTerrainManifest) -> MaszynaHeightmapTe
             variant.get_parameter("glossiness", DEFAULT_GLOSSINESS),
         ])
     var look := MaszynaHeightmapTerrainLook.new()
-    look.shader = TERRAIN_SHADER
+    look.shader = load(TERRAIN_SHADER_PATH)
     look.diffuse_layers = _array(diffuse)
     look.normal_layers = _array(normal)
     look.specgloss_layers = _array(specgloss)

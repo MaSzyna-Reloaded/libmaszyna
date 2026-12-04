@@ -7834,11 +7834,29 @@ namespace Maszyna {
             if (true == State) {
                 // when door are put in remote control mode they're automatically open
                 // TBD, TODO: make it dependant on config switch?
-                OperateDoors(side::left, true);
-                OperateDoors(side::right, true);
+                // Reloaded: of a local change the signal alone - the core's control line carries it
+                    if (Notify == range_t::local) {
+                        OperateDoorsRemotely(side::left, true);
+                        OperateDoorsRemotely(side::right, true);
+                } else {
+                    OperateDoors(side::left, true);
+                    OperateDoors(side::right, true);
+                }
         }
 
         return (Doors.remote_only != initialstate);
+    }
+
+    // the remote signal alone, sent along nothing (Reloaded: the core's control line carries it)
+    bool TMoverParameters::OperateDoorsRemotely(side const Door, bool const State) {
+        auto &door{Doors.instances[Door]};
+        // remote door operation signals require power to propagate
+        if ((Power24vIsAvailable || Power110vIsAvailable)) {
+            door.remote_open = State;
+            door.remote_close = (false == State);
+            return true;
+        }
+        return false;
     }
 
     bool TMoverParameters::OperateDoors(side const Door, bool const State, range_t const Notify) {
@@ -7858,12 +7876,7 @@ namespace Maszyna {
                 door.local_close = (false == State);
                 result = true;
             } else {
-                    // remote door operation signals require power to propagate
-                    if ((Power24vIsAvailable || Power110vIsAvailable)) {
-                        door.remote_open = State;
-                        door.remote_close = (false == State);
-                        result = true;
-                }
+                result = OperateDoorsRemotely(Door, State);
             }
 
             if (Notify != range_t::local) {

@@ -1,6 +1,7 @@
 #pragma once
 #include "maszyna/maszyna-mover/McZapkie/MOVER.h"
 #include "vehicles/rail/RailVehicleController.hpp"
+#include "vehicles/rail/RailVehicleLighting.hpp"
 
 namespace godot {
     /* VehicleController on the vendored Mover: the one class that owns a vehicle's
@@ -60,6 +61,35 @@ namespace godot {
             int announced_cab_active = 0;
             bool announced_cab_master = false;
             void _consume_cabin_events();
+            /* A lamp of the vehicle: its end and its kind, as the light channels name it, and the
+             * Mover's end and bit of it (iLights) */
+            struct Lamp {
+                    RailVehicleLighting::LightEnd end;
+                    RailVehicleLighting::LightType type;
+                    int mover_end;
+                    int mover_light;
+            };
+            static const Lamp LAMPS[];
+            static const int LAMP_COUNT;
+            /* The most lamps a vehicle has: both ends' headlights and red markers */
+            static constexpr int MAX_LAMPS = 10;
+            /* The levels the lamps and the compartments' lights were set to last on the vehicle's light
+             * channels (VehicleServer.light_channel_set_level()), none yet set, and the channels' names */
+            static constexpr double LIGHT_LEVEL_UNSET = -1.0;
+            double lamp_levels[MAX_LAMPS] = {};
+            double compartments_level = LIGHT_LEVEL_UNSET;
+            StringName lamp_channels[MAX_LAMPS];
+            StringName compartments_channel;
+            /* The lights' levels set to the vehicle's light channels as they change - the one writer of
+             * them: the lamps as their switches and the power leave them, the compartments' lights at
+             * their intensity */
+            void _set_light_levels();
+            void _set_light_level(const StringName &p_channel, double p_level, double &p_r_set);
+            /* The exhaust's channel and the level it was set to last (VehicleServer's emitter channels),
+             * none yet set: the smoke its diesel engine gives */
+            StringName exhaust_channel;
+            double exhaust_level = LIGHT_LEVEL_UNSET;
+            void _set_exhaust_level();
             /* The reverser sent to the joined vehicles after a cab activation (cab_activation()) */
             void _send_direction() const;
             static int _track_category(TrackServer::TrackTypeGroup p_group);

@@ -1,7 +1,10 @@
 @tool
 extends Node
 
-const EMPTY_NODEBANK = preload("./empty_nodebank.tscn")
+## The bank given when there is none to read, loaded when it is given
+const EMPTY_NODEBANK_PATH: String = "res://addons/libmaszyna/editor/nodebank/empty_nodebank.tscn"
+## The scenery editor's bank of objects, under the game directory
+const NODEBANK_FILE: String = "nodebank.txt"
 const CACHE_FILE: String = "nodebank.tscn"
 const CACHE_VERSION: String = "6"
 const STOP_TOKENS: Array = [" ", ";", char(9), char(10), char(13)]
@@ -10,11 +13,10 @@ var _cache: ResourceCache = ResourceCache.create("nodebank")
 
 
 func load_library(force_rebuild: bool = false) -> PackedScene:
-    var game_dir:String = MaszynaGameDirectory.get_game_dir()
-    var nodebank_path:String = game_dir.path_join(ReloadedPluginServer.data_path_resolve(game_dir, "nodebank.txt"))
+    var nodebank_path:String = MaszynaGameDirectory.data_path_resolve(NODEBANK_FILE)
     if not FileAccess.file_exists(nodebank_path):
         push_warning("Nodebank file does not exist: %s" % nodebank_path)
-        return EMPTY_NODEBANK
+        return load(EMPTY_NODEBANK_PATH)
 
     var cache_hash: String = _make_cache_hash(nodebank_path)
     if not force_rebuild:
@@ -25,7 +27,7 @@ func load_library(force_rebuild: bool = false) -> PackedScene:
     var file: FileAccess = FileAccess.open(nodebank_path, FileAccess.READ)
     if not file:
         push_warning("Could not open nodebank file: %s" % nodebank_path)
-        return EMPTY_NODEBANK
+        return load(EMPTY_NODEBANK_PATH)
 
     var scene: PackedScene = _parse_nodebank_txt(file)
     _cache.set(CACHE_FILE, scene, cache_hash)
@@ -74,7 +76,7 @@ func _parse_nodebank_txt(file:FileAccess) -> PackedScene:
     root.free()
     if not scene:
         push_error("Could not pack nodebank scene.")
-        return EMPTY_NODEBANK
+        return load(EMPTY_NODEBANK_PATH)
 
     return scene
 

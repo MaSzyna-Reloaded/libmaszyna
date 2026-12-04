@@ -3,7 +3,6 @@
 #include "maszyna/e3d/MaszynaE3DLightFactory.hpp"
 #include "maszyna/e3d/MaszynaE3DRenderingServer.hpp"
 #include "maszyna/e3d/MaszynaE3DSubModel.hpp"
-#include "maszyna/vehicles/MaszynaMoverRailVehicleController.hpp"
 #include "maszyna/vehicles/MaszynaPantographGeometryReader.hpp"
 #include "maszyna/vehicles/MaszynaRailVehicleAppearance.hpp"
 #include "rendering/ModelRenderingServer.hpp"
@@ -29,29 +28,45 @@ namespace godot {
     MaszynaE3DRailVehicleRenderingServer *MaszynaE3DRailVehicleRenderingServer::singleton = nullptr;
 
     namespace {
-        /* Which submodel of the model shows which of the vehicle's lamps, read off the lighting
-         * component - a renamed or removed lamp is a build error rather than a light that silently
-         * stops working. The headlights' dimming reaches the headlamps only (DynObj.cpp:1212-1320). */
+        /* What a door part gives of itself (VehicleRenderingServer::_vehicle_get_interactive_parts()):
+         * its id in the vehicle and its channel - toggled, as a part of no operation is */
+        const char *const INTERACTION_ID_KEY = "id";
+        const char *const INTERACTION_SOURCE_KEY = "source";
+        /* Which submodel of the model shows which of the vehicle's lamps, of the lamp's light channel
+         * (VehicleServer.light_channel_set_level()) - the headlamps' level below full is their
+         * dimming (DynObj.cpp:1212-1320) */
         enum LightDimming { LIGHT_DIMMING_NONE, LIGHT_DIMMING_HEADLIGHT };
 
         struct LightStateBinding {
                 const char *light_name;
-                bool (RailVehicleLighting::*is_enabled)() const;
+                RailVehicleLighting::LightEnd end;
+                RailVehicleLighting::LightType type;
                 LightDimming dimming;
         };
 
-        constexpr std::array<LightStateBinding, 10> LIGHT_STATE_BINDINGS = {{
-                {"headlamp11", &RailVehicleLighting::get_front_headlight_upper_enabled, LIGHT_DIMMING_HEADLIGHT},
-                {"headlamp12", &RailVehicleLighting::get_front_headlight_right_enabled, LIGHT_DIMMING_HEADLIGHT},
-                {"headlamp13", &RailVehicleLighting::get_front_headlight_left_enabled, LIGHT_DIMMING_HEADLIGHT},
-                {"headlamp21", &RailVehicleLighting::get_rear_headlight_upper_enabled, LIGHT_DIMMING_HEADLIGHT},
-                {"headlamp22", &RailVehicleLighting::get_rear_headlight_right_enabled, LIGHT_DIMMING_HEADLIGHT},
-                {"headlamp23", &RailVehicleLighting::get_rear_headlight_left_enabled, LIGHT_DIMMING_HEADLIGHT},
-                {"endsignal12", &RailVehicleLighting::get_front_redmarker_right_enabled, LIGHT_DIMMING_NONE},
-                {"endsignal13", &RailVehicleLighting::get_front_redmarker_left_enabled, LIGHT_DIMMING_NONE},
-                {"endsignal22", &RailVehicleLighting::get_rear_redmarker_right_enabled, LIGHT_DIMMING_NONE},
-                {"endsignal23", &RailVehicleLighting::get_rear_redmarker_left_enabled, LIGHT_DIMMING_NONE},
-        }};
+        constexpr std::array<LightStateBinding, MaszynaE3DRailVehicleRenderingServer::LAMP_SUBMODELS>
+                LIGHT_STATE_BINDINGS = {{
+                        {"headlamp11", RailVehicleLighting::LIGHT_END_FRONT,
+                         RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_UPPER, LIGHT_DIMMING_HEADLIGHT},
+                        {"headlamp12", RailVehicleLighting::LIGHT_END_FRONT,
+                         RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT, LIGHT_DIMMING_HEADLIGHT},
+                        {"headlamp13", RailVehicleLighting::LIGHT_END_FRONT,
+                         RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_LEFT, LIGHT_DIMMING_HEADLIGHT},
+                        {"headlamp21", RailVehicleLighting::LIGHT_END_REAR,
+                         RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_UPPER, LIGHT_DIMMING_HEADLIGHT},
+                        {"headlamp22", RailVehicleLighting::LIGHT_END_REAR,
+                         RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT, LIGHT_DIMMING_HEADLIGHT},
+                        {"headlamp23", RailVehicleLighting::LIGHT_END_REAR,
+                         RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_LEFT, LIGHT_DIMMING_HEADLIGHT},
+                        {"endsignal12", RailVehicleLighting::LIGHT_END_FRONT,
+                         RailVehicleLighting::LIGHT_TYPE_REDMARKER_RIGHT, LIGHT_DIMMING_NONE},
+                        {"endsignal13", RailVehicleLighting::LIGHT_END_FRONT,
+                         RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT, LIGHT_DIMMING_NONE},
+                        {"endsignal22", RailVehicleLighting::LIGHT_END_REAR,
+                         RailVehicleLighting::LIGHT_TYPE_REDMARKER_RIGHT, LIGHT_DIMMING_NONE},
+                        {"endsignal23", RailVehicleLighting::LIGHT_END_REAR,
+                         RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT, LIGHT_DIMMING_NONE},
+                }};
 
         /* The coupler and air hose submodels a model may have, each as _on, _off and _xon
          * (AirCoupler::Init(), DynObj.cpp:2170-2181, AirCoupler.cpp:54) */
@@ -123,6 +138,15 @@ namespace godot {
 
     MaszynaE3DRailVehicleRenderingServer::MaszynaE3DRailVehicleRenderingServer() {
         singleton = this;
+        // the channels of the lamps and of the compartments' lights, as the core names them
+        if (const RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance(); rail_vehicles != nullptr) {
+            for (size_t index = 0; index < LIGHT_STATE_BINDINGS.size(); ++index) {
+                light_state_channels[index] = rail_vehicles->lamp_get_channel(
+                        LIGHT_STATE_BINDINGS[index].end, LIGHT_STATE_BINDINGS[index].type);
+            }
+            interior_channel = rail_vehicles->interior_light_get_channel();
+            exhaust_channel = rail_vehicles->exhaust_get_channel(0);
+        }
         if (VehicleServer *vehicle_server = VehicleServer::get_instance(); vehicle_server != nullptr) {
             vehicle_server->connect(
                     VehicleServer::vehicle_config_changed_signal,
@@ -296,7 +320,7 @@ namespace godot {
             maszyna->pendulums = _parts(*visual, appearance->get_pendulums());
             maszyna->pendulum_amplitude = appearance->get_pendulum_amplitude();
         }
-        maszyna->door_positions[0] = maszyna->door_positions[1] = -1.0;
+        maszyna->door_levels.clear();
         maszyna->door_step_positions[0] = maszyna->door_step_positions[1] = -1.0;
         for (const char *coupler: COUPLER_SUBMODELS) {
             for (const char *suffix: COUPLER_SUFFIXES) {
@@ -325,13 +349,12 @@ namespace godot {
         // the passengers light nothing themselves: the interior's lights light them (#333), on its layer
         if (visual->passengers.is_valid()) {
             models->instance_set_emission_energy(visual->passengers, 0.0);
-            MaszynaE3DRenderingServer::get_instance()->instance_set_layer_mask(
-                    visual->passengers, MaszynaE3DRenderingServer::VEHICLE_INTERIOR_LAYER);
+            models->instance_set_layer_mask(visual->passengers, MaszynaE3DRenderingServer::VEHICLE_INTERIOR_LAYER);
         }
         maszyna->interior_light_intensity = -1.0F;
         _update_interior_lights(p_vehicle, *visual, *maszyna);
         _update_couplers(p_vehicle, *visual, *maszyna);
-        _update_lights(p_vehicle, *visual, *maszyna);
+        _update_lights(*visual, *maszyna);
     }
 
     void MaszynaE3DRailVehicleRenderingServer::_vehicle_moved(const RID &p_vehicle) {
@@ -376,31 +399,30 @@ namespace godot {
         MaszynaVisual *maszyna = maszyna_vehicles.getptr(p_vehicle);
         ERR_FAIL_NULL(visual);
         ERR_FAIL_NULL(maszyna);
-        _update_lights(p_vehicle, *visual, *maszyna);
-        _update_smoke(p_vehicle, *visual);
+        _update_lights(*visual, *maszyna);
+        _update_smoke(*visual);
         _update_interior_lights(p_vehicle, *visual, *maszyna);
     }
 
     void MaszynaE3DRailVehicleRenderingServer::_update_interior_lights(
             const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna) const {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        const VehicleServer *vehicle_server = VehicleServer::get_instance();
         const RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
-        if (!p_visual.low_poly.is_valid() || models == nullptr || vehicle_server == nullptr ||
-            rail_vehicles == nullptr ||
+        if (!p_visual.low_poly.is_valid() || models == nullptr || rail_vehicles == nullptr ||
             !models->instance_has_light(p_visual.low_poly, MaszynaE3DLightFactory::INTERIOR_LIGHT_NAME)) {
             return;
         }
-        const Ref<MaszynaMoverRailVehicleController> controller = vehicle_server->vehicle_get_controller(p_vehicle);
+        // the compartments' lights as their light channel shines (VehicleServer.light_channel_set_level())
+        const auto level = static_cast<float>(static_cast<double>(p_visual.channels.get(interior_channel, 0.0)));
         bool driven = false;
-        if (controller.is_valid() && controller->get_compartment_lights_active()) {
+        if (level > 0.0F) {
             const TypedArray<RID> trainset = rail_vehicles->vehicle_get_coupled(
                     p_vehicle, RailVehicleController::COUPLER_END_FRONT, RailVehicleController::COUPLING_FLAG_COUPLER);
             for (int64_t index = 0; index < trainset.size() && !driven; ++index) {
                 driven = RID(rail_vehicles->vehicle_get_driver_cabin(trainset[index])).is_valid();
             }
         }
-        const float intensity = driven ? controller->get_compartment_lights_intensity() : 0.0F;
+        const float intensity = driven ? level : 0.0F;
         if (Math::is_equal_approx(intensity, p_maszyna.interior_light_intensity)) {
             return;
         }
@@ -424,13 +446,25 @@ namespace godot {
         _pose_mirrors(p_vehicle, *visual, *maszyna);
         _pose_doors(p_vehicle, *visual, *maszyna);
         _pose_pendulums(p_vehicle, *visual, *maszyna);
-        _update_lights(p_vehicle, *visual, *maszyna);
+        _update_lights(*visual, *maszyna);
     }
 
     void MaszynaE3DRailVehicleRenderingServer::_vehicle_shown_cabin_changed(const RID &p_vehicle) {
         const Visual *visual = _get_visual(p_vehicle);
         ERR_FAIL_NULL(visual);
         _update_low_poly_cabs(p_vehicle, *visual);
+    }
+
+    /* An E3D low-poly interior - of the project's default backend, or named - has its cabs as
+     * submodels (cab0-cab2), and the cab shown alone gives way (_update_low_poly_cabs()); any other,
+     * a glTF one, gives way whole, as the core hides it */
+    bool MaszynaE3DRailVehicleRenderingServer::_low_poly_interior_keeps_cabins(const RID &p_vehicle) const {
+        const Visual *visual = _get_visual(p_vehicle);
+        if (visual == nullptr || visual->appearance.is_null()) {
+            return false;
+        }
+        const StringName backend = visual->appearance->get_rendering_backend();
+        return backend.is_empty() || backend == StringName(MaszynaE3DRenderingServer::BACKEND_NAME);
     }
 
     /* The low-poly interiors still following their roof light */
@@ -730,6 +764,37 @@ namespace godot {
     // along its z, turns about its x by its position in degrees, folds - itself and its first submodel
     // the other way twice as far about their z, that one's about y - or plugs out and slides; a step
     // slides along its x or turns about its y, by its share of the step range.
+    RailVehicleController::Side MaszynaE3DRailVehicleRenderingServer::_door_side(const int64_t p_door) {
+        return p_door % 2 == 0 ? RailVehicleController::SIDE_LEFT : RailVehicleController::SIDE_RIGHT;
+    }
+
+    int64_t MaszynaE3DRailVehicleRenderingServer::_door_number(const int64_t p_door) {
+        return p_door / 2;
+    }
+
+    Dictionary MaszynaE3DRailVehicleRenderingServer::_vehicle_get_interactive_parts(
+            const RID &p_vehicle, const RID &p_model) const {
+        Dictionary parts = RailVehicleRenderingServer::_vehicle_get_interactive_parts(p_vehicle, p_model);
+        const Visual *visual = _get_visual(p_vehicle);
+        if (visual == nullptr || p_model != visual->model) {
+            return parts;
+        }
+        const Ref<MaszynaRailVehicleAppearance> appearance = visual->appearance;
+        if (appearance.is_null()) {
+            return parts;
+        }
+        const PackedStringArray doors = appearance->get_doors();
+        for (int64_t first = 0; first < doors.size(); first += DOOR_ELEMENTS) {
+            const int64_t door = first / DOOR_ELEMENTS;
+            Dictionary interaction;
+            interaction[INTERACTION_ID_KEY] = RailVehicleDoors::door_part_id(_door_side(door), _door_number(door));
+            interaction[INTERACTION_SOURCE_KEY] =
+                    RailVehicleDoors::door_part_channel(_door_side(door), _door_number(door));
+            parts[doors[first]] = interaction;
+        }
+        return parts;
+    }
+
     void MaszynaE3DRailVehicleRenderingServer::_pose_doors(
             const RID &p_vehicle, Visual &p_visual, MaszynaVisual &p_maszyna) {
         const Ref<RailVehicleDoors> doors =
@@ -737,21 +802,25 @@ namespace godot {
         if ((p_maszyna.doors.is_empty() && p_maszyna.door_steps.is_empty()) || doors.is_null()) {
             return;
         }
-        const double positions[2] = {doors->get_left_position(), doors->get_right_position()};
+        // each door as its part's channel stands (RailVehicleDoors: its side's position)
+        PackedFloat64Array levels;
+        for (int64_t first = 0; first < p_maszyna.doors.size(); first += DOOR_ELEMENTS) {
+            const int64_t door = first / DOOR_ELEMENTS;
+            levels.push_back(p_visual.channels.get(
+                    RailVehicleDoors::door_part_channel(_door_side(door), _door_number(door)), 0.0));
+        }
         const double step_positions[2] = {doors->get_left_step_position(), doors->get_right_step_position()};
-        if (positions[0] == p_maszyna.door_positions[0] && positions[1] == p_maszyna.door_positions[1] &&
-            step_positions[0] == p_maszyna.door_step_positions[0] &&
+        if (levels == p_maszyna.door_levels && step_positions[0] == p_maszyna.door_step_positions[0] &&
             step_positions[1] == p_maszyna.door_step_positions[1]) {
             return;
         }
+        p_maszyna.door_levels = levels;
         for (int side = 0; side < 2; ++side) {
-            p_maszyna.door_positions[side] = positions[side];
             p_maszyna.door_step_positions[side] = step_positions[side];
         }
         const double range_out = doors->get_max_shift_plug();
         for (int64_t first = 0; first < p_maszyna.doors.size(); first += DOOR_ELEMENTS) {
-            // door n+1 odd: the left side, positions[0]
-            const auto position = static_cast<real_t>(positions[(first / DOOR_ELEMENTS) % 2]);
+            const auto position = static_cast<real_t>(levels[first / DOOR_ELEMENTS] * doors->get_max_shift());
             const Part &leaf = p_maszyna.doors[first];
             switch (doors->get_type()) {
                 case RailVehicleDoors::TYPE_SHIFT:
@@ -937,20 +1006,25 @@ namespace godot {
         }
     }
 
-    void MaszynaE3DRailVehicleRenderingServer::_update_lights(
-            const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna) {
+    /* The lamps drawn as their light channels shine (VehicleServer.light_channel_set_level()) -
+     * the headlamps dimmed at their level below full - never read off the simulation */
+    void MaszynaE3DRailVehicleRenderingServer::_update_lights(const Visual &p_visual, MaszynaVisual &p_maszyna) {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        const Ref<RailVehicleLighting> lighting =
-                component<RailVehicleLighting>(p_vehicle, VehicleComponentType::COMPONENT_LIGHTING);
-        if (models == nullptr || lighting.is_null() || !p_visual.model.is_valid()) {
+        if (models == nullptr || !p_visual.model.is_valid()) {
             return;
         }
         bool changed = false;
-        for (const LightStateBinding &binding: LIGHT_STATE_BINDINGS) {
+        double headlight_level = 1.0;
+        for (size_t index = 0; index < LIGHT_STATE_BINDINGS.size(); ++index) {
+            const LightStateBinding &binding = LIGHT_STATE_BINDINGS[index];
+            const double level = p_visual.channels.get(light_state_channels[index], 0.0);
+            if (binding.dimming == LIGHT_DIMMING_HEADLIGHT && level > 0.0) {
+                headlight_level = level;
+            }
             if (!p_maszyna.lights.has(binding.light_name)) {
                 continue;
             }
-            const bool enabled = (lighting.ptr()->*binding.is_enabled)();
+            const bool enabled = level > 0.0;
             if (static_cast<bool>(p_maszyna.lights[binding.light_name]) != enabled) {
                 p_maszyna.lights[binding.light_name] = enabled;
                 changed = true;
@@ -960,7 +1034,7 @@ namespace godot {
             models->instance_set_lights_state(p_visual.model, p_maszyna.lights);
         }
         // Headlights dimmed (DynamicObject->DimHeadlights)
-        if (const bool dimmed = lighting->get_headlights_dimmed(); dimmed != p_maszyna.headlights_dimmed) {
+        if (const bool dimmed = headlight_level < 1.0; dimmed != p_maszyna.headlights_dimmed) {
             p_maszyna.headlights_dimmed = dimmed;
             Dictionary lights_dimmed;
             for (const LightStateBinding &binding: LIGHT_STATE_BINDINGS) {
@@ -968,70 +1042,25 @@ namespace godot {
                     lights_dimmed[binding.light_name] = dimmed;
                 }
             }
-            models->instance_set_lights_dimmed(
-                    p_visual.model, lights_dimmed, static_cast<float>(lighting->get_head_light_dimmed_multiplier()));
+            models->instance_set_lights_dimmed(p_visual.model, lights_dimmed, static_cast<float>(headlight_level));
         }
     }
 
-    /// Drives the particle emitters the model carries. The rate follows the original
-    /// (smoke_source::update(), particles.cpp:172-211) and the opacity its dizel_fill
-    /// (particles.cpp:330), but only for a diesel: the original runs these branches for every
-    /// engine type and reads the diesel-electric characteristic even on an electric. A vehicle
-    /// without a diesel engine gets the template's own rate, like a scenery chimney - the server
-    /// starts a vehicle's emitters silent, so even that has to be said.
-    void MaszynaE3DRailVehicleRenderingServer::_update_smoke(const RID &p_vehicle, const Visual &p_visual) const {
+    /// Drives the particle emitters the model carries at the exhaust's channel its diesel sets
+    /// (MaszynaMoverRailVehicleController::_set_exhaust_level(), particles.cpp:172-211, 330). A
+    /// vehicle without a diesel engine gets the template's own rate, like a scenery chimney - the
+    /// server starts a vehicle's emitters silent, so even that has to be said.
+    void MaszynaE3DRailVehicleRenderingServer::_update_smoke(const Visual &p_visual) const {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        const VehicleServer *vehicle_server = VehicleServer::get_instance();
-        const Ref<RailVehicleController> vehicle =
-                vehicle_server != nullptr
-                        ? Ref<RailVehicleController>(vehicle_server->vehicle_get_controller(p_vehicle))
-                        : Ref<RailVehicleController>();
-        if (models == nullptr || vehicle.is_null() || !p_visual.model.is_valid()) {
+        if (models == nullptr || !p_visual.model.is_valid()) {
             return;
         }
-        const Ref<RailVehicleEngine> engine =
-                component<RailVehicleEngine>(p_vehicle, VehicleComponentType::COMPONENT_ENGINE);
-        const Ref<RailVehicleDieselEngine> diesel_engine = engine;
-        const Ref<RailVehicleElectricEngine> electric_engine = engine;
-        const int engine_type = engine.is_valid() ? engine->get_type() : RailVehicleEngine::NONE;
-        if (engine_type != RailVehicleEngine::DIESEL && engine_type != RailVehicleEngine::DIESEL_ELECTRIC) {
-            MaszynaE3DRenderingServer::get_instance()->instance_set_smoke_intensity(p_visual.model, 1.0);
-            return;
-        }
-        // particles.cpp:188-205
-        static constexpr double SPINUP_RATE = 4.0;
-        static constexpr double SMOKE_SCALE = 0.01;
-        static constexpr double LOAD_SCALE = 0.005;
-        static constexpr double RATE_SCALE = 0.02;
-        const double revolutions = engine->get_rpm_count(); // rev/s, as the Mover keeps enrot
-        const double max_rpm = diesel_engine.is_valid() ? diesel_engine->get_max_rpm() : 0.0;
-        const double power = engine->get_power(); // kW
-        const double current = electric_engine.is_valid() ? electric_engine->get_motor_current() : 0.0;
-        const double direction = static_cast<double>(vehicle->get_direction_absolute());
-
-        double intensity;
-        if (diesel_engine.is_valid() && diesel_engine->get_spinup()) {
-            intensity = revolutions / SPINUP_RATE * SMOKE_SCALE;
-        } else {
-            // The original compares rev/min against rev/s (particles.cpp:196), which leaves the
-            // deficit nearly constant and makes the rate track the engine power. Kept as it is:
-            // reading both in rev/min would stop a diesel from smoking at full revs, which is
-            // where it smokes most.
-            const double revolutions_deficit = (max_rpm - revolutions) / Units::SECONDS_PER_MINUTE;
-            const double load = power * LOAD_SCALE;
-            if (Math::is_zero_approx(direction) || Math::is_zero_approx(current)) {
-                intensity = revolutions_deficit * RATE_SCALE * load;
-            } else {
-                intensity = revolutions_deficit * (Math::sqrt(Math::abs(current)) * SMOKE_SCALE) * RATE_SCALE * load;
-            }
-        }
-        // dizel_fill scales the opacity of a newly born particle in the original
-        // (particles.cpp:330). Godot has no channel for that which does not also reach the
-        // particles already in the air, so it scales how many are born instead - the plume thins
-        // out rather than stepping down as a whole (see FINDINGS.md).
-        const double fill = CLAMP(diesel_engine.is_valid() ? diesel_engine->get_fill() : 0.0, 0.0, 1.0);
-        MaszynaE3DRenderingServer::get_instance()->instance_set_smoke_intensity(
-                p_visual.model, static_cast<float>(CLAMP(intensity, 0.0, 1.0) * fill));
+        // the exhaust as its engine sets its channel (the vehicle's controller); a vehicle of no
+        // exhaust channel - no diesel - smokes as its template does
+        const Variant level = p_visual.channels.get(exhaust_channel, Variant());
+        models->instance_set_smoke_intensity(
+                p_visual.model,
+                level.get_type() == Variant::NIL ? 1.0F : static_cast<float>(static_cast<double>(level)));
     }
 
     // Original engine: every low-poly cab is drawn, but in the view from inside the player's
@@ -1043,7 +1072,7 @@ namespace godot {
     void
     MaszynaE3DRailVehicleRenderingServer::_update_low_poly_cabs(const RID &p_vehicle, const Visual &p_visual) const {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
-        if (models == nullptr || !p_visual.low_poly.is_valid() || p_visual.appearance.is_null()) {
+        if (models == nullptr || !p_visual.low_poly.is_valid() || !_low_poly_interior_keeps_cabins(p_vehicle)) {
             return;
         }
         const Ref<MaszynaRailVehicleAppearance> appearance = p_visual.appearance;
