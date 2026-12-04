@@ -128,6 +128,7 @@ namespace godot {
             void cab_controls_reset() override;
             void set_driver_cabin_kind(RailVehicleCabinKind::Kind p_kind) override;
             RailVehicleCabinKind::Kind get_active_cabin_kind() const override;
+            void cab_active_set(int p_cab_active) override;
             void cabin_leave() override;
             void cabin_enter() override;
             void ground_relay_reset() override;

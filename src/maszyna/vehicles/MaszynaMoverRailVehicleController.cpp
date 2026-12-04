@@ -897,6 +897,12 @@ namespace godot {
         }
     }
 
+    void MaszynaMoverRailVehicleController::cab_active_set(const int p_cab_active) {
+        ASSERT_MOVER(mover);
+        mover->CabActive = p_cab_active;
+        mover->DirAbsolute = mover->DirActive * mover->CabActive;
+    }
+
     void MaszynaMoverRailVehicleController::ground_relay_reset() {
         ASSERT_MOVER(mover);
         mover->RelayReset(Maszyna::maincircuitground);
