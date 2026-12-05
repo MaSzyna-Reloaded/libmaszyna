@@ -319,12 +319,6 @@ namespace godot {
         return switched;
     }
 
-    void MaszynaMoverRailVehicleBrake::ep_brake_intensity_set(const double p_intensity) {
-        TMoverParameters *mover = get_mover();
-        ASSERT_MOVER_BRAKE(mover);
-        mover->Hamulec->SetEPS(p_intensity);
-    }
-
     int MaszynaMoverRailVehicleBrake::get_operation_mode() const {
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->BrakeOpModeFlag : 0;

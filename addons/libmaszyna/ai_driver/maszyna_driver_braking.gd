@@ -661,18 +661,6 @@ func _release(situation:MaszynaDriverTraction.Situation) -> void:
         pass
 
 
-## Driver.cpp:4219-4227 sends a FVel6/FVE408 cab's own EP intensity (-1 releasing, 0 neither, 1
-## applying) to the vehicles coupled by the control line only - a driver with none to send it
-## through, at the end of a consist, leaves the rest of its own trainset never told (the
-## original's own comment at SendCtrlToNext(), Mover.cpp:9105: "problem jest również, jeśli AI
-## będzie na końcu składu"). The driver already knows its whole trainset, so it tells each of its
-## own vehicles directly - never only through the Mover's own coupler propagation.
-func _broadcast_ep_intensity(situation:MaszynaDriverTraction.Situation, intensity:float) -> void:
-    for other:RID in situation.trainset.vehicles:
-        if not other == situation.vehicle:
-            MaszynaDriverHints.send(other, "ep_brake_intensity_set", intensity)
-
-
 ## IncBrake() (Driver.cpp:3014-3202); true when a control moved
 func _increase(situation:MaszynaDriverTraction.Situation, brake_factor:float = 1.0) -> bool:
     var vehicle:RID = situation.vehicle
@@ -755,7 +743,6 @@ func _increase(situation:MaszynaDriverTraction.Situation, brake_factor:float = 1
                 return _set_handle(vehicle, situation.cabin, lerpf(release, braking, _ep_share(situation)))
             if not _set_handle(vehicle, situation.cabin, braking):
                 return false
-            _broadcast_ep_intensity(situation, 1.0)
             if release - brake.get_handle_position(RailVehicleBrake.HANDLE_POSITION_EP_HOLD) < EP_SWITCHED:
                 MaszynaDriverHints.send(vehicle, "ep_brake", true)
             return true
@@ -809,7 +796,6 @@ func _decrease(situation:MaszynaDriverTraction.Situation, brake_factor:float) ->
                         release, brake.get_handle_position(RailVehicleBrake.HANDLE_POSITION_EP_BRAKE), _ep_share(situation)))
             else:
                 moved = _set_handle(vehicle, cabin, release)
-                _broadcast_ep_intensity(situation, -1.0)
                 # the original switches the EP brake on here too (Driver.cpp:3326-3328)
                 if release - brake.get_handle_position(RailVehicleBrake.HANDLE_POSITION_EP_HOLD) < EP_SWITCHED:
                     moved = bool(MaszynaDriverHints.send(vehicle, "ep_brake", true)) or moved

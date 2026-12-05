@@ -245,7 +245,6 @@ namespace godot {
             void brake_operation_mode_increase() override;
             void brake_operation_mode_decrease() override;
             bool ep_brake(bool p_applied) override;
-            void ep_brake_intensity_set(double p_intensity) override;
             int get_operation_mode() const;
             void brake_level_charging(bool p_active) override;
             void alarm_chain(bool p_pulled) override;
