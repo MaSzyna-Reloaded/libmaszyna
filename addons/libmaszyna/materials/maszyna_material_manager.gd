@@ -7,6 +7,10 @@ const DEFAULT_TEXTURE_EXTENSION: String = ".dds"
 ## The extensions then looked for in each place, in the original's order (texture_manager::find_on_disk(),
 ## Texture.cpp:1503) - but .ktx and .tex, which Godot reads not and the game data has none of
 const TEXTURE_EXTENSIONS: Array[String] = [".dds", ".tga", ".png", ".bmp", ".jpg"]
+## The game's textures' and models' directories: a scenery model's textures are looked for under
+## the first by its path under the second (texture_directory_of())
+const TEXTURES_DIRECTORY: String = "textures"
+const MODELS_DIRECTORY: String = "models/"
 ## The original's glare texture (opengl33renderer.cpp:102)
 const FREE_SPOTLIGHT_GLARE_TEXTURE: String = "fx/lightglare"
 ## Whether free spotlights - signals, lamps - get that point and glare, as the original draws them
@@ -604,10 +608,18 @@ func _load_generated_texture(texture_name:String) -> Texture2D:
     return PythonScreenServer.screen_get_texture(screen)
 
 
+## The directory of textures/ a model of `model_path` has its own textures and materials in, as the
+## game looks for them: textures/ and the model's path as a scenery names it, under models/ - for
+## models/stacje, textures/stacje (MdlMngr.cpp:84-89, asCurrentTexturePath) - a vehicle's under
+## textures/ as it is
+func texture_directory_of(model_path:String) -> String:
+    return TEXTURES_DIRECTORY.path_join(model_path.trim_prefix("/").trim_prefix(MODELS_DIRECTORY))
+
+
 ## The file a texture of this name is read of for a model of `model_path`, as the game looks for it -
-## of the model's path, of textures/ and the model's path, of the name alone, of textures/ and the
-## name, each in its default format first (Texture.cpp:1482-1504); empty when there is none. Whether
-## it is the vehicle's own file or the game's shared one is where it is
+## of the model's path, of its directory of textures/ (texture_directory_of()), of the name alone, of
+## textures/ and the name, each in its default format first (Texture.cpp:2047-2066); empty when there
+## is none. Whether it is the vehicle's own file or the game's shared one is where it is
 func texture_file_find(model_path:String, material_name:String) -> String:
     # a texture's traits follow its name after a colon and are no part of the file's name:
     # "peronowe/krawedz_zolty2:#" is krawedz_zolty2.dds (Texture.cpp:1310-1318)
@@ -619,9 +631,9 @@ func texture_file_find(model_path:String, material_name:String) -> String:
     material_name = MaszynaDataPath.erase_extension(material_name)
     var possible_paths:Array[String] = [
         model_path.path_join(material_name),
-        "textures".path_join(model_path.path_join(material_name)),
+        texture_directory_of(model_path).path_join(material_name),
         material_name,
-        "textures".path_join(material_name),
+        TEXTURES_DIRECTORY.path_join(material_name),
     ]
     # the default extension in every place first, then each place with every extension
     # (find_on_disk(), Texture.cpp:1482-1504; FileExists(), utilities.cpp:334-349)
