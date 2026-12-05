@@ -197,7 +197,7 @@ func _build_model(
         body_model = file_name
     var attachments:PackedStringArray = MmdCabinInstancer.parse_attachments(abs_mmd_path, parameters)
 
-    var skins:Array = MmdCabinInstancer.resolve_skins(normalized_data_path, skin)
+    var skins:Array = Array(MaszynaMaterialManager.skins_resolve(normalized_data_path, skin))
     var model_key:String = "%s:%s:%s" % [normalized_data_path, body_model, "|".join(attachments)]
     if _model and _model_key == model_key:
         _model.skins = skins
