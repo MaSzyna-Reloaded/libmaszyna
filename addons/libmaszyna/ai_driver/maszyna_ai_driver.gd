@@ -343,17 +343,6 @@ func _prepare_direction(situation:MaszynaDriverTraction.Situation) -> void:
     MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.DIRECTION_FORWARD if situation.state.direction > 0 else MaszynaDriverHints.Hint.DIRECTION_BACKWARD)
 
 
-## The driver's own active cab, taken directly by every other coupled vehicle: the Mover's own
-## coupler propagation of CabActivisation() (Mover.cpp:2674-2691) does not always reach them -
-## driving from the rear cab of a unit leaves every other vehicle without it (#469)
-func _broadcast_cab_active(situation:MaszynaDriverTraction.Situation) -> void:
-    var master:RailVehicleMasterController = MaszynaDriverTraction.master_controller(situation.vehicle)
-    var cab_active:int = master.get_cabin() if master else 0
-    for other:RID in situation.trainset.vehicles:
-        if not other == situation.vehicle:
-            VehicleServer.vehicle_send_command(other, "cab_active_set", cab_active)
-
-
 ## Doors() (Driver.cpp:4266-4356): the doors the driver works permitted and opened at the platform
 ## as the dispatch lets the passengers off and on, and closed once the train is let go - cued, so a
 ## player is hinted; a driver the computer is (AIControllFlag) also closes the doors passengers
@@ -1014,8 +1003,6 @@ func _update(driver:RID) -> void:
     if _asks_for_power(situation):
         MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.INDEPENDENT_BRAKE_RELEASE_OTHER_END)
     state.braking.control_main_pipe(situation)
-    if in_control:
-        _broadcast_cab_active(situation)
     if state.traction.prepare(situation):
         state.traction.control(situation)
         state.braking.control(situation, elapsed)
