@@ -281,7 +281,8 @@ interface.
   `IncMainCtrl()` refused it (`CabActive == 0`, an EZT's `DirActive == 0`). Wrapper:
   `MaszynaMoverRailVehicleController` sends the cab's activation, its deactivation and every
   reverser step ahead as well, through `SendCtrlToNext()` with the cab's sign turned
-  (`_send_activation_ahead()`, `_send_direction_ahead()`). The EP brake's force goes the same way
+  (`_send_activation_ahead()`, `_send_direction_ahead()`) - the reverser by its steps only, not by
+  the activation: a player who walks to another cab sets the reverser there, as in the original. The EP brake's force goes the same way
   (`SendCtrlToNext("Brake")`, `Mover.cpp:3707, 4223`) and is sent ahead as well
   (`_send_ep_brake_ahead()`, `MaszynaMoverRailVehicleBrake::ep_brake()`).
 * **An inactive cab car's alerter would brake the train.** A cab made active by the unit's master

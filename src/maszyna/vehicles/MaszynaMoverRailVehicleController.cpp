@@ -884,7 +884,6 @@ namespace godot {
         if (mover->CabActive != 0) {
             mover->SendCtrlToNext("Direction", mover->DirActive, mover->CabActive);
         }
-        _send_direction_ahead();
     }
 
     /* Differs from the original: SendCtrlToNext() picks the coupler from the sign of the cab
@@ -903,7 +902,10 @@ namespace godot {
     }
 
     /* The reverser ahead (see _send_activation_ahead()): the receiver takes CValue1 as its DirActive
-     * whatever the sign (Mover.cpp:9302-9304), the sign only routes it */
+     * whatever the sign (Mover.cpp:9302-9304), the sign only routes it. Sent by a step of the reverser
+     * alone, never by the cab's activation: a cab taken does not hand its vehicle's reverser to the
+     * vehicles ahead, so a player who walks to another cab sets the reverser there, as the original
+     * has it (test_zzz_startup_en57_v2.gd, a walk through the unit) */
     void MaszynaMoverRailVehicleController::_send_direction_ahead() const {
         if (mover->CabActive != 0) {
             mover->SendCtrlToNext("Direction", mover->DirActive, -mover->CabActive);
