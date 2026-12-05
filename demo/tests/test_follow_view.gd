@@ -126,11 +126,13 @@ func _to_head() -> Vector3:
     return (_origin(_wagons[0]) - _origin(_wagons[_wagons.size() - 1])).normalized()
 
 
+## camera_zoom_out: Ctrl and the wheel down
 func _wheel(p_steps:int) -> void:
     for _step:int in p_steps:
         var event:InputEventMouseButton = InputEventMouseButton.new()
         event.button_index = MOUSE_BUTTON_WHEEL_DOWN
         event.pressed = true
+        event.ctrl_pressed = true
         Input.parse_input_event(event)
         await wait_idle_frames(1)
 
