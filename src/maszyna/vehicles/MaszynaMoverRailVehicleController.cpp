@@ -369,6 +369,7 @@ namespace godot {
         } else {
             mover->FastComputeMovement(p_delta, shape, track, mover->Loc, rotation);
         }
+        _send_ep_brake_ahead();
         // the vehicle is moved by this distance (DynObj.cpp:2439), front-relative
         mover->dMoveLen += mover->V * p_delta;
     }
@@ -906,6 +907,18 @@ namespace godot {
     void MaszynaMoverRailVehicleController::_send_direction_ahead() const {
         if (mover->CabActive != 0) {
             mover->SendCtrlToNext("Direction", mover->DirActive, -mover->CabActive);
+        }
+    }
+
+    /* Differs from the original: the step of an occupied cab with an FVel6 or FVE408 handle sends its
+     * EP brake's force behind the cab only (SendCtrlToNext("Brake"), Mover.cpp:4223), so a vehicle
+     * coupled ahead of a rear cab never braked electro-pneumatically. Sent ahead as well (see
+     * _send_activation_ahead()): the receiver takes CValue1 as its force whatever the sign
+     * (Mover.cpp:9158-9167) */
+    void MaszynaMoverRailVehicleController::_send_ep_brake_ahead() const {
+        if ((mover->BrakeHandle == TBrakeHandle::FVel6 || mover->BrakeHandle == TBrakeHandle::FVE408) &&
+            mover->CabOccupied != 0 && mover->CabActive != 0) {
+            mover->SendCtrlToNext("Brake", mover->EpForce, -mover->CabActive);
         }
     }
 

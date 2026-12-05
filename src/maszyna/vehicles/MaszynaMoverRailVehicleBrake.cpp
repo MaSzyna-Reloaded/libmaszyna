@@ -309,7 +309,14 @@ namespace godot {
     bool MaszynaMoverRailVehicleBrake::ep_brake(const bool p_applied) {
         TMoverParameters *mover = get_mover();
         ASSERT_MOVER_BRAKE(mover, false);
-        return mover->SwitchEPBrake(p_applied ? 1 : 0);
+        const bool switched = mover->SwitchEPBrake(p_applied ? 1 : 0);
+        /* Differs from the original: SwitchEPBrake() sends an St113 handle's force behind the cab
+         * only (Mover.cpp:3707) - sent ahead as well, as the controller sends the cab's activation
+         * (MaszynaMoverRailVehicleController::_send_activation_ahead()) */
+        if (mover->BrakeHandle == TBrakeHandle::St113 && mover->CabOccupied != 0 && mover->CabActive != 0) {
+            mover->SendCtrlToNext("Brake", mover->EpForce, -mover->CabActive);
+        }
+        return switched;
     }
 
     void MaszynaMoverRailVehicleBrake::ep_brake_intensity_set(const double p_intensity) {

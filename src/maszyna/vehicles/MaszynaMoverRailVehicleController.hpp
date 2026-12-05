@@ -68,6 +68,9 @@ namespace godot {
             void _send_direction_ahead() const;
             /* The cab switched off as the Mover does it, and sent ahead of it as well */
             void _deactivate(bool p_automatic) const;
+            /* The EP brake of a cab's FVel6/FVE408 handle sent ahead of the cab as well, as the Mover's
+             * step sends it behind (UpdatePipePressure(), Mover.cpp:4206-4223) */
+            void _send_ep_brake_ahead() const;
             static int _track_category(TrackServer::TrackTypeGroup p_group);
 
         protected:
