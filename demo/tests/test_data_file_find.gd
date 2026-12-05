@@ -51,3 +51,38 @@ func test_a_scenery_model_s_texture_and_material_are_found_in_textures_of_its_pa
             "textures/stacje/station.png")
     assert_string_ends_with(MaszynaMaterialParser.material_file_find(SCENERY_MODEL_PATH, "station_material"),
             "textures/stacje/station_material.mat")
+
+
+func test_a_scenery_model_s_skin_set_is_found_in_textures_of_its_path_under_models() -> void:
+    assert_eq(MaszynaMaterialManager.skins_resolve(SCENERY_MODEL_PATH, "house"),
+            PackedStringArray(["house,1", "house,2"]), "each slot of the set, of textures/stacje")
+    assert_eq(MaszynaMaterialManager.skins_resolve(SCENERY_MODEL_PATH, "station"),
+            PackedStringArray(["station"]), "a skin of no set itself")
+
+
+## The skins of a model as its slots (MaszynaMaterialManager.skins_resolve()), of the materials' fixtures
+func test_skins_resolve_maps_numbered_materials_directly_to_dynamic_slots():
+    var previous_game_dir:String = MaszynaGameDirectory.get_game_dir()
+    MaszynaGameDirectory.save_game_dir("res://tests/materials")
+    var numbered_skins:PackedStringArray = MaszynaMaterialManager.skins_resolve("", "multi_skin")
+    var single_skin:PackedStringArray = MaszynaMaterialManager.skins_resolve("", "nontransparent_manager")
+    MaszynaGameDirectory.save_game_dir(previous_game_dir)
+
+    assert_eq(numbered_skins, PackedStringArray(["multi_skin,1", "multi_skin,2"]))
+    assert_eq(single_skin, PackedStringArray(["nontransparent_manager"]))
+
+
+## dynamic/pkp/e186_v2: "<skin>,1.dds" and "<skin>,2.dds" with no .mat, next to a 1x1 "<skin>.dds"
+func test_skins_resolve_maps_numbered_textures_without_materials():
+    var previous_game_dir:String = MaszynaGameDirectory.get_game_dir()
+    MaszynaGameDirectory.save_game_dir("res://tests/fixtures/skins_textures")
+    var numbered_skins:PackedStringArray = MaszynaMaterialManager.skins_resolve("", "PLAIN")
+    MaszynaGameDirectory.save_game_dir(previous_game_dir)
+
+    assert_eq(numbered_skins, PackedStringArray(["PLAIN,1", "PLAIN,2"]))
+
+
+func test_skins_resolve_preserves_explicit_slot_list():
+    assert_eq(
+            MaszynaMaterialManager.skins_resolve("", "skin-a,1|skin-b,2|skin-c,3|skin-d,4"),
+            PackedStringArray(["skin-a,1", "skin-b,2", "skin-c,3", "skin-d,4"]))

@@ -11,6 +11,11 @@ const TEXTURE_EXTENSIONS: Array[String] = [".dds", ".tga", ".png", ".bmp", ".jpg
 ## the first by its path under the second (texture_directory_of())
 const TEXTURES_DIRECTORY: String = "textures"
 const MODELS_DIRECTORY: String = "models/"
+## A model's replaceable skin slots, and a skin's names of them: a list "a|b", a set "<skin>,1"
+## (material_data::assign(), DynObj.cpp:250-290)
+const SKIN_SLOTS: int = 4
+const SKIN_LIST_SEPARATOR: String = "|"
+const SKIN_SET_SLOT: String = "%s,%d"
 ## The original's glare texture (opengl33renderer.cpp:102)
 const FREE_SPOTLIGHT_GLARE_TEXTURE: String = "fx/lightglare"
 ## Whether free spotlights - signals, lamps - get that point and glare, as the original draws them
@@ -606,6 +611,22 @@ func _load_generated_texture(texture_name:String) -> Texture2D:
     _generated_screens[texture_name] = screen
     PythonScreenServer.screen_request_render(screen, state)
     return PythonScreenServer.screen_get_texture(screen)
+
+
+## The materials of the replaceable skin slots of a model of `model_path` its skin `skin` names, from
+## the slot 1, as the original assigns them (material_data::assign(), DynObj.cpp:250-290): of a list
+## "a|b|c|d" its names; else of a set "<skin>,1" ... "<skin>,4" its names, each a material or a
+## texture found as any other (TextureTest(), DynObj.cpp:70-78); else the skin itself
+func skins_resolve(model_path:String, skin:String) -> PackedStringArray:
+    if skin.contains(SKIN_LIST_SEPARATOR):
+        return skin.split(SKIN_LIST_SEPARATOR, false, SKIN_SLOTS)
+    var skins:PackedStringArray = []
+    while skin and skins.size() < SKIN_SLOTS:
+        var slot:String = SKIN_SET_SLOT % [skin, skins.size() + 1]
+        if not MaszynaMaterialParser.material_file_find(model_path, slot) and not texture_file_find(model_path, slot):
+            break
+        skins.append(slot)
+    return skins if skins else PackedStringArray([skin])
 
 
 ## The directory of textures/ a model of `model_path` has its own textures and materials in, as the

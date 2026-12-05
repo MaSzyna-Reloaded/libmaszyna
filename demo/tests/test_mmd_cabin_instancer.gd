@@ -22,33 +22,6 @@ func test_parse_loads_resolves_a_random_set_like_attachments_does():
     assert_eq(loads.get("containers", ""), "loads/test_container")
 
 
-func test_resolve_skins_maps_numbered_materials_directly_to_dynamic_slots():
-    var previous_game_dir:String = MaszynaGameDirectory.get_game_dir()
-    MaszynaGameDirectory.save_game_dir("res://tests/materials")
-    var numbered_skins:Array = MmdCabinInstancer.resolve_skins("", "multi_skin")
-    var single_skin:Array = MmdCabinInstancer.resolve_skins("", "nontransparent_manager")
-    MaszynaGameDirectory.save_game_dir(previous_game_dir)
-
-    assert_eq(numbered_skins, ["multi_skin,1", "multi_skin,2"])
-    assert_eq(single_skin, ["nontransparent_manager"])
-
-
-## dynamic/pkp/e186_v2: "<skin>,1.dds" and "<skin>,2.dds" with no .mat, next to a 1x1 "<skin>.dds"
-func test_resolve_skins_maps_numbered_textures_without_materials():
-    var previous_game_dir:String = MaszynaGameDirectory.get_game_dir()
-    MaszynaGameDirectory.save_game_dir("res://tests/fixtures/skins_textures")
-    var numbered_skins:Array = MmdCabinInstancer.resolve_skins("", "PLAIN")
-    MaszynaGameDirectory.save_game_dir(previous_game_dir)
-
-    assert_eq(numbered_skins, ["PLAIN,1", "PLAIN,2"])
-
-
-func test_resolve_skins_preserves_explicit_slot_list():
-    assert_eq(
-            MmdCabinInstancer.resolve_skins("", "skin-a,1|skin-b,2|skin-c,3|skin-d,4"),
-            ["skin-a,1", "skin-b,2", "skin-c,3", "skin-d,4"])
-
-
 func test_cab1_bounds_and_driver_position():
     var definition:MmdCabinDefinition = MmdCabinInstancer.parse(FIXTURE_PATH, {}, 1, {})
     assert_eq(definition.cab_number, 1)

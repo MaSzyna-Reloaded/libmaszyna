@@ -316,34 +316,6 @@ static func parse(
     return definition
 
 
-## A model can need more than one dynamic-material skin slot. MaSzyna first looks for
-## "<skin>,1.mat" and, if present, maps consecutive numbered materials directly to slots 0-3.
-## The unnumbered "<skin>.mat" is only the fallback for a single-material model.
-static func resolve_skins(data_path:String, skin:String) -> Array:
-    if not skin:
-        return [skin]
-    if skin.contains("|"):
-        return Array(skin.split("|", false, 4))
-    var base_dir:String = MaszynaGameDirectory.data_path_resolve(data_path.trim_prefix("/"))
-    var skins:Array = []
-    var n:int = 1
-    while n <= 4 and _skin_slot_exists(base_dir, "%s,%d" % [skin, n]):
-        skins.append("%s,%d" % [skin, n])
-        n += 1
-    return skins if skins else [skin]
-
-
-## A slot of a skin is a material or a plain texture (TextureTest(), DynObj.cpp:60 - the wrapper
-## reads .mat and .dds of the extensions tried there). Real data: the skins of dynamic/pkp/e186_v2
-## are "<skin>,1.dds" and "<skin>,2.dds" with no .mat, next to a 1x1 "<skin>.dds" placeholder.
-static func _skin_slot_exists(base_dir:String, slot:String) -> bool:
-    for extension:String in [".mat", ".dds"]:
-        var relative_path:String = MaszynaDataPath.resolve(base_dir, slot + extension)
-        if FileAccess.file_exists(base_dir.path_join(relative_path)):
-            return true
-    return false
-
-
 ## The (pN) a vehicle's own MMD is read with: the original parses the text
 ## "include <TypeName>.mmd <name> <TypeName> <skin> end" (DynObj.cpp:5260) - SN61's MMD is only
 ## "include sn61.mmd.inc (p2)", SM42 6D names its attachments by (p3)
@@ -721,7 +693,7 @@ static func build_into(
     model.data_path = data_path
     # the resource itself rather than its filename, so the indicator lights can read its submodels
     model.model = MaszynaE3DModelManager.load_model(data_path, definition.model_relpath)
-    model.skins = resolve_skins(data_path, skin)
+    model.skins = Array(MaszynaMaterialManager.skins_resolve(data_path, skin))
     # the cab loads under its own texture size limit (Train.cpp:660)
     model.max_texture_size = int(ProjectSettings.get_setting(DDS_MAX_CAB_TEXTURE_SIZE_SETTING))
     # the cab's own sun lights this layer alone (reloaded/cabin/improve_shadows_quality)

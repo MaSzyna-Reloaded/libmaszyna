@@ -27,7 +27,7 @@ func import(p:MaszynaParser, context: MaszynaImporterContext) -> MaszynaModelDat
     obj.rotation = Vector3(0.0, deg_to_rad(float(rot_y)), 0.0)
     var skins = p.next_token()
     if not skins.to_lower() == "none":
-        obj.skins = skins.split("|")
+        obj.skins = MaszynaMaterialManager.skins_resolve(obj.data_path, skins)
 
     # `lights <mode> ...` and `lightcolors <hex> ...` run until the next keyword, which is then
     # read as the node goes on (TAnimModel::Load(), AnimModel.cpp:335-371): `lights 4.5 angles 0 80

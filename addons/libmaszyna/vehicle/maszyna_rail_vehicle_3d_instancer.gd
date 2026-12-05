@@ -101,7 +101,7 @@ static func read_mmd_data(
     if passengers_filename:
         appearance.passengers_model_filename = passengers_filename
 
-    appearance.skins = PackedStringArray(MmdCabinInstancer.resolve_skins(normalized_data_path, skin))
+    appearance.skins = MaszynaMaterialManager.skins_resolve(normalized_data_path, skin)
     # the model's description alone - none of its geometry, nothing in the GPU while the vehicle's
     # data is read
     var model:MaszynaE3DModel = MaszynaE3DModelManager.load_model_description(normalized_data_path, appearance.model_filename)
@@ -183,7 +183,7 @@ static func build_exterior(data_path:String, file_name:String, skin:String, vehi
     var body_model:String = MmdCabinInstancer.parse_body_model(abs_mmd_path, parameters)
     if not body_model:
         body_model = file_name
-    var skins:Array = MmdCabinInstancer.resolve_skins(normalized_data_path, skin)
+    var skins:Array = Array(MaszynaMaterialManager.skins_resolve(normalized_data_path, skin))
     var exterior:MaszynaE3DModelInstance = MaszynaE3DModelInstance.new()
     exterior.instancer = MaszynaE3DModelInstance.Instancer.OPTIMIZED
     exterior.data_path = normalized_data_path
