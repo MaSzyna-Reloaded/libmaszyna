@@ -2,7 +2,7 @@
 extends Node
 class_name NodebankPreviewRenderer
 
-const CACHE_VERSION: String = "10"
+const CACHE_VERSION: String = "11"
 const PREVIEW_SIZE: int = 192
 
 var _cache: ResourceCache = ResourceCache.create("nodebank")
@@ -75,6 +75,8 @@ func _render_preview(item_data: NodebankGridItem) -> Texture2D:
         return null
 
     var texture: PortableCompressedTexture2D = PortableCompressedTexture2D.new()
+    # its data kept to be saved to the cache: outside the editor Godot drops it and saves none
+    texture.keep_compressed_buffer = true
     texture.create_from_image(image, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSLESS)
     return texture
 
