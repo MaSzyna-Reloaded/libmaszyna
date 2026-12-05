@@ -93,6 +93,37 @@ node 2000 0 none model 0.0 0.0 0.0 0.0 bad.t3d none endmode
     assert_eq((group.get_child(1) as MaszynaE3DModelInstance).model_filename, "bad", "endmode is a workaround for broken nodebank.txt: assume endmodel")
 
 
+func test_skips_a_node_of_one_range() -> void:
+    var root: Node = _build_library("""
+ Zwierzeta
+[
+node 400 none model 0.0 0.0 0.0 0.0 animals/bocian_stoi.t3d none endmodel
+node 2000 0 none model 0.0 0.0 0.0 0.0 animals/dzik.t3d none endmodel
+]
+""")
+
+    var group: Node = root.get_node("Zwierzeta")
+    assert_eq(group.get_child_count(), 1, "A node whose type is not model is left out, as the original does")
+    assert_eq((group.get_child(0) as MaszynaE3DModelInstance).model_filename, "dzik", "The next node read after it")
+
+
+func test_reads_a_node_of_no_skin() -> void:
+    var root: Node = _build_library("""
+ Stacje
+[
+node 2000 0 none model 0.0 0.0 0.0 0.0 stacje/dworzec.t3d endmodel
+node 2000 0 none model 0.0 0.0 0.0 0.0 stacje/wiata.t3d none endmodel
+]
+""")
+
+    var group: Node = root.get_node("Stacje")
+    assert_eq(group.get_child_count(), 2, "Both nodes read")
+    var first: MaszynaE3DModelInstance = group.get_child(0) as MaszynaE3DModelInstance
+    assert_eq(first.model_filename, "dworzec", "Its model")
+    assert_eq(first.skins, [], "No skin of a node ending where its skin would be")
+    assert_eq((group.get_child(1) as MaszynaE3DModelInstance).model_filename, "wiata", "The next node read after it")
+
+
 func _build_library(text: String) -> Node:
     var f := FileAccess.open(_temp_nodebank_path, FileAccess.WRITE)
     f.store_string(text)
