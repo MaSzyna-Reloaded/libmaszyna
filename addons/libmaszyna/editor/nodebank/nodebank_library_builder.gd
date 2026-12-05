@@ -6,7 +6,7 @@ const EMPTY_NODEBANK_PATH: String = "res://addons/libmaszyna/editor/nodebank/emp
 ## The scenery editor's bank of objects, under the game directory
 const NODEBANK_FILE: String = "nodebank.txt"
 const CACHE_FILE: String = "nodebank.tscn"
-const CACHE_VERSION: String = "6"
+const CACHE_VERSION: String = "7"
 const STOP_TOKENS: Array = [" ", ";", char(9), char(10), char(13)]
 
 var _cache: ResourceCache = ResourceCache.create("nodebank")
@@ -93,14 +93,25 @@ func _get_or_create_group(root: Node, group_name: String) -> Node:
     return group
 
 
+## A node of the bank: its header as the original reads it (range_max, range_min, name, type -
+## simulationstateserializer.cpp:514-519), its place, its model and its skin; null of a node of
+## another type than a model's - one the original's editor skips too
+## (nodebank_previews_standalone.cpp:218) - its tokens read up to its end
 func _parse_nodebank_node(parser: MaszynaParser) -> MaszynaE3DModelInstance:
-    var tokens = parser.get_tokens(10, STOP_TOKENS)
-    var visibility_range := float(tokens[0])
-    var model_path:String = tokens[8].replace("\\\\", "/").get_basename()
+    var header: PackedStringArray = parser.get_tokens(4, STOP_TOKENS)
+    if header.size() < 4 or not header[3].to_lower() == "model":
+        push_warning("[Nodebank] Not a model's node: node " + " ".join(header))
+        parser.get_tokens_until("endmodel", STOP_TOKENS)
+        return null
+    # its place and turn, of no use to the bank
+    parser.get_tokens(4, STOP_TOKENS)
+    var tokens: PackedStringArray = parser.get_tokens(2, STOP_TOKENS)
+    var model_path:String = tokens[0].replace("\\\\", "/").get_basename()
     var data_path = model_path.get_base_dir()
     model_path = model_path.get_file()
-    var skin = null if tokens[9] == "none" else tokens[9]
-    var skin_name = tokens[9].get_file()
+    # a node of no skin ends where its skin would be (endmodel), as three of the game's data do
+    var skin = null if tokens[1] in ["none", "endmodel"] else tokens[1]
+    var skin_name = tokens[1].get_file()
 
     var item: MaszynaE3DModelInstance = MaszynaE3DModelInstance.new()
     item.name = "%s %s" % [model_path.capitalize(), skin_name.capitalize()] if skin else model_path.capitalize()
@@ -108,9 +119,7 @@ func _parse_nodebank_node(parser: MaszynaParser) -> MaszynaE3DModelInstance:
     item.model_filename = model_path
     item.skins = [skin] if skin else []
 
-    # workaround form malformed nodebank.txt
-    if tokens[9] == "endmodel":
-        push_warning("[Nodebank] Malformed node definition: "+" ".join(tokens))
+    if tokens[1] == "endmodel":
         return item
 
     match parser.next_token(STOP_TOKENS).to_lower():
