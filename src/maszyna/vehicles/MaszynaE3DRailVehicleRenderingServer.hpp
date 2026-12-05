@@ -24,6 +24,8 @@ namespace godot {
         public:
             /* A door's submodels: itself and the two below it a folding door turns (DynObj.cpp:592-622) */
             static constexpr int DOOR_ELEMENTS = 3;
+            /* The lamps' submodels of a model: both ends' headlamps and red markers */
+            static constexpr int LAMP_SUBMODELS = 10;
 
         private:
             static MaszynaE3DRailVehicleRenderingServer *singleton;
@@ -69,8 +71,8 @@ namespace godot {
                     double mirror_left = -1.0;
                     double mirror_right = -1.0;
                     RailVehicleCabinKind::Kind mirror_cabin = RailVehicleCabinKind::RAIL_VEHICLE_CABIN_NONE;
-                    /* The door and step positions last posed, left and right */
-                    double door_positions[2] = {-1.0, -1.0};
+                    /* The door levels last posed, by door, and the step positions, left and right */
+                    PackedFloat64Array door_levels;
                     double door_step_positions[2] = {-1.0, -1.0};
                     /* The low-poly interior's lights (MaszynaE3DLightFactory::make_interior_lights()) as last
                      * switched: on or off, and how bright, -1 for not yet */
@@ -107,6 +109,10 @@ namespace godot {
 
             void _register_coupler_adapters(const RID &p_vehicle, MaszynaVisual &p_maszyna);
             void _pose_doors(const RID &p_vehicle, Visual &p_visual, MaszynaVisual &p_maszyna);
+            /* A door's side and its number on it, of its place among the MMD's doors: door n+1 on the
+             * left when odd, on the right when even (DynObj.cpp:561-693) */
+            static RailVehicleController::Side _door_side(int64_t p_door);
+            static int64_t _door_number(int64_t p_door);
             void _pose_pendulums(const RID &p_vehicle, Visual &p_visual, const MaszynaVisual &p_maszyna);
             void _pose_pantographs(const RID &p_vehicle, Visual &p_visual, const MaszynaVisual &p_maszyna);
             void _pose_wipers(const RID &p_vehicle, Visual &p_visual, MaszynaVisual &p_maszyna);
@@ -121,8 +127,14 @@ namespace godot {
             static void _show_air_coupler(
                     const Visual &p_visual, const MaszynaVisual &p_maszyna, const String &p_name, bool p_on,
                     bool p_xon);
-            void _update_lights(const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna);
-            void _update_smoke(const RID &p_vehicle, const Visual &p_visual) const;
+            void _update_lights(const Visual &p_visual, MaszynaVisual &p_maszyna);
+            /* The light channels of the lamps by their submodels' bindings, and the compartments'
+             * lights' channel */
+            StringName light_state_channels[LAMP_SUBMODELS];
+            StringName interior_channel;
+            /* The channel of the exhaust's smoke the vehicle's engine sets */
+            StringName exhaust_channel;
+            void _update_smoke(const Visual &p_visual) const;
             void _build_load(const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna);
             void _update_load(const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna);
             void _update_low_poly_cabs(const RID &p_vehicle, const Visual &p_visual) const;
@@ -152,11 +164,15 @@ namespace godot {
             void _vehicle_models_freed(const RID &p_vehicle) override;
             void _vehicle_models_changed(const RID &p_vehicle) override;
             void _vehicle_parts_bound(const RID &p_vehicle) override;
+            /* The model's own, and its MMD's doors (MaszynaRailVehicleAppearance::get_doors()): each a
+             * door part of the vehicle (door.<side>.<n>) */
+            Dictionary _vehicle_get_interactive_parts(const RID &p_vehicle, const RID &p_model) const override;
             void _vehicle_moved(const RID &p_vehicle) override;
             void _vehicle_scenario_changed(const RID &p_vehicle, const RID &p_scenario) override;
             void _vehicle_update(const RID &p_vehicle) override;
             void _vehicle_pose(const RID &p_vehicle) override;
             void _vehicle_shown_cabin_changed(const RID &p_vehicle) override;
+            bool _low_poly_interior_keeps_cabins(const RID &p_vehicle) const override;
             void _frame_processed(double p_delta) override;
 
         public:

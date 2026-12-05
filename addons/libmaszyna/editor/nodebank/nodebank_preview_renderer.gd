@@ -2,7 +2,7 @@
 extends Node
 class_name NodebankPreviewRenderer
 
-const CACHE_VERSION: String = "10"
+const CACHE_VERSION: String = "11"
 const PREVIEW_SIZE: int = 192
 
 var _cache: ResourceCache = ResourceCache.create("nodebank")
@@ -75,6 +75,8 @@ func _render_preview(item_data: NodebankGridItem) -> Texture2D:
         return null
 
     var texture: PortableCompressedTexture2D = PortableCompressedTexture2D.new()
+    # its data kept to be saved to the cache: outside the editor Godot drops it and saves none
+    texture.keep_compressed_buffer = true
     texture.create_from_image(image, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSLESS)
     return texture
 
@@ -93,14 +95,11 @@ func _fit_camera(camera: Camera3D, aabb: AABB) -> void:
 
 
 func _get_source_path(item_data: NodebankGridItem) -> String:
-    var game_dir:String = MaszynaGameDirectory.get_game_dir()
     var relative_base_path:String = item_data.model.data_path.path_join(item_data.model.model_filename)
-    var relative_path:String = ReloadedPluginServer.data_path_resolve(game_dir, relative_base_path + ".e3d")
-    var source_path:String = game_dir.path_join(relative_path)
+    var source_path:String = MaszynaGameDirectory.data_path_resolve(relative_base_path + ".e3d")
     if FileAccess.file_exists(source_path):
         return source_path
-    relative_path = ReloadedPluginServer.data_path_resolve(game_dir, relative_base_path + ".t3d")
-    return game_dir.path_join(relative_path)
+    return MaszynaGameDirectory.data_path_resolve(relative_base_path + ".t3d")
 
 
 func _make_cache_path(item_data: NodebankGridItem) -> String:

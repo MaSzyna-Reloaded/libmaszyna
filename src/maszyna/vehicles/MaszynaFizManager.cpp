@@ -1,5 +1,4 @@
 #include "MaszynaFizManager.hpp"
-#include "maszyna/MaszynaDataPath.hpp"
 #include "maszyna/MaszynaFileIndexer.hpp"
 #include "maszyna/MaszynaGameDirectory.hpp"
 
@@ -16,6 +15,9 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("load_description", "data_path", "fiz_filename"), &MaszynaFizManager::load_description);
         ClassDB::bind_method(D_METHOD("load_description_at", "fiz_path"), &MaszynaFizManager::load_description_at);
+        ClassDB::bind_method(D_METHOD("set_cache_enabled", "enabled"), &MaszynaFizManager::set_cache_enabled);
+        ClassDB::bind_method(D_METHOD("is_cache_enabled"), &MaszynaFizManager::is_cache_enabled);
+        ADD_PROPERTY(PropertyInfo(Variant::BOOL, "cache_enabled"), "set_cache_enabled", "is_cache_enabled");
     }
 
     MaszynaFizManager *MaszynaFizManager::get_instance() {
@@ -31,6 +33,14 @@ namespace godot {
         singleton = nullptr;
     }
 
+    void MaszynaFizManager::set_cache_enabled(const bool p_enabled) {
+        cache->set_enabled(p_enabled);
+    }
+
+    bool MaszynaFizManager::is_cache_enabled() const {
+        return cache->is_enabled();
+    }
+
     void MaszynaFizManager::set_description_reader(const Callable &p_reader, const int p_format_version) {
         MutexLock lock(mutex);
         reader = p_reader;
@@ -41,9 +51,8 @@ namespace godot {
     MaszynaFizManager::load_description(const String &p_data_path, const String &p_fiz_filename) {
         const MaszynaGameDirectory *game_directory = MaszynaGameDirectory::get_instance();
         ERR_FAIL_NULL_V(game_directory, Ref<VehicleController>());
-        const String game_dir = game_directory->get_game_dir();
-        return load_description_at(game_dir.path_join(
-                MaszynaDataPath::resolve(game_dir, p_data_path.path_join(p_fiz_filename + String(".fiz")))));
+        return load_description_at(
+                game_directory->data_path_resolve(p_data_path.path_join(p_fiz_filename + String(".fiz"))));
     }
 
     Ref<VehicleController> MaszynaFizManager::load_description_at(const String &p_fiz_path) {

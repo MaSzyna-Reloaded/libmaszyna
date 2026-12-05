@@ -55,7 +55,7 @@ import: links
 
 test: links
 	cd demo && timeout 240 $(GODOT) --headless -s addons/gut/gut_cmdln.gd -gconfig= \
-		-gpre_run_script=res://tests/simulation_runtime_hook.gd -gexit \
+		-gpre_run_script=res://tests/maszyna_runtime_hook.gd -gexit \
 		$(if $(TEST),-gtest=res://tests/$(TEST).gd,-gdir=res://tests)
 
 style-check:

@@ -672,7 +672,7 @@ interface.
   `ruda1`, `ruda2` and `drzewo`, not the `logs` and `iron_ore` braniewo_szeroki gives it, and a load
   it does not accept is no load (`AssignLoad()`, libmaszyna#411).
   - Wrapper: `MaszynaDataPath.erase_extension()` for the texture's and the `.mat`'s name, and
-    `MaszynaMaterialManager._get_texture_file()` in the original's order; `.ktx` and `.tex` are not
+    `MaszynaMaterialManager.texture_file_find()` in the original's order; `.ktx` and `.tex` are not
     read (Godot reads neither, and the data has none). A non-DDS file is read by Godot's image
     loader, halved down to the max texture size.
 

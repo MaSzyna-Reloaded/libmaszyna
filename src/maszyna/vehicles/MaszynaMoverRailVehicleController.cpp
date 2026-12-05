@@ -4,7 +4,11 @@
 #include "maszyna/maszyna-mover/utilities.h"
 #include "maszyna/vehicles/MaszynaMoverBackend.hpp"
 #include "maszyna/vehicles/MaszynaMoverCoupling.hpp"
+#include "utils/Units.hpp"
 #include "vehicles/base/VehicleServer.hpp"
+#include "vehicles/rail/RailVehicleDieselEngine.hpp"
+#include "vehicles/rail/RailVehicleElectricEngine.hpp"
+#include "vehicles/rail/RailVehicleServer.hpp"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/core/math.hpp>
@@ -79,6 +83,9 @@ namespace godot {
      * Mover must not outlive the vehicle either way. */
     MaszynaMoverRailVehicleController::MaszynaMoverRailVehicleController() {
         set_implementation(MaszynaMoverVehicleServer::IMPLEMENTATION_NAME);
+        for (double &level: lamp_levels) {
+            level = LIGHT_LEVEL_UNSET;
+        }
     }
 
     MaszynaMoverRailVehicleController::~MaszynaMoverRailVehicleController() {
@@ -140,6 +147,14 @@ namespace godot {
     void MaszynaMoverRailVehicleController::_initialize_simulation() {
         MaszynaMoverVehicleServer *implementation = MaszynaMoverVehicleServer::get_instance();
         ERR_FAIL_NULL(implementation);
+        // the channels its lights shine on, as the core names them (RailVehicleServer)
+        if (const RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance(); rail_vehicles != nullptr) {
+            for (int index = 0; index < LAMP_COUNT; ++index) {
+                lamp_channels[index] = rail_vehicles->lamp_get_channel(LAMPS[index].end, LAMPS[index].type);
+            }
+            compartments_channel = rail_vehicles->interior_light_get_channel();
+            exhaust_channel = rail_vehicles->exhaust_get_channel(0);
+        }
         // the vehicle used to be named by its node; what identifies one now is its vehicle id
         mover_vehicle = get_rid();
         mover_implementation = ObjectID(implementation->get_instance_id());
@@ -556,6 +571,115 @@ namespace godot {
             _consume_coupler_events();
             _consume_events();
             _consume_cabin_events();
+            _set_light_levels();
+            _set_exhaust_level();
+        }
+    }
+
+    const MaszynaMoverRailVehicleController::Lamp MaszynaMoverRailVehicleController::LAMPS[] = {
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_UPPER, Maszyna::end::front,
+             Maszyna::light::headlight_upper},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_LEFT, Maszyna::end::front,
+             Maszyna::light::headlight_left},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT, Maszyna::end::front,
+             Maszyna::light::headlight_right},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT, Maszyna::end::front,
+             Maszyna::light::redmarker_left},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_REDMARKER_RIGHT, Maszyna::end::front,
+             Maszyna::light::redmarker_right},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_UPPER, Maszyna::end::rear,
+             Maszyna::light::headlight_upper},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_LEFT, Maszyna::end::rear,
+             Maszyna::light::headlight_left},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT, Maszyna::end::rear,
+             Maszyna::light::headlight_right},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT, Maszyna::end::rear,
+             Maszyna::light::redmarker_left},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_REDMARKER_RIGHT, Maszyna::end::rear,
+             Maszyna::light::redmarker_right},
+    };
+    const int MaszynaMoverRailVehicleController::LAMP_COUNT = static_cast<int>(std::size(LAMPS));
+
+    /* The lamps lit by their bits of the Mover - set by the vehicle's commands, by the lighting's
+     * preset along the trainset or by the driver - only on the low voltage (DynObj.cpp:1146, 1234),
+     * the headlights at their dimmed level while dimmed; the compartments' lights at their intensity,
+     * half on the battery's 24 V (Mover.cpp:2176) */
+    void MaszynaMoverRailVehicleController::_set_light_levels() {
+        const bool powered = mover->Power24vIsAvailable || mover->Power110vIsAvailable;
+        const Ref<RailVehicleLighting> lighting = get_component(VehicleComponentType::COMPONENT_LIGHTING);
+        const double headlight = lighting.is_valid() && lighting->get_headlights_dimmed()
+                                         ? lighting->get_head_light_dimmed_multiplier()
+                                         : 1.0;
+        for (int index = 0; index < LAMP_COUNT; ++index) {
+            const Lamp &lamp = LAMPS[index];
+            const bool head = lamp.type <= RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT;
+            const double on = head ? headlight : 1.0;
+            const bool lit = powered && (mover->iLights[lamp.mover_end] & lamp.mover_light) != 0;
+            _set_light_level(lamp_channels[index], lit ? on : 0.0, lamp_levels[index]);
+        }
+        _set_light_level(compartments_channel, mover->CompartmentLights.intensity, compartments_level);
+    }
+
+    /* The smoke a diesel engine gives, set to the vehicle's exhaust channel as it changes: of its
+     * revolutions while it spins up, else of its revolutions short of the most, its power and its
+     * motors' current, times its fill (particles.cpp:188-205, 330); a vehicle of no diesel gives none */
+    void MaszynaMoverRailVehicleController::_set_exhaust_level() {
+        const Ref<RailVehicleEngine> engine = get_component(VehicleComponentType::COMPONENT_ENGINE);
+        const int engine_type = engine.is_valid() ? engine->get_type() : RailVehicleEngine::NONE;
+        if (engine_type != RailVehicleEngine::DIESEL && engine_type != RailVehicleEngine::DIESEL_ELECTRIC) {
+            return;
+        }
+        const Ref<RailVehicleDieselEngine> diesel_engine = engine;
+        const Ref<RailVehicleElectricEngine> electric_engine = engine;
+        // particles.cpp:188-205
+        static constexpr double SPINUP_RATE = 4.0;
+        static constexpr double SMOKE_SCALE = 0.01;
+        static constexpr double LOAD_SCALE = 0.005;
+        static constexpr double RATE_SCALE = 0.02;
+        const double revolutions = engine->get_rpm_count(); // rev/s, as the Mover keeps enrot
+        const double max_rpm = diesel_engine.is_valid() ? diesel_engine->get_max_rpm() : 0.0;
+        const double power = engine->get_power(); // kW
+        const double current = electric_engine.is_valid() ? electric_engine->get_motor_current() : 0.0;
+        const double direction = static_cast<double>(get_direction_absolute());
+        double intensity;
+        if (diesel_engine.is_valid() && diesel_engine->get_spinup()) {
+            intensity = revolutions / SPINUP_RATE * SMOKE_SCALE;
+        } else {
+            // The original compares rev/min against rev/s (particles.cpp:196), which leaves the
+            // deficit nearly constant and makes the rate track the engine power. Kept as it is:
+            // reading both in rev/min would stop a diesel from smoking at full revs, which is
+            // where it smokes most.
+            const double revolutions_deficit = (max_rpm - revolutions) / Units::SECONDS_PER_MINUTE;
+            const double load = power * LOAD_SCALE;
+            if (Math::is_zero_approx(direction) || Math::is_zero_approx(current)) {
+                intensity = revolutions_deficit * RATE_SCALE * load;
+            } else {
+                intensity = revolutions_deficit * (Math::sqrt(Math::abs(current)) * SMOKE_SCALE) * RATE_SCALE * load;
+            }
+        }
+        // dizel_fill scales the opacity of a newly born particle in the original (particles.cpp:330);
+        // here it scales how many are born - the plume thins out rather than stepping down as a whole
+        // (see FINDINGS.md)
+        const double fill = CLAMP(diesel_engine.is_valid() ? diesel_engine->get_fill() : 0.0, 0.0, 1.0);
+        const double level = CLAMP(intensity, 0.0, 1.0) * fill;
+        if (level == exhaust_level) {
+            return;
+        }
+        exhaust_level = level;
+        if (VehicleServer *vehicles = VehicleServer::get_instance(); vehicles != nullptr) {
+            vehicles->emitter_channel_set_level(get_rid(), exhaust_channel, level);
+        }
+    }
+
+    /* A light's level set to the vehicle's channel when it is another than set last */
+    void MaszynaMoverRailVehicleController::_set_light_level(
+            const StringName &p_channel, const double p_level, double &p_r_set) {
+        if (p_level == p_r_set) {
+            return;
+        }
+        p_r_set = p_level;
+        if (VehicleServer *vehicles = VehicleServer::get_instance(); vehicles != nullptr) {
+            vehicles->light_channel_set_level(get_rid(), p_channel, p_level);
         }
     }
 

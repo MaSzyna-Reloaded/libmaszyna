@@ -1,19 +1,21 @@
 @tool
 extends Node
 
-static var UNKNOWN_MATERIAL = preload("res://addons/libmaszyna/materials/unknown.tres")
-static var UNKNOWN_TEXTURE = preload("res://addons/libmaszyna/materials/missing_texture.png")
 const DDSTextureLoader = preload("res://addons/libmaszyna/materials/dds_texture_loader.gd")
 ## A texture file's default extension, looked for first in every place (Global.szDefaultExt)
 const DEFAULT_TEXTURE_EXTENSION: String = ".dds"
 ## The extensions then looked for in each place, in the original's order (texture_manager::find_on_disk(),
 ## Texture.cpp:1503) - but .ktx and .tex, which Godot reads not and the game data has none of
 const TEXTURE_EXTENSIONS: Array[String] = [".dds", ".tga", ".png", ".bmp", ".jpg"]
-const COLORED_MATERIAL: Material = preload("res://addons/libmaszyna/e3d/colored.tres")
-## A free spotlight drawn as a point of a constant size on the screen (types/free_spotlight.gdshader)
-## and its glare (types/free_spotlight_glare.gdshader) as the next pass
-const FREE_SPOTLIGHT_MATERIAL: ShaderMaterial = preload("types/free_spotlight.tres")
-const FREE_SPOTLIGHT_GLARE_MATERIAL: ShaderMaterial = preload("types/free_spotlight_glare.tres")
+## The game's textures' and models' directories: a scenery model's textures are looked for under
+## the first by its path under the second (texture_directory_of())
+const TEXTURES_DIRECTORY: String = "textures"
+const MODELS_DIRECTORY: String = "models/"
+## A model's replaceable skin slots, and a skin's names of them: a list "a|b", a set "<skin>,1"
+## (material_data::assign(), DynObj.cpp:250-290)
+const SKIN_SLOTS: int = 4
+const SKIN_LIST_SEPARATOR: String = "|"
+const SKIN_SET_SLOT: String = "%s,%d"
 ## The original's glare texture (opengl33renderer.cpp:102)
 const FREE_SPOTLIGHT_GLARE_TEXTURE: String = "fx/lightglare"
 ## Whether free spotlights - signals, lamps - get that point and glare, as the original draws them
@@ -46,6 +48,16 @@ const TIMETABLE_KEY: String = "$timetable"
 ## The diffuse texture of the materials (MaszynaMaterialFactory)
 const ALBEDO_TEXTURE_PARAMETER: StringName = &"texture_albedo"
 
+## What a material and a texture that cannot be found are drawn with, and the material of a
+## submodel drawn in its own colour; loaded as the manager enters the tree (_enter_tree())
+var UNKNOWN_MATERIAL: StandardMaterial3D
+var UNKNOWN_TEXTURE: Texture2D
+var COLORED_MATERIAL: Material
+## A free spotlight drawn as a point of a constant size on the screen (types/free_spotlight.gdshader)
+## and its glare (types/free_spotlight_glare.gdshader) as the next pass; loaded as the manager enters
+## the tree (_enter_tree())
+var FREE_SPOTLIGHT_MATERIAL: ShaderMaterial
+var FREE_SPOTLIGHT_GLARE_MATERIAL: ShaderMaterial
 ## The point with its glare, shared by every free spotlight; drawn at no size while
 ## RAILWAY_LIGHTS_VISIBILITY_IMPROVED_SETTING is off
 var _free_spotlight_material: ShaderMaterial = null
@@ -139,6 +151,16 @@ class MaterialOptions:
         if not x == weather:
             weather = x
             _refresh_managed_materials()
+
+
+## The manager's own materials and texture, loaded as it enters the tree - not as its script is
+## loaded, with every autoload, before the project's shader globals their shaders read exist
+func _enter_tree() -> void:
+    UNKNOWN_MATERIAL = load("res://addons/libmaszyna/materials/unknown.tres")
+    UNKNOWN_TEXTURE = load("res://addons/libmaszyna/materials/missing_texture.png")
+    COLORED_MATERIAL = load("res://addons/libmaszyna/e3d/colored.tres")
+    FREE_SPOTLIGHT_MATERIAL = load("res://addons/libmaszyna/materials/types/free_spotlight.tres")
+    FREE_SPOTLIGHT_GLARE_MATERIAL = load("res://addons/libmaszyna/materials/types/free_spotlight_glare.tres")
 
 
 func _ready() -> void:
@@ -291,9 +313,9 @@ func material_preload(
     files.materials.append(material)
     var max_size:int = _get_max_texture_size(max_texture_size)
     for texture_name:String in material.get_variant(season, weather).get_texture_paths():
-        var full_path:String = _get_texture_file(model_path, texture_name)
+        var full_path:String = texture_file_find(model_path, texture_name)
         if not full_path:
-            # named as the data names it: it is looked for in four places (_get_texture_file())
+            # named as the data names it: it is looked for in four places (texture_file_find())
             MaszynaFileIndexer.missing_file_add(texture_name, MaszynaFileIndexer.MASZYNA_FILE_TEXTURE)
             continue
         var texture_key:String = _get_texture_key(full_path, max_size)
@@ -470,7 +492,7 @@ func load_texture(
         return named
     if material_name.begins_with(GENERATED_TEXTURE_SCHEME):
         return _load_generated_texture(material_name)
-    var full_path:String = _get_texture_file(model_path, material_name)
+    var full_path:String = texture_file_find(model_path, material_name)
     if not full_path:
         MaszynaFileIndexer.missing_file_add(material_name, MaszynaFileIndexer.MASZYNA_FILE_TEXTURE)
         return UNKNOWN_TEXTURE
@@ -494,7 +516,7 @@ func is_material_translucent(material_name:String) -> bool:
         texture_name = variant.get_texture_path("tex1")
     if not ("@" in texture_name):
         return false
-    var full_path:String = _get_texture_file("", texture_name)
+    var full_path:String = texture_file_find("", texture_name)
     if not full_path:
         return false
     if _is_dds(full_path):
@@ -511,7 +533,7 @@ func get_material_texture_size(material_name:String) -> Vector2i:
     var texture_name:String = variant.get_texture_path("diffuse")
     if not texture_name:
         texture_name = variant.get_texture_path("tex1")
-    var full_path:String = _get_texture_file("", texture_name if texture_name else material_name)
+    var full_path:String = texture_file_find("", texture_name if texture_name else material_name)
     if not full_path:
         return Vector2i.ZERO
     if _is_dds(full_path):
@@ -567,8 +589,9 @@ func _load_generated_texture(texture_name:String) -> Texture2D:
             vehicle = VehicleServer.vehicle_get_rid_by_id(value.to_lower())
         elif not key.begins_with(DATASET_KEY_PREFIX):
             state[key] = value
-    var lua_script:String = MaszynaDataPath.resolve(game_dir, request[0].to_lower() + MaszynaTextureLuaNode.EXTENSION)
-    if FileAccess.file_exists(game_dir.path_join(lua_script)):
+    var lua_script:String = MaszynaGameDirectory.data_path_resolve(
+            request[0].to_lower() + MaszynaTextureLuaNode.EXTENSION)
+    if FileAccess.file_exists(lua_script):
         var node: MaszynaTextureLuaNode = MaszynaTextureLuaNode.new()
         node.texture = DrawingTexture.new()
         # upside down, as the data's textures are (abstractscreenrenderer.py:69)
@@ -577,21 +600,48 @@ func _load_generated_texture(texture_name:String) -> Texture2D:
         node.set_vehicle(vehicle)
         node.parameters = state
         node.data_dir = game_dir
-        node.script_path = game_dir.path_join(lua_script)
+        node.script_path = lua_script
         _generated_nodes.append(node)
         add_child(node)
         return node.texture
     if vehicle.is_valid():
         state.merge(PythonScreenState.timetable_state(vehicle), true)
-    var script:String = MaszynaDataPath.resolve(game_dir, request[0].to_lower() + ".py")
-    screen = PythonScreenServer.screen_create(game_dir.path_join(script).trim_suffix(".py"), Callable())
+    var script:String = MaszynaGameDirectory.data_path_resolve(request[0].to_lower() + ".py")
+    screen = PythonScreenServer.screen_create(script.trim_suffix(".py"), Callable())
     _generated_screens[texture_name] = screen
     PythonScreenServer.screen_request_render(screen, state)
     return PythonScreenServer.screen_get_texture(screen)
 
 
-## The texture's file in the game directory, empty when there is none
-func _get_texture_file(model_path:String, material_name:String) -> String:
+## The materials of the replaceable skin slots of a model of `model_path` its skin `skin` names, from
+## the slot 1, as the original assigns them (material_data::assign(), DynObj.cpp:250-290): of a list
+## "a|b|c|d" its names; else of a set "<skin>,1" ... "<skin>,4" its names, each a material or a
+## texture found as any other (TextureTest(), DynObj.cpp:70-78); else the skin itself
+func skins_resolve(model_path:String, skin:String) -> PackedStringArray:
+    if skin.contains(SKIN_LIST_SEPARATOR):
+        return skin.split(SKIN_LIST_SEPARATOR, false, SKIN_SLOTS)
+    var skins:PackedStringArray = []
+    while skin and skins.size() < SKIN_SLOTS:
+        var slot:String = SKIN_SET_SLOT % [skin, skins.size() + 1]
+        if not MaszynaMaterialParser.material_file_find(model_path, slot) and not texture_file_find(model_path, slot):
+            break
+        skins.append(slot)
+    return skins if skins else PackedStringArray([skin])
+
+
+## The directory of textures/ a model of `model_path` has its own textures and materials in, as the
+## game looks for them: textures/ and the model's path as a scenery names it, under models/ - for
+## models/stacje, textures/stacje (MdlMngr.cpp:84-89, asCurrentTexturePath) - a vehicle's under
+## textures/ as it is
+func texture_directory_of(model_path:String) -> String:
+    return TEXTURES_DIRECTORY.path_join(model_path.trim_prefix("/").trim_prefix(MODELS_DIRECTORY))
+
+
+## The file a texture of this name is read of for a model of `model_path`, as the game looks for it -
+## of the model's path, of its directory of textures/ (texture_directory_of()), of the name alone, of
+## textures/ and the name, each in its default format first (Texture.cpp:2047-2066); empty when there
+## is none. Whether it is the vehicle's own file or the game's shared one is where it is
+func texture_file_find(model_path:String, material_name:String) -> String:
     # a texture's traits follow its name after a colon and are no part of the file's name:
     # "peronowe/krawedz_zolty2:#" is krawedz_zolty2.dds (Texture.cpp:1310-1318)
     var trait_position:int = material_name.rfind(":")
@@ -600,35 +650,29 @@ func _get_texture_file(model_path:String, material_name:String) -> String:
     # nor the extension the data may give it: "loads/coal.bmp" is looked for as "loads/coal" in every
     # format (Texture.cpp:1321)
     material_name = MaszynaDataPath.erase_extension(material_name)
-    var project_data_dir:String = MaszynaGameDirectory.get_game_dir()
-    if (project_data_dir.ends_with("\\")):
-        project_data_dir = project_data_dir.trim_suffix("\\")
-    if (project_data_dir.ends_with("/")):
-        project_data_dir = project_data_dir.trim_suffix("/")
-
     var possible_paths:Array[String] = [
         model_path.path_join(material_name),
-        "textures".path_join(model_path.path_join(material_name)),
+        texture_directory_of(model_path).path_join(material_name),
         material_name,
-        "textures".path_join(material_name),
+        TEXTURES_DIRECTORY.path_join(material_name),
     ]
     # the default extension in every place first, then each place with every extension
     # (find_on_disk(), Texture.cpp:1482-1504; FileExists(), utilities.cpp:334-349)
     for p:String in possible_paths:
-        var found:String = _find_data_file(project_data_dir, p + DEFAULT_TEXTURE_EXTENSION)
+        var found:String = _find_data_file(p + DEFAULT_TEXTURE_EXTENSION)
         if found:
             return found
     for p:String in possible_paths:
         for extension:String in TEXTURE_EXTENSIONS:
-            var found:String = _find_data_file(project_data_dir, p + extension)
+            var found:String = _find_data_file(p + extension)
             if found:
                 return found
     return ""
 
 
 ## The file of the game data's path, resolved as the data names it; empty when there is none
-static func _find_data_file(data_dir:String, path:String) -> String:
-    var resolved_path:String = data_dir.path_join(MaszynaDataPath.resolve(data_dir, path))
+static func _find_data_file(path:String) -> String:
+    var resolved_path:String = MaszynaGameDirectory.data_path_resolve(path)
     return resolved_path if FileAccess.file_exists(resolved_path) else ""
 
 

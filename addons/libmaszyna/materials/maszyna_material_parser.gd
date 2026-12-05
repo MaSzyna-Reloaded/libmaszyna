@@ -5,25 +5,29 @@ const STOP_KEY = [" ", ";", char(9), char(10), char(13)]
 const STOP_VALUE = [" ", ";", char(9), char(10), char(13)]
 
 
-func parse(model_path:String, material_file:String) -> MaszynaMaterial:
-    var final_path:String = ""
-    var project_data_dir:String = MaszynaGameDirectory.get_game_dir()
+## The `.mat` file a material of this name is read of for a model of `model_path`, as the game looks
+## for it - of the model's path, of its directory of textures/
+## (MaszynaMaterialManager.texture_directory_of()), of the name alone, of textures/ and the name
+## (material.cpp:871); empty when there is none
+func material_file_find(model_path:String, material_file:String) -> String:
     # the extension the data may give the name is no part of the file's (material.cpp:486)
     var material_name:String = MaszynaDataPath.erase_extension(material_file)
     # FIXME: move this to MaszynaMaterialManager
     var possible_paths:Array[String] = [
         model_path.trim_prefix("/").path_join(material_name + ".mat"),
-        "textures".path_join(model_path.trim_prefix("/")).path_join(material_name + ".mat"),
+        MaszynaMaterialManager.texture_directory_of(model_path).path_join(material_name + ".mat"),
         material_name + ".mat",
-        "textures".path_join(material_name + ".mat"),
+        MaszynaMaterialManager.TEXTURES_DIRECTORY.path_join(material_name + ".mat"),
     ]
     for relative_path:String in possible_paths:
-        relative_path = MaszynaDataPath.resolve(project_data_dir, relative_path)
-        var full_path:String = project_data_dir.path_join(relative_path)
+        var full_path:String = MaszynaGameDirectory.data_path_resolve(relative_path)
         if FileAccess.file_exists(full_path):
-            final_path = full_path
-            break
+            return full_path
+    return ""
 
+
+func parse(model_path:String, material_file:String) -> MaszynaMaterial:
+    var final_path:String = material_file_find(model_path, material_file)
     var file:FileAccess = FileAccess.open(final_path, FileAccess.READ) as FileAccess
     var mat:MaszynaMaterial = MaszynaMaterial.new()
 

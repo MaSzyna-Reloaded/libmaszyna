@@ -10,12 +10,25 @@ extends Node
 
 var _cache = ResourceCache.create("e3d")
 var _geometry_cache = ResourceCache.create("e3d_geometry")
+## Whether the models read are kept on disk and read back of it, their descriptions and their
+## geometry alike (ResourceCache.enabled): a game by its player's setting
+var cache_enabled:bool:
+    set = set_cache_enabled, get = is_cache_enabled
 
 
 ## MaszynaE3DRenderingServer loads the models of registered scenery placements through this, on the
 ## streaming's worker threads
 func _ready() -> void:
     MaszynaE3DRenderingServer.model_set_loader(load_model)
+
+
+func set_cache_enabled(enabled:bool) -> void:
+    _cache.enabled = enabled
+    _geometry_cache.enabled = enabled
+
+
+func is_cache_enabled() -> bool:
+    return _cache.enabled
 
 
 func clear_cache():
@@ -33,11 +46,10 @@ func _set_owner_recursive(node, new_owner):
 ## The model file of a name: the binary model first, the text one when there is none
 ## (MdlMngr.cpp:144 find_on_disk); the binary one's path when neither is there
 func get_model_path(data_path:String, filename:String) -> String:
-    var game_dir:String = MaszynaGameDirectory.get_game_dir()
     var relative_base_path:String = data_path.trim_prefix("/").path_join(filename)
-    var path:String = game_dir.path_join(MaszynaDataPath.resolve(game_dir, relative_base_path + ".e3d"))
+    var path:String = MaszynaGameDirectory.data_path_resolve(relative_base_path + ".e3d")
     if not FileAccess.file_exists(path):
-        var t3d_path:String = game_dir.path_join(MaszynaDataPath.resolve(game_dir, relative_base_path + ".t3d"))
+        var t3d_path:String = MaszynaGameDirectory.data_path_resolve(relative_base_path + ".t3d")
         if FileAccess.file_exists(t3d_path):
             path = t3d_path
     return path

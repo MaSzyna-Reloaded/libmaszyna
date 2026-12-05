@@ -440,7 +440,8 @@ func test_lights_events_of_an_include_give_its_copies_one_kind() -> void:
         _create_model_data("house", PackedFloat32Array()),
     ]
 
-    MaszynaSceneryProvider.assign_signal_head_kinds(models, context.events)
+    MaszynaSceneryProvider.assign_signal_head_kinds(
+        models, context.events, MaszynaSceneryProvider.GENERIC_SIGNAL_HEAD_KIND)
 
     assert_eq(context.events.size(), 5, "every event should be kept, only lights events make aspects")
     var kind: SignalHeadKind = models[0].signal_head_kind

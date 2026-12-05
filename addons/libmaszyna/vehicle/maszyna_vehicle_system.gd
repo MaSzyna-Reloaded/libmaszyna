@@ -68,13 +68,14 @@ var _build_queue:Array[RID] = []
 var _auto_rewident:MaszynaAutoRewident = null
 ## The vehicles' destination signs
 var destination_signs:MaszynaDestinationSigns = null
-## REAL_MIRRORS_SETTING as the vehicles' mirrors show it
-var _real_mirrors:bool = ProjectSettings.get_setting(REAL_MIRRORS_SETTING)
+## REAL_MIRRORS_SETTING as the vehicles' mirrors show it, read as the system enters the tree
+var _real_mirrors:bool = REAL_MIRRORS_DEFAULT
 
 
 ## The editor drives no vehicle and plays no sound: CabinSystem, MaszynaVehicleSoundServer and DriverServer's
 ## drivers are the game's
 func _ready() -> void:
+    _real_mirrors = ProjectSettings.get_setting(REAL_MIRRORS_SETTING)
     destination_signs = MaszynaDestinationSigns.new()
     _reads.task_finished.connect(_on_read_finished)
     RailVehicleRenderingServer.vehicle_model_built.connect(_on_vehicle_model_built)
@@ -142,6 +143,20 @@ func vehicle_free(vehicle:RID) -> void:
     VehicleServer.controller_free(record.controller)
     if record.driver.is_valid():
         PersonServer.person_free(record.driver)
+
+
+## The vehicle's sound built anew of its MMD as it reads now, the vehicle and its simulation left as
+## they are: its sound players, built once it came within earshot (_build_sounds()), taken out - their
+## banks let go of as they leave the tree (MaszynaVehicleSoundServer) - and built again; one not built
+## yet waits for its turn as before
+func vehicle_sounds_rebuild(vehicle:RID) -> void:
+    var record:Vehicle = _vehicles.get(vehicle)
+    if not record or not record.sound_mount:
+        return
+    remove_child(record.sound_mount)
+    record.sound_mount.queue_free()
+    record.sound_mount = null
+    _build_sounds(vehicle)
 
 
 ## What the vehicle was created from
@@ -352,9 +367,8 @@ func _build_sounds(vehicle:RID) -> void:
         RoadVehicleRenderingServer.vehicle_mount_node(vehicle, record.sound_mount.get_instance_id())
     else:
         RailVehicleRenderingServer.vehicle_mount_node(vehicle, record.sound_mount.get_instance_id())
-    var game_dir:String = MaszynaGameDirectory.get_game_dir()
-    var relative_mmd_path:String = data_path.trim_prefix("/").path_join(file_name + ".mmd")
-    var abs_mmd_path:String = game_dir.path_join(MaszynaDataPath.resolve(game_dir, relative_mmd_path))
+    var abs_mmd_path:String = MaszynaGameDirectory.data_path_resolve(
+            data_path.trim_prefix("/").path_join(file_name + ".mmd"))
     var diagnostics:Array[Dictionary] = []
     var no_random_choices:Dictionary = {}
     MmdSoundBankInstancer.build_into(
