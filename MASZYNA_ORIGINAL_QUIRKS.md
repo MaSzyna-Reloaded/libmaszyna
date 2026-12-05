@@ -276,6 +276,15 @@ interface.
   does nothing when a cab is already active - so a cab switched on before the unit was coupled
   never reaches the other cab car, whose inactive cab (`InactiveCabFlag` emergencybrake) then
   vents the pipe for good. Wrapper: no cab switched on until the trainset is coupled.
+  Sending only backwards also leaves every vehicle coupled ahead of the cab without it: from the
+  rear cab of an EN57 control car the motor car never took the cab nor the reverser, and
+  `IncMainCtrl()` refused it (`CabActive == 0`, an EZT's `DirActive == 0`). Wrapper:
+  `MaszynaMoverRailVehicleController` sends the cab's activation, its deactivation and every
+  reverser step ahead as well, through `SendCtrlToNext()` with the cab's sign turned
+  (`_send_activation_ahead()`, `_send_direction_ahead()`) - the reverser by its steps only, not by
+  the activation: a player who walks to another cab sets the reverser there, as in the original. The EP brake's force goes the same way
+  (`SendCtrlToNext("Brake")`, `Mover.cpp:3707, 4223`) and is sent ahead as well
+  (`_send_ep_brake_ahead()`, `MaszynaMoverRailVehicleBrake::ep_brake()`).
 * **An inactive cab car's alerter would brake the train.** A cab made active by the unit's master
   (`RunCommand("CabActivisation")`) counts as "just activated" for `TSecuritySystem::update()` -
   harmless only because the original never enabled that vehicle's alerter. Wrapper: the alerter is

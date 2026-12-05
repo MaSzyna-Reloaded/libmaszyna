@@ -1243,8 +1243,12 @@ func _release_engine(situation:MaszynaDriverTraction.Situation) -> bool:
 
 
 ## Activation() (Driver.cpp:2051-2145), the computer's own: turning a standing vehicle - the controls
-## zeroed, the crew to the cab facing the new way (CabOccupied = iDirection), that cab switched on
-## and its reverser forward. A move to another vehicle of the trainset is not ported (TODO.md).
+## zeroed, the crew to the cab facing the new way (CabOccupied = iDirection), that cab switched on.
+## The reverser is left to _prepare_direction(), called right after: the original sets it here with
+## DirectionForward(true) - always cab-relative forward, never through the directionforward hint,
+## which (OrderDirectionChange(1, ...)) would instead want DirActive = CabActive and fight the very
+## next PrepareDirection() call over a rear-cab driver. A move to another vehicle of the trainset is
+## not ported (TODO.md).
 func _activation(state:AIDriverState) -> void:
     var driver:RID = state.driver
     var vehicle:RID = VehicleServer.person_get_vehicle(driver)
@@ -1261,7 +1265,6 @@ func _activation(state:AIDriverState) -> void:
                 else RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR), driver)
     situation = _read_situation(state)
     MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.CAB_ACTIVATION)
-    MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.DIRECTION_FORWARD)
 
 
 ## UpdateConnect() (Driver.cpp:6993-7055): within CONNECT_DISTANCE of the vehicle ahead the front

@@ -369,6 +369,7 @@ namespace godot {
         } else {
             mover->FastComputeMovement(p_delta, shape, track, mover->Loc, rotation);
         }
+        _send_ep_brake_ahead();
         // the vehicle is moved by this distance (DynObj.cpp:2439), front-relative
         mover->dMoveLen += mover->V * p_delta;
     }
@@ -781,6 +782,7 @@ namespace godot {
                 Object::cast_to<MaszynaMoverRailVehicleLighting>(component.ptr());
         if (p_enabled) {
             if (mover->CabActivisation()) {
+                _send_activation_ahead(mover->CabActive);
                 _send_direction();
             }
             // the cab's preset lit (Train.cpp:3101-3104)
@@ -789,7 +791,7 @@ namespace godot {
             }
             return;
         }
-        mover->CabDeactivisation();
+        _deactivate(false);
         // the red markers of an inactive cab lit (Train.cpp:3134-3137)
         if (lighting != nullptr && mover->LightsPosNo > 0 &&
             (mover->InactiveCabFlag & Maszyna::activation::redmarkers) != 0) {
@@ -802,6 +804,7 @@ namespace godot {
     void MaszynaMoverRailVehicleController::cab_activation_auto() {
         ASSERT_MOVER(mover);
         if (mover->CabActivisationAuto(true)) {
+            _send_activation_ahead(mover->CabActive);
             _send_direction();
         }
     }
@@ -809,7 +812,7 @@ namespace godot {
     // Original engine: TTrain::CabChange() (Train.cpp:10336) switches the cab off before the change
     void MaszynaMoverRailVehicleController::cab_deactivation_auto() {
         ASSERT_MOVER(mover);
-        mover->CabDeactivisationAuto();
+        _deactivate(true);
     }
 
     // Original engine: what TMoverParameters::ChangeCab() resets besides the cab (Mover.cpp:735-749);
@@ -854,7 +857,7 @@ namespace godot {
     // (set_driver_cabin_kind())
     void MaszynaMoverRailVehicleController::cabin_leave() {
         ASSERT_MOVER(mover);
-        mover->CabDeactivisation();
+        _deactivate(false);
         mover->BrakeLevelSet(mover->Handle->GetPos(bh_NP));
         mover->MainCtrlPos = mover->MainCtrlNoPowerPos();
         mover->ScndCtrlPos = 0;
@@ -865,6 +868,7 @@ namespace godot {
         ASSERT_MOVER(mover);
         mover->LimPipePress = mover->PipePress;
         if (mover->CabActivisationAuto(true)) {
+            _send_activation_ahead(mover->CabActive);
             _send_direction();
         }
     }
@@ -880,6 +884,58 @@ namespace godot {
         if (mover->CabActive != 0) {
             mover->SendCtrlToNext("Direction", mover->DirActive, mover->CabActive);
         }
+    }
+
+    /* Differs from the original: SendCtrlToNext() picks the coupler from the sign of the cab
+     * ("wysyłanie tylko w tył", Mover.cpp:9093), so the cab's activation and its reverser never reach
+     * a vehicle coupled ahead of it - driving from the rear cab of an EN57 control car, the motor car
+     * behind that cab never took the cab nor the reverser, and IncMainCtrl() refused it for good
+     * (CabActive == 0, DirActive == 0 of an EZT, Mover.cpp:2226, 2234). Sent ahead as well, through
+     * the same SendCtrlToNext() with the cab's sign turned: the receiver forwards it on away from the
+     * sender and turns it at a vehicle coupled the other way round (Mover.cpp:9098-9107), and a
+     * "CabActivisation" it takes as CValue1 * CValue2 (Mover.cpp:9308) - so its value is turned with
+     * the sign, and the receiver takes the cab as it would from behind */
+    void MaszynaMoverRailVehicleController::_send_activation_ahead(const int p_cab) const {
+        if (p_cab != 0) {
+            mover->SendCtrlToNext("CabActivisation", mover->CabActive != 0 ? -1.0 : 0.0, -p_cab);
+        }
+    }
+
+    /* The reverser ahead (see _send_activation_ahead()): the receiver takes CValue1 as its DirActive
+     * whatever the sign (Mover.cpp:9302-9304), the sign only routes it. Sent by a step of the reverser
+     * alone, never by the cab's activation: a cab taken does not hand its vehicle's reverser to the
+     * vehicles ahead, so a player who walks to another cab sets the reverser there, as the original
+     * has it (test_zzz_startup_en57_v2.gd, a walk through the unit) */
+    void MaszynaMoverRailVehicleController::_send_direction_ahead() const {
+        if (mover->CabActive != 0) {
+            mover->SendCtrlToNext("Direction", mover->DirActive, -mover->CabActive);
+        }
+    }
+
+    /* Differs from the original: the step of an occupied cab with an FVel6 or FVE408 handle sends its
+     * EP brake's force behind the cab only (SendCtrlToNext("Brake"), Mover.cpp:4223), so a vehicle
+     * coupled ahead of a rear cab never braked electro-pneumatically. Sent ahead as well (see
+     * _send_activation_ahead()): the receiver takes CValue1 as its force whatever the sign
+     * (Mover.cpp:9158-9167) */
+    void MaszynaMoverRailVehicleController::_send_ep_brake_ahead() const {
+        if ((mover->BrakeHandle == TBrakeHandle::FVel6 || mover->BrakeHandle == TBrakeHandle::FVE408) &&
+            mover->CabOccupied != 0 && mover->CabActive != 0) {
+            mover->SendCtrlToNext("Brake", mover->EpForce, -mover->CabActive);
+        }
+    }
+
+    /* CabDeactivisation() sends the neutral reverser and the cab switched off behind the cab
+     * (Mover.cpp:2696-2709); the same sent ahead of the cab that was active */
+    void MaszynaMoverRailVehicleController::_deactivate(const bool p_automatic) const {
+        const int cab = mover->CabActive;
+        const bool deactivated = p_automatic ? mover->CabDeactivisationAuto() : mover->CabDeactivisation();
+        if (!deactivated || cab == 0) {
+            return;
+        }
+        if ((mover->InactiveCabFlag & Maszyna::activation::neutraldirection) != 0) {
+            mover->SendCtrlToNext("Direction", 0, -cab);
+        }
+        _send_activation_ahead(cab);
     }
 
     /* CabActive counts as CabOccupied does: +1 the front cab, -1 the rear one, 0 none (Mover.cpp:2654) */
@@ -939,11 +995,21 @@ namespace godot {
 
     void MaszynaMoverRailVehicleController::direction_increase() {
         ASSERT_MOVER(mover);
+        const int before = mover->DirActive;
         mover->DirectionForward();
+        // DirectionForward() sends the reverser behind the cab only (Mover.cpp:670)
+        if (mover->DirActive != before) {
+            _send_direction_ahead();
+        }
     }
 
     void MaszynaMoverRailVehicleController::direction_decrease() {
         ASSERT_MOVER(mover);
+        const int before = mover->DirActive;
         mover->DirectionBackward();
+        // DirectionBackward() sends the reverser behind the cab only (Mover.cpp:2973)
+        if (mover->DirActive != before) {
+            _send_direction_ahead();
+        }
     }
 } // namespace godot
