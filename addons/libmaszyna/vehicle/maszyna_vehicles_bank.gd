@@ -13,6 +13,23 @@ const INDEX_FILE: String = "textures.txt"
 ## A line of the index that sets the category of the vehicles listed after it: "!=e,E186" - the
 ## letter after it is the category's code (CATEGORY_CODES), the rest is no matter here
 const CATEGORY_PREFIX: String = "!="
+## What starts a skin line's description: "//<version>,<name>,<id>,<place>,<revision date>,
+## <revision company>,<texture author>,<photo author>" (vehicles_bank::parse_meta())
+const DESCRIPTION_PREFIX: String = "//"
+## A field of a description its author did not know - a name or a revision date
+const UNKNOWN_FIELD: String = "?"
+## The labels of the description's fields in a skin's search text, from the name on
+const DESCRIPTION_LABELS: PackedStringArray = ["n:", ":i:", ":d:", ":r:", ":c:", ":t:", ":p:"]
+## The revision date's field of a description and the date's part that holds the year
+const DESCRIPTION_DATE_FIELD: int = 4
+const DATE_YEAR_PART: int = 2
+## A skin without a revision year
+const NO_YEAR: int = -1
+## The prefixes of a search term, each taken off in this order
+const ALTERNATIVE_PREFIX: String = "|"
+const NEGATION_PREFIX: String = "!"
+const YEAR_MAX_PREFIX: String = "<"
+const YEAR_MIN_PREFIX: String = ">"
 
 ## What kind of vehicle it is, as the original's launcher sorts them - by the index's category
 ## lines alone, never by the .fiz, the engine or the name
@@ -58,7 +75,7 @@ class Vehicle:
     var data_path: String
     var file_name: String
     ## In the order of the index
-    var skins: Array[String] = []
+    var skins: Array[SkinSet] = []
     var category: Category = Category.UNKNOWN
     ## The code of its category line as the index writes it ("e", "E", "*"); empty before any
     var category_code: String = ""
@@ -66,6 +83,47 @@ class Vehicle:
     func _init(p_data_path: String, p_file_name: String) -> void:
         data_path = p_data_path
         file_name = p_file_name
+
+
+## One skin line of the index: "<texture>=<vehicle>,<group>,<miniature>//<description>"
+## (vehicles_bank::parse_texture_info(), launcher/textures_scanner.cpp)
+class SkinSet:
+    ## The texture or material file without its extension, as the index writes it
+    var name: String
+    ## What the launcher groups the skins by, whatever vehicle they are of ("EN57"); empty for none
+    var group: String = ""
+    ## The description's name of the skin; empty when it has none or "?"
+    var title: String = ""
+    ## The year of the description's revision date ("dd.mm.yyyy"); NO_YEAR without one
+    var revision_year: int = NO_YEAR
+    ## Every field of the description, lower case and labelled, for the search to look in
+    ## (ui::skin_meta::search_lowered); empty without a description
+    var search_text: String = ""
+
+    func _init(p_name: String) -> void:
+        name = p_name
+
+
+## What a term of a search compares a skin by (parse_search_query(), launcher/vehicle_picker.cpp)
+enum SearchTermKind {
+    ## the texture's name or the description holds the text
+    TEXT,
+    ## the description's revision is of this year or later (">1990")
+    YEAR_MIN,
+    ## the description's revision is of this year or earlier ("<1990")
+    YEAR_MAX,
+}
+
+
+## One word of a search
+class SearchTerm:
+    var kind: SearchTermKind = SearchTermKind.TEXT
+    var text: String = ""
+    var year: int = 0
+    ## "!": a skin matching the term is left out
+    var negated: bool = false
+    ## "|": a skin is kept when any of these terms matches it
+    var alternative: bool = false
 
 
 ## The vehicles under game_dir (an absolute path), by directory and then by name; none without a
@@ -85,7 +143,8 @@ static func scan(game_dir: String) -> Array[Vehicle]:
             if not file.to_lower() == INDEX_FILE:
                 continue
             var data_path: String = "/" + DYNAMIC_DIR.path_join(directory.trim_prefix(dynamic_dir).trim_prefix("/"))
-            # the descriptions are cp1250; file and vehicle names, all that is read here, are ASCII
+            # the descriptions are cp1250, read apart (parse_skin()); file and vehicle names
+            # are ASCII
             var lines: PackedStringArray = FileAccess.get_file_as_bytes(
                     absolute_dir.path_join(file)).get_string_from_ascii().split("\n")
             var category_code: String = ""
@@ -102,8 +161,8 @@ static func scan(game_dir: String) -> Array[Vehicle]:
                     by_path[key] = Vehicle.new(data_path, entry[0].to_lower())
                     by_path[key].category = category_of(category_code)
                     by_path[key].category_code = category_code
-                if not entry[1] in by_path[key].skins:
-                    by_path[key].skins.append(entry[1])
+                if not by_path[key].skins.any(func(skin: SkinSet) -> bool: return skin.name == entry[1]):
+                    by_path[key].skins.append(parse_skin(line, entry[1]))
     var keys: Array[String] = []
     keys.assign(by_path.keys())
     keys.sort()
@@ -123,13 +182,76 @@ static func category_of(code: String) -> Category:
     return Category.UNKNOWN
 
 
-## The vehicles whose name, directory or a skin contains `query` (any case), in their order; all of
-## them for an empty one
-static func filter(vehicles: Array[Vehicle], query: String) -> Array[Vehicle]:
-    var text: String = query.strip_edges().to_lower()
-    var found: Array[Vehicle] = []
-    for vehicle: Vehicle in vehicles:
-        if (not text or vehicle.file_name.contains(text) or vehicle.data_path.to_lower().contains(text)
-                or " ".join(vehicle.skins).to_lower().contains(text)):
-            found.append(vehicle)
-    return found
+## The skin of a skin line of the index whose texture is `skin_name`: its group and its description
+static func parse_skin(line: String, skin_name: String) -> SkinSet:
+    var skin: SkinSet = SkinSet.new(skin_name)
+    skin.group = line.get_slice(DESCRIPTION_PREFIX, 0).get_slice("=", 1).get_slice(",", 1).strip_edges()
+    if not line.contains(DESCRIPTION_PREFIX):
+        return skin
+    # the index is read as ASCII, a character per byte with the byte's code - the description's
+    # bytes back, as cp1250
+    var raw: String = line.substr(line.find(DESCRIPTION_PREFIX)).strip_edges()
+    var bytes: PackedByteArray = []
+    for index: int in raw.length():
+        bytes.append(raw.unicode_at(index))
+    var fields: PackedStringArray = Windows1250.decode(bytes).split(",")
+    var labelled: String = ""
+    for field: int in DESCRIPTION_LABELS.size():
+        labelled += DESCRIPTION_LABELS[field] + (fields[field + 1] if field + 1 < fields.size() else "")
+    skin.search_text = labelled.to_lower()
+    var title: String = fields[1] if fields.size() > 1 else ""
+    skin.title = "" if title == UNKNOWN_FIELD else title
+    var date: String = fields[DESCRIPTION_DATE_FIELD] if fields.size() > DESCRIPTION_DATE_FIELD else ""
+    var year: String = date.get_slice(".", DATE_YEAR_PART)
+    if not date == UNKNOWN_FIELD and year.is_valid_int():
+        skin.revision_year = year.to_int()
+    return skin
+
+
+## The terms of a search, split on spaces, any case: "|" makes a term one of the alternatives, "!"
+## leaves out what it matches, ">1990" and "<1990" compare the revision year, any other word is
+## text (parse_search_query(), launcher/vehicle_picker.cpp)
+static func parse_search(query: String) -> Array[SearchTerm]:
+    var terms: Array[SearchTerm] = []
+    for word: String in query.to_lower().split(" ", false):
+        var term: SearchTerm = SearchTerm.new()
+        if word.begins_with(ALTERNATIVE_PREFIX):
+            term.alternative = true
+            word = word.substr(ALTERNATIVE_PREFIX.length())
+        if word.begins_with(NEGATION_PREFIX):
+            term.negated = true
+            word = word.substr(NEGATION_PREFIX.length())
+        if word.begins_with(YEAR_MAX_PREFIX):
+            term.kind = SearchTermKind.YEAR_MAX
+            term.year = word.substr(YEAR_MAX_PREFIX.length()).to_int()
+        elif word.begins_with(YEAR_MIN_PREFIX):
+            term.kind = SearchTermKind.YEAR_MIN
+            term.year = word.substr(YEAR_MIN_PREFIX.length()).to_int()
+        else:
+            term.text = word
+        terms.append(term)
+    return terms
+
+
+## Whether the skin is kept by the search: every plain term matches it, and one of the alternatives
+## if there are any; every skin for no terms (skin_filter(), launcher/vehicle_picker.cpp)
+static func skin_matches(skin: SkinSet, terms: Array[SearchTerm]) -> bool:
+    var alternatives: bool = false
+    var any_alternative: bool = false
+    for term: SearchTerm in terms:
+        var found: bool = false
+        match term.kind:
+            SearchTermKind.TEXT:
+                found = skin.name.to_lower().contains(term.text) or skin.search_text.contains(term.text)
+            SearchTermKind.YEAR_MIN:
+                found = not skin.revision_year == NO_YEAR and skin.revision_year >= term.year
+            SearchTermKind.YEAR_MAX:
+                found = not skin.revision_year == NO_YEAR and skin.revision_year <= term.year
+        if term.negated:
+            found = not found
+        if term.alternative:
+            alternatives = true
+            any_alternative = any_alternative or found
+        elif not found:
+            return false
+    return any_alternative or not alternatives
