@@ -62,6 +62,16 @@ namespace godot {
             void _consume_cabin_events();
             /* The reverser sent to the joined vehicles after a cab activation (cab_activation()) */
             void _send_direction() const;
+            /* The cab's activation - its deactivation once switched off - and a step of its reverser
+             * sent along the control line ahead of the cab `p_cab` as well: the Mover sends them only
+             * behind it */
+            void _send_activation_ahead(int p_cab) const;
+            void _send_direction_ahead() const;
+            /* The cab switched off as the Mover does it, and sent ahead of it as well */
+            void _deactivate(bool p_automatic) const;
+            /* The EP brake of a cab's FVel6/FVE408 handle sent ahead of the cab as well, as the Mover's
+             * step sends it behind (UpdatePipePressure(), Mover.cpp:4206-4223) */
+            void _send_ep_brake_ahead() const;
             static int _track_category(TrackServer::TrackTypeGroup p_group);
 
         protected:
