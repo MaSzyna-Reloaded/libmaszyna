@@ -163,12 +163,15 @@ enum Kind {
 ## a train; TURN_THEN_TRAIN and TURN_THEN_SHUNT turn a push-pull train by its cab, then drive on;
 ## NEXT_ORDER takes the next order; GUARD_SIGNAL - it left a stop, the guard's message is due
 ## (moveGuardSignal, Driver.cpp:1313-1316); LOAD_EXCHANGE - it arrived at a platform, on the side of
-## `exchange_platform`, and its passengers get off and on (Driver.cpp:1233-1241)
+## `exchange_platform`, and its passengers get off and on (Driver.cpp:1233-1241); DEPART - the train
+## is let go from the stop with no departure time to wait for: at a `@` of the timetable and at its
+## last station the original only waits out the exchange (WaitingSet(), Driver.cpp:1249) and drives on
+## to its next order (Driver.cpp:1256-1288), with no guard's message
 ## START_HORN / NO_START_HORN: the horn before moving off due, or not, after this stop
 ## (moveStartHorn, Driver.cpp:1240, 1375)
 enum StopOrder {
     HOLD, GO, OBEY_TRAIN, TURN_THEN_TRAIN, TURN_THEN_SHUNT, NEXT_ORDER, GUARD_SIGNAL, LOAD_EXCHANGE, START_HORN,
-    NO_START_HORN,
+    NO_START_HORN, DEPART,
 }
 ## The platform's digit of a passenger stop's second number - its last one (`% 10`,
 ## Driver.cpp:1236): 1 on the left of the way the train drives, 2 on the right, 3 both; any other
@@ -919,6 +922,7 @@ func _update_stop_point(
             timetable.pass_stops()
             stop_orders.append(StopOrder.GO)
         stop_orders.append(StopOrder.NEXT_ORDER)
+        stop_orders.append(StopOrder.DEPART)
         timetable.stop_short()
         _stops_done[entry.event] = true
         return StopResult.SKIP
@@ -933,6 +937,7 @@ func _update_stop_point(
         stop_orders.append(StopOrder.NEXT_ORDER)
         stop_orders.append(StopOrder.HOLD)
         stop_orders.append(StopOrder.START_HORN)
+        stop_orders.append(StopOrder.DEPART)
         _stops_done[entry.event] = true
         return StopResult.SKIP
     if cargo or timetable.is_time_to_go(hours):
