@@ -232,6 +232,33 @@ func test_the_terminus_ends_the_timetable() -> void:
     assert_eq(_timetable.timetable, RID(), "the timetable ends at the terminus")
 
 
+## At its terminus the train is let go once its passengers are done - no departure time holds its
+## dispatch, so it drives off on its next order (a shunt) when the signal lets it: the original
+## only waits out the exchange there (WaitingSet(), Driver.cpp:1249-1288). An EP09 left for
+## shunting at Bałtyk's terminus stood for good (libreloaded#145)
+func test_at_the_terminus_the_train_is_let_go_after_the_exchange() -> void:
+    _update(KRZYZOWA_DEPARTURE, STANDING_SPEED)
+    _run_to(STOPS[2] - 100.0, DRAWOWO_ARRIVAL)
+    _update(DRAWOWO_DEPARTURE, STANDING_SPEED)
+    _run_to(STOPS[3] - 100.0, CHELMINOW_ARRIVAL)
+
+    _update(CHELMINOW_ARRIVAL, STANDING_SPEED)
+    var exchange:int = _route.stop_orders.find(MaszynaDriverRoute.StopOrder.LOAD_EXCHANGE)
+    var depart:int = _route.stop_orders.find(MaszynaDriverRoute.StopOrder.DEPART)
+    assert_gt(exchange, -1, "its passengers get off")
+    assert_gt(depart, exchange, "let go, after its dispatch began with the exchange")
+    assert_does_not_have(_route.stop_orders, MaszynaDriverRoute.StopOrder.GUARD_SIGNAL,
+            "no guard's message at the terminus")
+
+
+## A station with stations after it keeps the train for its departure time: not let go before it
+func test_before_the_departure_time_the_train_is_not_let_go() -> void:
+    _update(KRZYZOWA_DEPARTURE - 5.0 * MINUTE, STANDING_SPEED)
+
+    assert_has(_route.stop_orders, MaszynaDriverRoute.StopOrder.LOAD_EXCHANGE, "its passengers get off and on")
+    assert_does_not_have(_route.stop_orders, MaszynaDriverRoute.StopOrder.DEPART, "it waits for 10:32")
+
+
 ## The train announces the stop it stands at, the next stop once clear of it, and a stop ahead
 ## between 250 and 750 m from it - each once (Driver.cpp:1222-1228, 1252-1254, 6588-6592)
 func test_the_train_announces_its_stops() -> void:

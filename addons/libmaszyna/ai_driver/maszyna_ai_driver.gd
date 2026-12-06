@@ -812,6 +812,11 @@ func _update(driver:RID) -> void:
                 # the station's passengers, and the train's dispatch waits for them (Driver.cpp:1233-1241)
                 MaszynaStation.update_load(state.trainset, state.timetable, state.route.exchange_platform)
                 StationServer.dispatch_start(vehicle, state.trainset.vehicles)
+            MaszynaDriverRoute.StopOrder.DEPART:
+                # no departure time to wait for: its dispatch ends once the exchange is done and the
+                # doors are closed, and nothing holds the train at the platform after - a train left
+                # at its terminus for shunting stood there for good (stop_reason DISPATCH)
+                StationServer.dispatch_depart(vehicle)
             MaszynaDriverRoute.StopOrder.GUARD_SIGNAL:
                 # the timetable lets it go: its doors close once the passengers are done
                 StationServer.dispatch_depart(vehicle)
