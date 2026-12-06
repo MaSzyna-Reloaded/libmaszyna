@@ -10,6 +10,23 @@ func _scan() -> Array[MaszynaVehiclesBank.Vehicle]:
     return MaszynaVehiclesBank.scan(ProjectSettings.globalize_path(GAME_DIR))
 
 
+func _skin_names(vehicle: MaszynaVehiclesBank.Vehicle) -> Array[String]:
+    var names: Array[String] = []
+    for skin: MaszynaVehiclesBank.SkinSet in vehicle.skins:
+        names.append(skin.name)
+    return names
+
+
+func _search(query: String) -> Array[String]:
+    var terms: Array[MaszynaVehiclesBank.SearchTerm] = MaszynaVehiclesBank.parse_search(query)
+    var names: Array[String] = []
+    for vehicle: MaszynaVehiclesBank.Vehicle in _scan():
+        for skin: MaszynaVehiclesBank.SkinSet in vehicle.skins:
+            if MaszynaVehiclesBank.skin_matches(skin, terms):
+                names.append(skin.name)
+    return names
+
+
 func test_lists_vehicles_of_every_index_sorted_by_directory_and_name() -> void:
     var names: Array[String] = []
     for vehicle: MaszynaVehiclesBank.Vehicle in _scan():
@@ -25,26 +42,41 @@ func test_lists_vehicles_of_every_index_sorted_by_directory_and_name() -> void:
 func test_gathers_skins_of_a_vehicle_in_index_order_whatever_the_case_of_its_name() -> void:
     var wagon: MaszynaVehiclesBank.Vehicle = _scan()[2]
 
-    assert_eq(wagon.skins, ["red", "blue"] as Array[String])
+    assert_eq(_skin_names(wagon), ["red", "blue"] as Array[String])
 
 
 func test_skins_match_the_skins_listed_for_the_vehicle() -> void:
     var p160dc: MaszynaVehiclesBank.Vehicle = _scan()[1]
     var vehicle_dir: String = ProjectSettings.globalize_path(GAME_DIR).path_join(p160dc.data_path)
 
-    assert_eq(p160dc.skins, MaszynaVehicleSkins.list_skins(vehicle_dir, p160dc.file_name))
+    assert_eq(_skin_names(p160dc), MaszynaVehicleSkins.list_skins(vehicle_dir, p160dc.file_name))
 
 
-func test_filter_keeps_the_vehicles_whose_name_directory_or_skin_holds_the_text() -> void:
-    var vehicles: Array[MaszynaVehiclesBank.Vehicle] = _scan()
-    var names: Array[String] = []
-    for vehicle: MaszynaVehiclesBank.Vehicle in MaszynaVehiclesBank.filter(vehicles, " WAG "):
-        names.append(vehicle.file_name)
+func test_a_skin_line_gives_the_skin_its_group_and_its_description() -> void:
+    var f140ms: MaszynaVehiclesBank.Vehicle = _scan()[0]
+    var plain: MaszynaVehiclesBank.SkinSet = f140ms.skins[0]
+    var described: MaszynaVehiclesBank.SkinSet = f140ms.skins[1]
 
-    assert_eq(names, ["wagon"] as Array[String], "by name, in any case")
-    assert_eq(MaszynaVehiclesBank.filter(vehicles, "blue").size(), 1, "by a skin")
-    assert_eq(MaszynaVehiclesBank.filter(vehicles, "pkp").size(), 2, "by the directory")
-    assert_eq(MaszynaVehiclesBank.filter(vehicles, "").size(), vehicles.size(), "all for no text")
+    assert_eq([plain.group, plain.title, plain.revision_year], ["E186", "", MaszynaVehiclesBank.NO_YEAR],
+            "a description of its version alone names nothing")
+    assert_eq(described.group, "E186B", "the field after the vehicle")
+    assert_eq(described.title, "Siemens ą", "the description is cp1250")
+    assert_eq(described.revision_year, 2015, "the year of the revision date")
+    assert_eq(_scan()[2].skins[1].title, "", "a name of \"?\" is none")
+
+
+func test_search_finds_skins_by_texture_name_or_description_in_any_case() -> void:
+    assert_eq(_search(" RED "), ["red"] as Array[String], "by the texture's name")
+    assert_eq(_search("łódź"), ["E186_241"] as Array[String], "by a field of the description")
+    assert_eq(_search("146 db"), ["146_226-6"] as Array[String], "every plain term matches")
+    assert_eq(_search("").size(), 6, "every skin for no terms")
+
+
+func test_search_compares_the_revision_year_and_takes_alternatives_and_negations() -> void:
+    assert_eq(_search(">2000"), ["E186_241"] as Array[String], "a skin without a year matches no year")
+    assert_eq(_search("<2014"), [] as Array[String])
+    assert_eq(_search("|red |blue"), ["red", "blue"] as Array[String], "any of the alternatives")
+    assert_eq(_search("!e186 !480 !146 !red"), ["blue"] as Array[String], "a negated term leaves out")
 
 
 func test_a_category_line_sorts_the_vehicles_listed_after_it() -> void:

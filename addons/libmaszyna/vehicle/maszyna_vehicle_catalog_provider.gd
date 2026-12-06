@@ -95,9 +95,9 @@ func livery_list(vehicle:VehicleInfo) -> Array[VehicleLivery]:
     var indexed:MaszynaVehiclesBank.Vehicle = _vehicles.get(vehicle.vehicle)
     if not indexed:
         return liveries
-    for skin:String in indexed.skins:
+    for skin:MaszynaVehiclesBank.SkinSet in indexed.skins:
         var livery:VehicleLivery = VehicleLivery.new()
-        livery.name = skin
+        livery.name = skin.name
         liveries.append(livery)
     return liveries
 
