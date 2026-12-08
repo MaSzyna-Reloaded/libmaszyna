@@ -3,6 +3,7 @@
 #include "maszyna/e3d/MaszynaE3DLightFactory.hpp"
 #include "maszyna/e3d/MaszynaE3DRenderingServer.hpp"
 #include "maszyna/e3d/MaszynaE3DSubModel.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleController.hpp"
 #include "maszyna/vehicles/MaszynaPantographGeometryReader.hpp"
 #include "maszyna/vehicles/MaszynaRailVehicleAppearance.hpp"
 #include "rendering/ModelRenderingServer.hpp"
