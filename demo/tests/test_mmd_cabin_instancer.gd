@@ -41,6 +41,16 @@ func test_resolve_skins_maps_numbered_textures_without_materials():
     assert_eq(numbered_skins, ["PLAIN,1", "PLAIN,2"])
 
 
+## dynamic/pkp/st44_v2/m62-1292,1.mat: comments only, the skin's own .mat takes the first slot
+func test_resolve_skins_replaces_first_slot_without_material_with_skin():
+    var previous_game_dir:String = MaszynaGameDirectory.get_game_dir()
+    MaszynaGameDirectory.save_game_dir("res://tests/fixtures/skins_empty_slot")
+    var numbered_skins:Array = MmdCabinInstancer.resolve_skins("", "commented")
+    MaszynaGameDirectory.save_game_dir(previous_game_dir)
+
+    assert_eq(numbered_skins, ["commented", "commented,2"])
+
+
 func test_resolve_skins_preserves_explicit_slot_list():
     assert_eq(
             MmdCabinInstancer.resolve_skins("", "skin-a,1|skin-b,2|skin-c,3|skin-d,4"),

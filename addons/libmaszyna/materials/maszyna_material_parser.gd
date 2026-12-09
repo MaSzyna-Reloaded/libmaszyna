@@ -63,6 +63,7 @@ func parse(model_path:String, material_file:String) -> MaszynaMaterial:
                                 current[0][key].push_back(token)
                             else:
                                 current[0][key] = token
+        mat.empty = not data
         _update_material(mat, data)
     else:
         mat.default.set_texture_path("diffuse", material_file)
