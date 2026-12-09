@@ -42,6 +42,9 @@ namespace godot {
 
             /// Its name with TrackRenderingServer, the one MaszynaTrackData names
             static constexpr const char *NAME = MaszynaTrackData::RENDERING_BACKEND;
+            /// Its own look, registered with its name (TrackRenderingServer::backend_get_look_path()): what
+            /// a track of features is drawn with
+            static constexpr const char *LOOKS_PATH = "res://addons/libmaszyna/tracks/maszyna_track_looks.tres";
             /// Side of a road cell [m]: one cell is built in one go by the streaming, so it holds about as
             /// many roads as one frame's build budget fits (a town's ~100 segments)
             static constexpr double ROAD_CELL_SIZE = 125.0;
