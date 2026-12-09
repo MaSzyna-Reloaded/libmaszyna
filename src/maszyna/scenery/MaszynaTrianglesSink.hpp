@@ -46,8 +46,9 @@ namespace godot {
             GDCLASS(MaszynaTrianglesSink, RefCounted)
 
         public:
-            /// The grid the chunks are cut along, the streaming's
-            static constexpr double CHUNK_SIZE_M = SceneryStreamingServer::CHUNK_SIZE_M;
+            /// The grid the chunks are cut along, the streaming's default one - a MaSzyna scenery's
+            /// loader resets the streaming to it (MaszynaSceneryProvider.create_scenery())
+            static constexpr double CHUNK_SIZE_M = SceneryStreamingServer::DEFAULT_CHUNK_SIZE_M;
             /// Geometry kept in memory by a sink with a directory before the largest chunks go to disk
             /// (create() takes another for a test)
             static constexpr int64_t BUDGET_BYTES = 256LL * 1024 * 1024;
