@@ -4937,3 +4937,17 @@ lighting or the trainset.
   (`MaszynaSceneryProvider.compile()`); `terrain x.sbt` only where `x.scm` is missing
   (`maszyna_terrain_importer.gd`).
 * **Rule:** a region file is read only where what it was made of is missing.
+
+## 2026-12-09 The bench the editor crashed on
+
+* **Symptom:**
+  - the scenery editor drew a sector's MaSzyna models of its files (`instance_register()`, one a
+    bench, a lamp) and crashed (signal 11) as it hit-tested them by their bounds.
+* **What proved it:**
+  - the backtrace: `MaszynaE3DModel::get_submodels()` of `MaszynaE3DRenderingServer::instance_get_aabb()`
+    on a null `instance->model`; a streamed instance takes its model as it is built
+    (`resource_hold()`), and the editor asked in the same frame it registered it.
+    `instance_has_part()` reads it the same way.
+* **Fix:** both answer an instance of no model read yet as having none: an empty box, no part.
+* **Rule:** what an instance answers of its model is empty until the model is read.
+
