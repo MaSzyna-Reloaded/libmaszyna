@@ -1,0 +1,4 @@
+// A scenery whose includes name no file: an editor's export writes "include none" for a switch
+// without a template (linia053_wrzosy/scm_wrzosy/1-tory.scm), and brak.inc is not there
+include none rozjazd 0.0 0.0 0.0 0.0 none end
+include brak.inc brak 0.0 0.0 0.0 0.0 end
