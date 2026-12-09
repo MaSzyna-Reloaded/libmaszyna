@@ -111,6 +111,9 @@ var shadow_rank: int
 var transparent: bool = false
 ## Physical size of the texture in metres, -1 where the .mat declares none (material.h:32)
 var size:Vector2 = Vector2(-1.0, -1.0)
+## A .mat that declares no key at all - comments only - is no material: the original fails to load
+## it (opengl_material::deserialize(), material.cpp:29)
+var empty: bool = false
 
 var default: MaszynaMaterialVariant = MaszynaMaterialVariant.new()
 var variants: Dictionary[String, MaszynaMaterialVariant] = {}

@@ -318,7 +318,8 @@ static func parse(
 
 ## A model can need more than one dynamic-material skin slot. MaSzyna first looks for
 ## "<skin>,1.mat" and, if present, maps consecutive numbered materials directly to slots 0-3.
-## The unnumbered "<skin>.mat" is only the fallback for a single-material model.
+## The unnumbered "<skin>.mat" is only the fallback for a single-material model, and for a first
+## slot that is no material (MaszynaMaterial.empty).
 static func resolve_skins(data_path:String, skin:String) -> Array:
     if not skin:
         return [skin]
@@ -332,7 +333,14 @@ static func resolve_skins(data_path:String, skin:String) -> Array:
     while n <= 4 and _skin_slot_exists(base_dir, "%s,%d" % [skin, n]):
         skins.append("%s,%d" % [skin, n])
         n += 1
-    return skins if skins else [skin]
+    if not skins:
+        return [skin]
+    # a slot counts as long as its file exists, but a first one that is no material takes the skin
+    # itself (material_data::assign(), DynObj.cpp:290) - dynamic/pkp/st44_v2/m62-1292,1.mat holds
+    # only comments, and the original draws the M62 with m62-1292.mat
+    if MaszynaMaterialManager.load_material(data_path.trim_prefix("/"), skins[0]).empty:
+        skins[0] = skin
+    return skins
 
 
 ## A slot of a skin is a material or a plain texture (TextureTest(), DynObj.cpp:60 - the wrapper
