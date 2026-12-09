@@ -10,7 +10,7 @@
 
 namespace godot {
     namespace {
-        constexpr double REGION_SIZE_M = SceneryStreamingServer::CHUNK_SIZE_M;
+        constexpr double REGION_SIZE_M = SceneryStreamingServer::DEFAULT_CHUNK_SIZE_M;
         constexpr int REGION_CHUNKS = MaszynaHeightmapTerrainRegion::CHUNKS_SIDE;
         /// The texels of a chunk's line in a region's chunk information: the palette indices of its
         /// first four layers and of the next four, the average weights of the first four and of the

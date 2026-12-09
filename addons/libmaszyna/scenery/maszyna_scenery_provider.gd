@@ -192,8 +192,10 @@ func describe(info:SceneryInfo) -> SceneryInfo:
     return MaszynaSceneryInfo.read(info.id)
 
 
-## A MaszynaSceneryNode set to the .scn (SceneryInfo.id)
+## A MaszynaSceneryNode set to the .scn (SceneryInfo.id); the streaming's grid the default one, the
+## chunks its terrain and triangles are cut along (MaszynaTrianglesSink.CHUNK_SIZE_M)
 func create_scenery(info:SceneryInfo) -> SceneryContentNode:
+    SceneryStreamingServer.streaming_reset_chunk_grid()
     var scenery:MaszynaSceneryNode = MaszynaSceneryNode.new()
     scenery.autoload = false
     scenery.filename = info.id

@@ -5,7 +5,7 @@
 namespace godot {
     static_assert(
             MaszynaHeightmapTerrainRegion::CHUNKS_SIDE * MaszynaHeightmapTerrainChunk::CHUNK_SIZE_M ==
-                    SceneryStreamingServer::CHUNK_SIZE_M,
+                    SceneryStreamingServer::DEFAULT_CHUNK_SIZE_M,
             "a region is a streaming cell of chunks");
 
     void MaszynaHeightmapTerrainRegion::_bind_methods() {
