@@ -24,6 +24,12 @@ const MISSING_FILE_EFFECTS:Dictionary[MaszynaFileIndexer.FileType, MissingFileEf
     MaszynaFileIndexer.MASZYNA_FILE_SOUND: MissingFileEffect.APPEARANCE,
 }
 
+## The files the data names that are no file, never told as missing - relative to the game
+## directory, in lower case. An editor's export writes the include of a switch without a template
+## as "include none" (linia053_wrzosy/scm_wrzosy/1-tory.scm); the original opens nothing either
+## and only logs it (parser.cpp, startIncludeFromParser())
+const MISSING_FILE_FALSE_POSITIVES:Array[String] = ["scenery/none"]
+
 ## What its last load found of the game's data and gave up on (MaszynaFileIndexer, counted from the
 ## scenery's compile() on); none while nothing is loaded
 var _found_files_count:int = 0
@@ -51,7 +57,8 @@ func get_missing_files_by_type() -> Dictionary:
 func get_missing_files() -> Dictionary[String, MissingFileEffect]:
     var missing:Dictionary[String, MissingFileEffect] = {}
     for path:String in _missing_files:
-        missing[path] = MISSING_FILE_EFFECTS[_missing_files[path]]
+        if not path.to_lower() in MISSING_FILE_FALSE_POSITIVES:
+            missing[path] = MISSING_FILE_EFFECTS[_missing_files[path]]
     return missing
 
 
