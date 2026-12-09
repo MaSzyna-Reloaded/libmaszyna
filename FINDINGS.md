@@ -350,6 +350,9 @@ code belongs to the game's `FINDINGS.md`.
   announced to nobody. *(10-05 cab change in RailVehicleServer)*
 
 ## Godot / GDExtension
+* A model registered for streaming (`ModelRenderingServer.instance_register()`) has no model read
+  until it is built: what an instance answers of its model (its bounds, its parts) is empty until
+  then, never read through a null. *(12-09 the bench the editor crashed on)*
 * An `instance uniform` takes a slot of the global instance-uniform buffer for every instance drawn
   with the shader, set or not: one in a shader the scenery's materials share overflows it (tens of
   thousands of instances) and takes the renderer down. Declare it only in a shader the few

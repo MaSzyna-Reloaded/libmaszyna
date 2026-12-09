@@ -1741,6 +1741,10 @@ namespace godot {
     bool MaszynaE3DRenderingServer::instance_has_part(const RID &p_instance, const String &p_submodel) const {
         const MaszynaE3DInstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL_V(instance, false);
+        // a streamed instance's model not read yet: no part of it yet
+        if (instance->model.is_null()) {
+            return false;
+        }
         return find_submodel(instance->model->get_submodels(), p_submodel.to_lower()) != nullptr;
     }
 
@@ -1865,6 +1869,10 @@ namespace godot {
         const MaszynaE3DInstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL_V(instance, AABB());
         AABB aabb;
+        // a streamed instance's model not read yet: no bounds yet
+        if (instance->model.is_null()) {
+            return aabb;
+        }
         _merge_submodel_aabb(instance->model->get_submodels(), Transform3D(), aabb);
         return aabb;
     }
