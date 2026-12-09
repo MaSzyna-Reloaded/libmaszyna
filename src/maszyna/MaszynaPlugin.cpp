@@ -265,7 +265,8 @@ namespace godot {
         track_rendering_backend = memnew(MaszynaTrackRenderingBackend);
         if (TrackRenderingServer *track_rendering = TrackRenderingServer::get_instance(); track_rendering != nullptr) {
             track_rendering->backend_register(
-                    MaszynaTrackRenderingBackend::NAME, track_rendering_backend->get_instance_id());
+                    MaszynaTrackRenderingBackend::NAME, track_rendering_backend->get_instance_id(),
+                    MaszynaTrackRenderingBackend::LOOKS_PATH);
         }
         // after VehicleServer is registered: the constructor follows the vehicles' lifetime
         mover_vehicle_server = memnew(MaszynaMoverVehicleServer);
