@@ -41,6 +41,8 @@ const GESTURE_FIELDS:Dictionary[Gesture, String] = {
 var _controls_for_cabin:Callable
 var _behaviours:Array = []
 var _unmodelled_controls:MaszynaCabinUnmodelledControls
+var _pantograph_presets:MaszynaCabinPantographPresets
+var _pantographs:MaszynaCabinPantographs
 var _vehicle_rid:RID
 var _cabin:RID
 ## action -> the control taking the key; the first control naming it keeps it
@@ -82,6 +84,7 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
             controls.has_control(MaszynaCabinPantographPresets.VALVES_LEVER))
     claimed.append_array(pantograph_presets.control_ids())
     _behaviours.append(pantograph_presets)
+    _pantograph_presets = pantograph_presets
     var pantograph_selected:MaszynaCabinPantographSelected = MaszynaCabinPantographSelected.new(
             controls.button_type(MaszynaCabinPantographSelected.RAISE),
             controls.button_type(MaszynaCabinPantographSelected.LOWER),
@@ -94,6 +97,7 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
     var pantographs:MaszynaCabinPantographs = MaszynaCabinPantographs.new(present, controls.has_control(MaszynaCabinPantographPresets.SELECTOR))
     claimed.append_array(pantographs.control_ids())
     _behaviours.append(pantographs)
+    _pantographs = pantographs
     var config:Dictionary = CabinSystem.vehicle_config(vehicle_rid)
     var doors_present:Dictionary[StringName, bool] = {}
     for control_id:StringName in MaszynaCabinDoors.CONTROLS:
@@ -183,8 +187,23 @@ func unregister() -> void:
         behaviour.unregister()
     _behaviours.clear()
     _unmodelled_controls = null
+    _pantograph_presets = null
+    _pantographs = null
     _keys.clear()
     _bindings.clear()
+
+
+## The control of the cab of the moment and the gesture that bring a pantograph's valve to
+## `operation` - the pantograph selector and its valves lever
+## (MaszynaCabinPantographPresets.pantograph_control()), no control where the cab cannot do it
+## (MaszynaCabinPantographs.pantograph_control()); empty where the pantograph's own switch does it,
+## and while the logic is registered for no cabin
+func pantograph_control(pantograph:RailVehicleEnginePowerSource.PantographSelector,
+        operation:RailVehicleEnginePowerSource.ValveOperation) -> Array:
+    if not _pantograph_presets:
+        return []
+    var by_selector:Array = _pantograph_presets.pantograph_control(pantograph, operation)
+    return by_selector if by_selector else _pantographs.pantograph_control(pantograph, operation)
 
 
 ## A control takes the keys of its fields no control bound before it took
