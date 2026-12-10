@@ -889,6 +889,13 @@ static func get_list(situation:MaszynaDriverTraction.Situation) -> Array[Diction
     # reverser's forward, so the player is shown that one - its words and its key
     var rear_cab:bool = RailVehicleServer.cabin_get_kind(RailVehicleServer.vehicle_get_driver_cabin(situation.vehicle)) \
             == RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR
+    # the lamp codes hinted at once are one turn of the light selector: towards the preset that shows
+    # them all - each towards its own nearest one, an EP09 alone was shown T for Pc5 and Shift+T for
+    # Pc1, the preset of T putting out the Pc1 its own Shift+T lit (reports#45)
+    var lamp_codes:Array[Hint] = []
+    for queued:Queued in situation.state.hints:
+        if queued.hint in LIGHT_CODES:
+            lamp_codes.append(queued.hint)
     for queued:Queued in situation.state.hints:
         var shown:Hint = queued.hint
         if rear_cab and shown in REVERSER_SIDES:
@@ -930,7 +937,10 @@ static func get_list(situation:MaszynaDriverTraction.Situation) -> Array[Diction
         # towards the preset that shows it - in an active cab: an inactive one shows its red
         # markers whatever the preset (InactiveCabFlag redmarkers, SetLights(), DynObj.cpp:7324)
         if shown in LIGHT_CODES and not _active_cab(situation.vehicle) == 0:
-            var preset:int = MaszynaDriverLights.light_preset(situation, shown)
+            var preset:int = MaszynaDriverLights.light_preset(situation, lamp_codes)
+            if preset < 0:
+                var own:Array[Hint] = [shown]
+                preset = MaszynaDriverLights.light_preset(situation, own)
             var lighting:RailVehicleLighting = VehicleServer.vehicle_component_get(
                     situation.vehicle, VehicleComponentType.COMPONENT_LIGHTING) as RailVehicleLighting
             if preset >= 0:

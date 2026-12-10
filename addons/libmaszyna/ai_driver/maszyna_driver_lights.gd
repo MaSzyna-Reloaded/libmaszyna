@@ -91,11 +91,11 @@ static func off(situation:MaszynaDriverTraction.Situation) -> void:
     _light(situation, 0, 0)
 
 
-## The light selector's preset (0-based) nearest to the one it stands at whose lamps show a lamp
-## code hint's pattern - the first column at the end driven from, the second at the other, whichever
-## the cab (SetLights(), RaLightsSet(), DynObj.cpp:7322-7380); -1 on a vehicle without a selector or
-## without such a preset
-static func light_preset(situation:MaszynaDriverTraction.Situation, hint:MaszynaDriverHints.Hint) -> int:
+## The light selector's preset (0-based) nearest to the one it stands at whose lamps show every
+## lamp code hint of `hints` - the first column at the end driven from, the second at the other,
+## whichever the cab (SetLights(), RaLightsSet(), DynObj.cpp:7322-7380); -1 on a vehicle without a
+## selector or without such a preset
+static func light_preset(situation:MaszynaDriverTraction.Situation, hints:Array[MaszynaDriverHints.Hint]) -> int:
     var lighting:RailVehicleLighting = VehicleServer.vehicle_component_get(
             situation.vehicle, VehicleComponentType.COMPONENT_LIGHTING) as RailVehicleLighting
     var presets:Array = lighting.get_lights_list() if lighting else []
@@ -105,20 +105,21 @@ static func light_preset(situation:MaszynaDriverTraction.Situation, hint:Maszyna
         var item:RailVehicleLightListItem = presets[index]
         var head:int = _preset_pattern(item, true)
         var rear:int = _preset_pattern(item, false)
-        var shows_hint:bool = false
-        match hint:
-            MaszynaDriverHints.Hint.HEADCODE_PC1:
-                shows_hint = head == PC1
-            MaszynaDriverHints.Hint.HEADCODE_PC2:
-                shows_hint = head == PC2
-            MaszynaDriverHints.Hint.HEADCODE_PC5:
-                shows_hint = (rear & RED_MARKERS) == RED_MARKERS
-            MaszynaDriverHints.Hint.HEADCODE_TB1:
-                var tb1:Vector2i = _tb1(situation)
-                shows_hint = head == tb1.x and rear == tb1.y
-            MaszynaDriverHints.Hint.LIGHTS_OFF:
-                shows_hint = head == 0 and rear == 0
-        if shows_hint and (found < 0 or absi(index - current) < absi(found - current)):
+        var shows_hints:bool = true
+        for hint:MaszynaDriverHints.Hint in hints:
+            match hint:
+                MaszynaDriverHints.Hint.HEADCODE_PC1:
+                    shows_hints = shows_hints and head == PC1
+                MaszynaDriverHints.Hint.HEADCODE_PC2:
+                    shows_hints = shows_hints and head == PC2
+                MaszynaDriverHints.Hint.HEADCODE_PC5:
+                    shows_hints = shows_hints and (rear & RED_MARKERS) == RED_MARKERS
+                MaszynaDriverHints.Hint.HEADCODE_TB1:
+                    var tb1:Vector2i = _tb1(situation)
+                    shows_hints = shows_hints and head == tb1.x and rear == tb1.y
+                MaszynaDriverHints.Hint.LIGHTS_OFF:
+                    shows_hints = shows_hints and head == 0 and rear == 0
+        if shows_hints and (found < 0 or absi(index - current) < absi(found - current)):
             found = index
     return found
 
