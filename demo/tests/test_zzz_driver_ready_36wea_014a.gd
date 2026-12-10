@@ -29,9 +29,12 @@ func test_a_unit_moved_off_is_ready_for_its_driver() -> void:
     assert_eq(state.get("engine_missing", -1), 0, "nothing missing: %s" % "; ".join(cars))
     assert_true(state.get("engine_active", false), "the driver takes it ready")
     # the A car's setup is B alone (Pantstate=2), the C car's pantograph, raised and A lowered for
-    # the unit from the A car (Driver.cpp:6306-6318)
+    # the unit from the A car (Driver.cpp:6306-6318) - by the hint, as its text follows the cab:
+    # "Select pantograph B" by the selector of the 36WEa (MaszynaDriverHints.PANTOGRAPH_SELECTOR_TEXTS)
+    var hints:Array[MaszynaDriverHints.Hint] = []
     var texts:Array[String] = []
     for hint:Dictionary in state.get("hints", []):
+        hints.append(hint["hint"])
         texts.append(hint["text"])
     var unit:RID = RailVehicleServer.vehicle_find_pantograph_carrier(occupied)
     var source:RailVehicleEnginePowerSource = RailVehicleServer.vehicle_component_get(
@@ -39,7 +42,5 @@ func test_a_unit_moved_off_is_ready_for_its_driver() -> void:
     texts.append("unit %s collectors=%d valves=%s/%s" % [
             VehicleServer.vehicle_get_id(unit), source.current_collector_number_of_collectors,
             source.get_collector_pantograph_first_valve_active(), source.get_collector_pantograph_second_valve_active()])
-    assert_true(MaszynaDriverHints.TEXTS[MaszynaDriverHints.Hint.REAR_PANTOGRAPH_VALVE_ON] in texts,
-            "a hint to raise pantograph B: %s" % [texts])
-    assert_true(MaszynaDriverHints.TEXTS[MaszynaDriverHints.Hint.FRONT_PANTOGRAPH_VALVE_OFF] in texts,
-            "a hint to lower pantograph A: %s" % [texts])
+    assert_true(MaszynaDriverHints.Hint.REAR_PANTOGRAPH_VALVE_ON in hints, "a hint to raise pantograph B: %s" % [texts])
+    assert_true(MaszynaDriverHints.Hint.FRONT_PANTOGRAPH_VALVE_OFF in hints, "a hint to lower pantograph A: %s" % [texts])
