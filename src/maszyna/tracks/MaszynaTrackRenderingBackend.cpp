@@ -275,13 +275,17 @@ namespace godot {
             return;
         }
         const bool road = p_description->get_kind() == TrackServer::TRACK_ROAD;
+        // a rail track on wooden sleepers by its own looks where they have its bed
+        const bool wood = p_description->get_sleeper_kind() == TrackData::SLEEPER_WOOD &&
+                          looks->get_wood_rail_looks().has(p_description->get_bed());
         const Ref<MaszynaTrackLook> look =
-                road ? looks->get_road_looks().get(
-                               p_description->get_surface(),
-                               looks->get_road_looks().get(looks->get_default_surface(), Variant()))
-                     : looks->get_rail_looks().get(
-                               p_description->get_bed(),
-                               looks->get_rail_looks().get(looks->get_default_bed(), Variant()));
+                road   ? looks->get_road_looks().get(
+                                 p_description->get_surface(),
+                                 looks->get_road_looks().get(looks->get_default_surface(), Variant()))
+                : wood ? looks->get_wood_rail_looks().get(p_description->get_bed(), Variant())
+                       : looks->get_rail_looks().get(
+                                 p_description->get_bed(),
+                                 looks->get_rail_looks().get(looks->get_default_bed(), Variant()));
         ERR_FAIL_COND_MSG(look.is_null(), "MaszynaTrackRenderingBackend: no look for the track's features");
         track->material1_name = p_description->get_centre_line() && !look->get_material1_centre_line().is_empty()
                                         ? look->get_material1_centre_line()

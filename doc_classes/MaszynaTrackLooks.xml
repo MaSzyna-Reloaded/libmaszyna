@@ -4,7 +4,7 @@
 		What [MaszynaTrackRenderingBackend] draws a [TrackData] with that is no .scn's track.
 	</brief_description>
 	<description>
-		A rail track's look by its bed, a road's by its surface; a feature with no look of its own takes the default's.
+		A rail track's look by its bed - on wooden sleepers by [member wood_rail_looks] where it has the bed -, a road's by its surface; a feature with no look of its own takes the default's.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -20,6 +20,9 @@
 		</member>
 		<member name="road_looks" type="Dictionary" setter="set_road_looks" getter="get_road_looks" default="{}">
 			[MaszynaTrackLook]s by [enum TrackData.Surface].
+		</member>
+		<member name="wood_rail_looks" type="Dictionary" setter="set_wood_rail_looks" getter="get_wood_rail_looks" default="{}">
+			[MaszynaTrackLook]s by [enum TrackData.Bed] of a rail track on wooden sleepers ([constant TrackData.SLEEPER_WOOD]); a bed it has none of takes [member rail_looks]'.
 		</member>
 	</members>
 </class>
