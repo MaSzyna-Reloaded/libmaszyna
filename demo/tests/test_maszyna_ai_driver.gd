@@ -217,6 +217,14 @@ func test_main_circuit_ground_reset_targets_the_controlling_vehicle_not_the_occu
             "the ground relay is the controlling vehicle's engine - an occupied control car may have no engine at all")
 
 
+## The ground relay's reset was hinted with no key beside it: the motor overload relay's button resets
+## it as well (FuseOn(), Mover.cpp:6988), on the car under control, so the hint shows that one's key
+func test_main_circuit_ground_reset_is_hinted_on_the_motor_overload_relay_button() -> void:
+    assert_eq(MaszynaDriverHints.CONTROLS[MaszynaDriverHints.Hint.MAIN_CIRCUIT_GROUND_RESET],
+            MaszynaDriverHints.CONTROLS[MaszynaDriverHints.Hint.TRACTION_MOTOR_OVERLOAD_RESET],
+            "the ground relay's reset by the fuse_bt key")
+
+
 ## reports#80: the doors passengers close by hand are closed on a player's train too, once its engine
 ## is set past idle or it moves (control_doors(), Driver.cpp:6545-6566; Doors(), Driver.cpp:4396-4411)
 ## - left open, they held the station dispatch for ever
