@@ -25,6 +25,7 @@ const LEVER_UPDATE:int = 2
 var _has_selector:bool
 ## Train.cpp:3545 - m_controlmapper.contains("pantvalves_sw:")
 var _has_valves_lever:bool
+var _vehicle_rid:RID
 var _cabin:RID
 
 
@@ -37,7 +38,8 @@ func control_ids() -> Array[StringName]:
     return [SELECTOR, VALVES_LEVER, UPDATE_BUTTON, OFF_BUTTON]
 
 
-func register(_vehicle_rid:RID, cabin:RID) -> void:
+func register(vehicle_rid:RID, cabin:RID) -> void:
+    _vehicle_rid = vehicle_rid
     _cabin = cabin
     CabinSystem.register_control(cabin, SELECTOR, _selector)
     CabinSystem.register_control(cabin, VALVES_LEVER, _valves_lever)
@@ -50,6 +52,45 @@ func unregister() -> void:
     CabinSystem.unregister_control(_cabin, VALVES_LEVER, _valves_lever)
     CabinSystem.unregister_control(_cabin, UPDATE_BUTTON, _update_button)
     CabinSystem.unregister_control(_cabin, OFF_BUTTON, _off_button)
+
+
+## The control of this cab and the gesture that bring `pantograph`'s valve to `operation` (ENABLE
+## or DISABLE) - what the driving aid shows its key by (MaszynaDriverHints.get_list()): the selector
+## towards the nearest preset that raises the pantograph (or leaves it down), then the valves lever
+## where the cab sets the valves by it (Train.cpp:3545) - without one the valves follow the
+## selection as it moves, and no control is left to do it. Empty in a cab without the selector,
+## whose pantograph switches do it (MaszynaCabinPantographs); no control on a vehicle without presets
+func pantograph_control(pantograph:RailVehicleEnginePowerSource.PantographSelector,
+        operation:RailVehicleEnginePowerSource.ValveOperation) -> Array:
+    if not _has_selector:
+        return []
+    var no_control:Array = [&"", CabinLogic.Gesture.PRESS]
+    var switches:RailVehicleSwitches = RailVehicleServer.vehicle_component_get(
+            _vehicle_rid, RailVehicleComponentType.COMPONENT_SWITCHES) as RailVehicleSwitches
+    if switches == null:
+        return no_control
+    var rear:bool = RailVehicleServer.cabin_get_kind(_cabin) == RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR
+    # Train.cpp:3523-3526 - a preset names the cab's ends: the first pantograph is over the front
+    # cab's own end, over the rear cab's other one
+    var own_end:bool = (pantograph == RailVehicleEnginePowerSource.PANTOGRAPH_FIRST) == (not rear)
+    var end_preset:RailVehicleSwitches.PantographPreset = RailVehicleSwitches.PANTOGRAPH_PRESET_OWN_END \
+            if own_end else RailVehicleSwitches.PANTOGRAPH_PRESET_OTHER_END
+    var raise:bool = operation == RailVehicleEnginePowerSource.VALVE_OPERATION_ENABLE
+    var presets:PackedInt32Array = switches.pantograph_presets
+    var current:int = switches.get_pantograph_preset_position(
+            RailVehicleController.COUPLER_END_REAR if rear else RailVehicleController.COUPLER_END_FRONT)
+    var target:int = -1
+    for index:int in presets.size():
+        if bool(presets[index] & end_preset) == raise and (target < 0 or absi(index - current) < absi(target - current)):
+            target = index
+    if target < 0:
+        return no_control
+    if not target == current:
+        return [SELECTOR, CabinLogic.Gesture.INCREASE if target > current else CabinLogic.Gesture.DECREASE]
+    # pantvalves_sw: up sets the valves to the selection, down closes them all (Train.cpp:3551, 3592)
+    if _has_valves_lever:
+        return [VALVES_LEVER, CabinLogic.Gesture.INCREASE if raise else CabinLogic.Gesture.DECREASE]
+    return no_control
 
 
 ## The selector of the cab one position on, and back (Train.cpp:3532 change_pantograph_selection)

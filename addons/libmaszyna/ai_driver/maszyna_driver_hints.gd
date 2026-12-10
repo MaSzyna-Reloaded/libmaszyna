@@ -331,6 +331,21 @@ const COMMANDS:Dictionary = {
 }
 ## The doors a conductor works open and close for a player too (driverhints.cpp:1056-1093)
 const DOOR_OPERATIONS:Array[Hint] = [Hint.DOOR_RIGHT_OPEN, Hint.DOOR_RIGHT_CLOSE, Hint.DOOR_LEFT_OPEN, Hint.DOOR_LEFT_CLOSE]
+## A pantograph's hint in a cab with the pantograph selector, as the player is shown it while the
+## selector is to be turned to a preset raising it (MaszynaCabinPantographPresets.pantograph_control()) -
+## lowering keeps its own words; the original has no such text, its hints show no key
+const PANTOGRAPH_SELECTOR_TEXTS:Dictionary = {
+    Hint.FRONT_PANTOGRAPH_VALVE_ON: "Select pantograph A",
+    Hint.REAR_PANTOGRAPH_VALVE_ON: "Select pantograph B",
+}
+## The same once the preset is right and the valves lever sets the valves to it - a lever with no
+## key, which the hint sends the player's hand to
+const PANTOGRAPH_VALVES_LEVER_TEXTS:Dictionary = {
+    Hint.FRONT_PANTOGRAPH_VALVE_ON: "Raise pantograph A with the switch in the cab",
+    Hint.FRONT_PANTOGRAPH_VALVE_OFF: "Lower pantograph A with the switch in the cab",
+    Hint.REAR_PANTOGRAPH_VALVE_ON: "Raise pantograph B with the switch in the cab",
+    Hint.REAR_PANTOGRAPH_VALVE_OFF: "Lower pantograph B with the switch in the cab",
+}
 ## The traction motors' blowers at an end: the hint and the end's commands, switched on and its
 ## "off" switch let go (MotorBlowersSwitchOff(false), MotorBlowersSwitch(true), driverhints.cpp:416-441)
 const MOTOR_BLOWERS:Dictionary = {
@@ -356,6 +371,10 @@ const CONTROLS:Dictionary = {
     Hint.PANTOGRAPH_COMPRESSOR_ON: [&"pantcompressor_sw", CabinLogic.Gesture.PRESS],
     # the compressor runs while its switch is held (Train.cpp:10114): the same key, let go
     Hint.PANTOGRAPH_COMPRESSOR_OFF: [&"pantcompressor_sw", CabinLogic.Gesture.PRESS],
+    # the pantographs' master valve: Ctrl+Shift+O opens it in any cab, with its lever or without
+    # (OnCommand_pantographtoggleselected, Train.cpp:3368)
+    Hint.PANTOGRAPHS_VALVE_ON: [MaszynaCabinPantographSelected.RAISE, CabinLogic.Gesture.PRESS],
+    # a cab with the pantograph selector names its own (get_list())
     Hint.FRONT_PANTOGRAPH_VALVE_ON: [&"pantfront_sw", CabinLogic.Gesture.PRESS],
     Hint.FRONT_PANTOGRAPH_VALVE_OFF: [&"pantfront_sw", CabinLogic.Gesture.PRESS],
     Hint.REAR_PANTOGRAPH_VALVE_ON: [&"pantrear_sw", CabinLogic.Gesture.PRESS],
@@ -904,6 +923,21 @@ static func get_list(situation:MaszynaDriverTraction.Situation) -> Array[Diction
         if rear_cab and shown in REVERSER_SIDES:
             shown = REVERSER_SIDES[shown]
         var control:Array = CONTROLS[shown] if CONTROLS.has(shown) else [&"", CabinLogic.Gesture.PRESS]
+        # a cab with the pantograph selector raises a pantograph by its preset and the valves lever,
+        # its own switch's key doing nothing there (Train.cpp:3150), and a cab without the switch
+        # not at all outside the machine room (Train.cpp:3195) - an ED78 and an ET41 were shown O
+        # and P (reports#72, #290)
+        if shown in PANTOGRAPH_VALVES:
+            var cab_logic:MaszynaCabinLogic = CabinSystem.vehicle_get_cab_logic(situation.vehicle) as MaszynaCabinLogic
+            var cab_control:Array = cab_logic.pantograph_control(PANTOGRAPH_VALVES[shown][0], PANTOGRAPH_VALVES[shown][1]) \
+                    if cab_logic else []
+            if cab_control:
+                control = cab_control
+        var text:String = TEXTS[shown]
+        if control[0] == MaszynaCabinPantographPresets.SELECTOR:
+            text = PANTOGRAPH_SELECTOR_TEXTS.get(shown, text)
+        elif control[0] == MaszynaCabinPantographPresets.VALVES_LEVER:
+            text = PANTOGRAPH_VALVES_LEVER_TEXTS[shown]
         # releasing the train brakes releases the independent one too (DecBrake(),
         # driverhints.cpp:863-871): once the handle stands released, the cylinders the independent
         # brake keeps filled are what is left - its key, not the handle's that no longer moves
@@ -961,7 +995,7 @@ static func get_list(situation:MaszynaDriverTraction.Situation) -> Array[Diction
                     break
         listed.append({
             "hint": queued.hint,
-            "text": TEXTS[shown],
+            "text": text,
             "parameter": queued.parameter,
             "done": is_done(situation, queued.hint, queued.parameter),
             "control": control[0],

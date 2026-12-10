@@ -33,6 +33,7 @@ const PANTOGRAPHS:Dictionary[RailVehicleEnginePowerSource.PantographSelector, Ar
 ## control -> whether the cab models it (m_controlmapper.contains)
 var _present:Dictionary[StringName, bool] = {}
 var _has_selector:bool
+var _vehicle_rid:RID
 var _cabin:RID
 var _handlers:Dictionary[StringName, Callable] = {}
 
@@ -46,11 +47,28 @@ func control_ids() -> Array[StringName]:
     return SWITCHES.keys()
 
 
-func register(_vehicle_rid:RID, cabin:RID) -> void:
+func register(vehicle_rid:RID, cabin:RID) -> void:
+    _vehicle_rid = vehicle_rid
     _cabin = cabin
     for control_id:StringName in SWITCHES:
         _handlers[control_id] = _switch.bind(control_id)
         CabinSystem.register_control(cabin, control_id, _handlers[control_id])
+
+
+## Whether the pantograph's own switch brings its valve to `operation` (ENABLE or DISABLE) in this
+## cab - what the driving aid shows its key by (MaszynaDriverHints.get_list()): empty where it
+## does, no control where the cab has neither the switch nor, to lower an impulse type, the
+## lowering button outside the machine room (Train.cpp:3195, 3285) - an ET41's are in its machine
+## room alone
+func pantograph_control(pantograph:RailVehicleEnginePowerSource.PantographSelector,
+        operation:RailVehicleEnginePowerSource.ValveOperation) -> Array:
+    var impulse:bool = CabinSystem.vehicle_config(_vehicle_rid).get("pantograph_switch_impulse", false)
+    var lowering:bool = operation == RailVehicleEnginePowerSource.VALVE_OPERATION_DISABLE
+    var needed:StringName = PANTOGRAPHS[pantograph][1] if lowering and impulse else PANTOGRAPHS[pantograph][0]
+    if RailVehicleServer.cabin_get_kind(_cabin) == RailVehicleCabinKind.RAIL_VEHICLE_CABIN_MACHINE \
+            or _present.get(needed, false):
+        return []
+    return [&"", CabinLogic.Gesture.PRESS]
 
 
 func unregister() -> void:
