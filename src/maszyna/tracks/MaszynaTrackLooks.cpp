@@ -5,6 +5,9 @@ namespace godot {
         BIND_PROPERTY_W_HINT(
                 MaszynaTrackLooks, Variant::DICTIONARY, rail_looks, PROPERTY_HINT_DICTIONARY_TYPE,
                 "int;MaszynaTrackLook");
+        BIND_PROPERTY_W_HINT(
+                MaszynaTrackLooks, Variant::DICTIONARY, wood_rail_looks, PROPERTY_HINT_DICTIONARY_TYPE,
+                "int;MaszynaTrackLook");
         ClassDB::bind_method(D_METHOD("set_default_bed", "value"), &MaszynaTrackLooks::set_default_bed);
         ClassDB::bind_method(D_METHOD("get_default_bed"), &MaszynaTrackLooks::get_default_bed);
         ADD_PROPERTY(

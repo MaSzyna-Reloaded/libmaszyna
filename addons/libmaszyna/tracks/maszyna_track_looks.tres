@@ -8,6 +8,38 @@ tex_height = 0.2
 tex_width = 0.5
 tex_slope = 1.1
 
+[sub_resource type="MaszynaTrackLook" id="MaszynaTrackLook_gravel"]
+material1 = "rail_screw_used1"
+material2 = "tpb-old1"
+tex_length = 6.0
+tex_height = 0.2
+tex_width = 0.5
+tex_slope = 1.1
+
+[sub_resource type="MaszynaTrackLook" id="MaszynaTrackLook_dirt"]
+material1 = "rail_screw_used1"
+material2 = "pods_grass"
+tex_length = 6.0
+tex_height = 0.2
+tex_width = 0.5
+tex_slope = 1.1
+
+[sub_resource type="MaszynaTrackLook" id="MaszynaTrackLook_wood"]
+material1 = "rail_screw_used1"
+material2 = "tpd-oil3"
+tex_length = 6.0
+tex_height = 0.2
+tex_width = 0.5
+tex_slope = 1.1
+
+[sub_resource type="MaszynaTrackLook" id="MaszynaTrackLook_woodgravel"]
+material1 = "rail_screw_used1"
+material2 = "tpd-old4"
+tex_length = 6.0
+tex_height = 0.2
+tex_width = 0.5
+tex_slope = 1.1
+
 [sub_resource type="MaszynaTrackLook" id="MaszynaTrackLook_vhsxh"]
 material1 = "asphalt1_nolines"
 material1_centre_line = "asphalt1_dashedwhite"
@@ -21,7 +53,13 @@ material1 = "droga_polna"
 
 [resource]
 rail_looks = {
-0: SubResource("MaszynaTrackLook_8wa4w")
+0: SubResource("MaszynaTrackLook_8wa4w"),
+1: SubResource("MaszynaTrackLook_gravel"),
+2: SubResource("MaszynaTrackLook_dirt")
+}
+wood_rail_looks = {
+0: SubResource("MaszynaTrackLook_wood"),
+1: SubResource("MaszynaTrackLook_woodgravel")
 }
 road_looks = {
 0: SubResource("MaszynaTrackLook_vhsxh"),
