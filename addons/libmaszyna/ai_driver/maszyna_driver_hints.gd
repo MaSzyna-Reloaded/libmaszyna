@@ -364,6 +364,9 @@ const CONTROLS:Dictionary = {
     Hint.CONVERTER_OFF: [&"converter_sw", CabinLogic.Gesture.PRESS],
     Hint.PRIMARY_CONVERTER_OVERLOAD_RESET: [&"converterfuse_bt", CabinLogic.Gesture.PRESS],
     Hint.TRACTION_MOTOR_OVERLOAD_RESET: [&"fuse_bt", CabinLogic.Gesture.PRESS],
+    # the motor overload relay's button resets the ground relay as well (FuseOn(), Mover.cpp:6988),
+    # on the car under control - the one ground_relay_reset goes to
+    Hint.MAIN_CIRCUIT_GROUND_RESET: [&"fuse_bt", CabinLogic.Gesture.PRESS],
     Hint.LINE_BREAKER_CLOSE: [MaszynaCabinMainSwitch.KEY, CabinLogic.Gesture.PRESS],
     Hint.LINE_BREAKER_OPEN: [MaszynaCabinMainSwitch.KEY, CabinLogic.Gesture.PRESS],
     Hint.COMPRESSOR_ON: [&"compressor_sw", CabinLogic.Gesture.PRESS],
