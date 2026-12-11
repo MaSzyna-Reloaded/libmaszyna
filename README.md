@@ -36,7 +36,7 @@ through libreloaded's plugin stages; the addon's autoloads and types by
 
 ## Requirements
 
-- Godot 4.7, **double precision** (`godot-double`; another name with `GODOT=<binary>`) - the library
+- Godot 4.8, **double precision** (`godot-double`; another name with `GODOT=<binary>`) - the library
   is built against double precision godot-cpp, and a single precision Godot does not load it
 - what libreloaded's build needs: CMake and Python 3 (see libreloaded's README), a C++ compiler
 
