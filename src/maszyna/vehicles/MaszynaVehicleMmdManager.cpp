@@ -71,13 +71,13 @@ namespace godot {
         const String cache_hash = vformat("%d:%d:%d:%s", version, FileAccess::get_modified_time(abs_mmd_path),
                                           FileAccess::get_modified_time(abs_fiz_path), abs_mmd_path)
                                           .md5_text();
-        Ref<Resource> mmd_data = cache->get(cache_path, cache_hash);
+        Ref<Resource> mmd_data = cache->cache_get(cache_path, cache_hash);
         if (mmd_data.is_valid()) {
             return mmd_data;
         }
         mmd_data = mmd_reader.call(p_data_path, p_file_name, p_livery, p_vehicle_id);
         if (mmd_data.is_valid()) {
-            cache->set(cache_path, mmd_data, cache_hash);
+            cache->cache_set(cache_path, mmd_data, cache_hash);
         }
         return mmd_data;
     }

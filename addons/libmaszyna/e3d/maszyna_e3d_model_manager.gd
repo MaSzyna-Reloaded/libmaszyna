@@ -63,14 +63,14 @@ func load_model_description(data_path:String, filename:String) -> MaszynaE3DMode
         return null
     var cached_path:String = data_path.path_join(filename + ".e3d.res")
     var cache_hash:String = _make_cache_hash(path, MaszynaE3DModel.FORMAT_VERSION)
-    var description:MaszynaE3DModel = _cache.get(cached_path, cache_hash) as MaszynaE3DModel
+    var description:MaszynaE3DModel = _cache.cache_get(cached_path, cache_hash) as MaszynaE3DModel
     if description:
         return description
     description = MaszynaE3DModelReader.read_description(path)
     if not description:
         push_warning("File is not an MaszynaE3DModel: " + path)
         return null
-    _cache.set(cached_path, description, cache_hash)
+    _cache.cache_set(cached_path, description, cache_hash)
     return description
 
 
@@ -83,12 +83,12 @@ func load_model(data_path:String, filename:String) -> MaszynaE3DModel:
     var path:String = get_model_path(data_path, filename)
     var cached_path:String = data_path.path_join(filename + ".e3d_geometry.res")
     var cache_hash:String = _make_cache_hash(path, MaszynaE3DModelGeometry.FORMAT_VERSION)
-    var geometry:MaszynaE3DModelGeometry = _geometry_cache.get(cached_path, cache_hash) as MaszynaE3DModelGeometry
+    var geometry:MaszynaE3DModelGeometry = _geometry_cache.cache_get(cached_path, cache_hash) as MaszynaE3DModelGeometry
     if not geometry:
         geometry = MaszynaE3DModelReader.read_geometry(path)
         if not geometry:
             push_warning("File is not an MaszynaE3DModel: " + path)
             return model
-        _geometry_cache.set(cached_path, geometry, cache_hash)
+        _geometry_cache.cache_set(cached_path, geometry, cache_hash)
     model.apply_geometry(geometry)
     return model

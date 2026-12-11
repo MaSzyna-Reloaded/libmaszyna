@@ -160,7 +160,7 @@ static func _build_public_address(
     # the listener's distance its loudness follows, set by MaszynaVehicleSoundServer - a parameter of
     # the bank, as a player takes none its bank does not declare
     var distance := SfxParameter.new()
-    distance.name = ScenerySoundServer.DISTANCE_PARAMETER
+    distance.parameter_name = ScenerySoundServer.DISTANCE_PARAMETER
     distance.min_value = 0.0
     distance.max_value = INF
     var parameters:Array[SfxParameter] = [distance]
@@ -188,7 +188,7 @@ static func _build_announcement_event(event_name:String, file:String, vehicle_di
     spatial_config.max_distance = 0.0
     spatial_config.panning_strength = 0.0
     var event:SfxEvent = ScenerySoundServer.event_build(MmdSoundEventBuilder.build_stream(file, false, vehicle_dir), spatial_config)
-    event.name = StringName(event_name)
+    event.event_name = StringName(event_name)
     var modulations:Array[SfxParameterModulation] = [MaszynaScenerySounds._loudness(-PUBLIC_ADDRESS_RANGE_SHARE * length)]
     event.parameter_modulations = modulations
     return event

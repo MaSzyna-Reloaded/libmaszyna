@@ -58,10 +58,10 @@ func import(p:MaszynaParser, _context: MaszynaImporterContext) -> MaszynaTrackDa
     data.width = float(p.next_token())
     data.friction = float(p.next_token())
     data.joint_spacing = float(p.next_token())
-    data.meta[MaszynaTrackData.META_QUALITY] = int(p.next_token())
+    data.metadata[MaszynaTrackData.META_QUALITY] = int(p.next_token())
     data.damage = int(p.next_token())
     var environment:MaszynaTrackData.MaszynaEnvironmentType = _parse_environment(p.next_token())
-    data.meta[MaszynaTrackData.META_ENVIRONMENT] = environment
+    data.metadata[MaszynaTrackData.META_ENVIRONMENT] = environment
     data.structure = STRUCTURES.get(environment, TrackData.STRUCTURE_NONE)
     data.visible = MaszynaParser.as_bool(p.next_token())
     if data.visible:

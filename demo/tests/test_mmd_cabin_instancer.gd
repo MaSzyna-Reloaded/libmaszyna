@@ -330,9 +330,9 @@ func test_build_indicator_lights_positions_at_on_submodel_and_wires_both_targets
     # the clicks are events of the cab's bank, sounding at the lamp's submodel
     assert_eq(widget.sound_player, sound_player)
     assert_eq(sound_events.size(), 2)
-    assert_eq(sound_events[0].name, widget.sound_on_event)
+    assert_eq(sound_events[0].event_name, widget.sound_on_event)
     assert_eq((sound_events[0].clips[0].stream as MaszynaAudioStream).file_path, "light_ca_start")
-    assert_eq(sound_events[1].name, widget.sound_off_event)
+    assert_eq(sound_events[1].event_name, widget.sound_off_event)
     assert_eq((sound_events[1].clips[0].stream as MaszynaAudioStream).file_path, "light_ca_stop")
     assert_eq(sound_events[0].spatial_config.position, generated_root.to_local(on_node.global_position))
     assert_eq(diagnostics.size(), 0)

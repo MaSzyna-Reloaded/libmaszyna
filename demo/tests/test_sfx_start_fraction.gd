@@ -43,7 +43,7 @@ func _play(start_fraction:float, speed:float) -> SfxPlaybackRuntime:
     var clips:Array[SfxClip] = [_chunk(0.0), _chunk(CHUNK_SPEED)]
     automation.clips = clips
     var event:SfxEvent = SfxEvent.new()
-    event.name = &"outer_noise"
+    event.event_name = &"outer_noise"
     var automations:Array[SfxAutomation] = [automation]
     event.automations = automations
     event.start_fraction = start_fraction
@@ -110,7 +110,7 @@ func test_pitch_variation_scales_every_voice() -> void:
     runtime.set_slot_capacity(VOICE_SLOTS)
     var clip:SfxClip = _chunk(0.0)
     var event:SfxEvent = SfxEvent.new()
-    event.name = &"outer_noise"
+    event.event_name = &"outer_noise"
     var clips:Array[SfxClip] = [clip]
     event.clips = clips
     event.pitch_variation = PITCH_VARIATION
@@ -135,7 +135,7 @@ func test_bookend_is_not_shifted() -> void:
 
 func _play_clip(clip:SfxClip) -> SfxPlaybackRuntime:
     var event:SfxEvent = SfxEvent.new()
-    event.name = &"outer_noise"
+    event.event_name = &"outer_noise"
     var clips:Array[SfxClip] = [clip]
     event.clips = clips
     event.start_fraction = START_FRACTION
