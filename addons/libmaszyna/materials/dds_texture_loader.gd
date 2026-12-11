@@ -51,11 +51,22 @@ static func get_size(path:String) -> Vector2i:
     return Vector2i(width, height)
 
 
-## The texture's Image, read on any thread - the RenderingServer's texture is made of it on the
-## main thread (ImageTexture.create_from_image()). Null on anything this loader doesn't handle (bad
-## magic, unsupported fourCC, a max_size too small to keep any mip level) - callers should fall
-## back to load(path).
-static func load_image(path:String, max_size:int) -> Image:
+## The mipmap chain a .dds keeps once its levels larger than max_size are dropped, found from its
+## headers alone - what load_levels() reads of it
+class MipChain:
+    var format: Image.Format
+    var block_size: int = 0
+    ## The size of the chain's first level - the largest within max_size
+    var width: int = 0
+    var height: int = 0
+    var levels: int = 0
+    ## Where the first level's data starts in the file
+    var data_offset: int = 0
+
+
+## The chain of the file within max_size; null on anything this loader doesn't handle (bad magic,
+## unsupported fourCC, data shorter than its levels)
+static func read_chain(path:String, max_size:int) -> MipChain:
     var file:FileAccess = FileAccess.open(path, FileAccess.READ)
     if not file:
         return null
@@ -76,44 +87,41 @@ static func load_image(path:String, max_size:int) -> Image:
     file.get_32()  # pixelformat.flags
     var fourcc:String = file.get_buffer(4).get_string_from_ascii()
 
-    var format:Image.Format
-    var block_size:int
+    var chain:MipChain = MipChain.new()
     var data_start:int = 4 + 124  # magic + header
     match fourcc:
         "DXT1":
-            format = Image.FORMAT_DXT1
-            block_size = 8
+            chain.format = Image.FORMAT_DXT1
+            chain.block_size = 8
         "DXT3":
-            format = Image.FORMAT_DXT3
-            block_size = 16
+            chain.format = Image.FORMAT_DXT3
+            chain.block_size = 16
         "DXT5":
-            format = Image.FORMAT_DXT5
-            block_size = 16
+            chain.format = Image.FORMAT_DXT5
+            chain.block_size = 16
         "DX10":
             # the DX10 header always starts right after the classic one (DDS_HEADER is a fixed
             # 124 bytes whichever pixel format it names), not right after fourCC
             file.seek(4 + 124)
             var dxgi_format:int = file.get_32()
-            file.seek(file.get_position() + DX10_HEADER_SIZE - 4)  # the rest of the DX10 header
             data_start += DX10_HEADER_SIZE
             match dxgi_format:
                 DXGI_FORMAT_BC4_UNORM, DXGI_FORMAT_BC4_SNORM:
-                    format = Image.FORMAT_RGTC_R
-                    block_size = 8
+                    chain.format = Image.FORMAT_RGTC_R
+                    chain.block_size = 8
                 DXGI_FORMAT_BC5_UNORM, DXGI_FORMAT_BC5_SNORM:
-                    format = Image.FORMAT_RGTC_RG
-                    block_size = 16
+                    chain.format = Image.FORMAT_RGTC_RG
+                    chain.block_size = 16
                 DXGI_FORMAT_BC7_UNORM, DXGI_FORMAT_BC7_UNORM_SRGB:
-                    format = Image.FORMAT_BPTC_RGBA
-                    block_size = 16
+                    chain.format = Image.FORMAT_BPTC_RGBA
+                    chain.block_size = 16
                 _:
                     return null
         _:
             return null
-    var file_size:int = file.get_length()
     var offset:int = 0
     while (width > max_size or height > max_size) and mipmap_count > 1:
-        offset += ((width + 3) / 4) * ((height + 3) / 4) * block_size
+        offset += ((width + 3) / 4) * ((height + 3) / 4) * chain.block_size
         width /= 2
         height /= 2
         mipmap_count -= 1
@@ -124,14 +132,43 @@ static func load_image(path:String, max_size:int) -> Image:
     var full_chain_levels:int = 1
     while (width >> (full_chain_levels - 1)) > 1 or (height >> (full_chain_levels - 1)) > 1:
         full_chain_levels += 1
-    var levels:int = full_chain_levels if mipmap_count >= full_chain_levels else 1
-    var data_size:int = 0
-    for level:int in levels:
-        data_size += ((maxi(width >> level, 1) + 3) / 4) * ((maxi(height >> level, 1) + 3) / 4) * block_size
-    if data_size > file_size - data_start - offset:
+    chain.width = width
+    chain.height = height
+    chain.levels = full_chain_levels if mipmap_count >= full_chain_levels else 1
+    chain.data_offset = data_start + offset
+    if _levels_size(chain, 0, chain.levels) > file.get_length() - chain.data_offset:
         return null
+    return chain
 
-    file.seek(data_start + offset)
-    var data:PackedByteArray = file.get_buffer(data_size)
 
-    return Image.create_from_data(width, height, levels > 1, format, data)
+## The texture's Image within max_size, read on any thread - the RenderingServer's texture is made
+## of it on the main thread (ImageTexture.create_from_image()). Null on anything this loader doesn't
+## handle (read_chain()) - callers should fall back to load(path).
+static func load_image(path:String, max_size:int) -> Image:
+    return load_levels(0, path, max_size)
+
+
+## The chain within max_size from its level first_level down, read on any thread. The level comes
+## first, so that a Callable bound to the file takes the level it is called with
+## (RuntimeStreamedTexture2D's mip loader, called on the texture streaming's thread). Null as
+## load_image().
+static func load_levels(first_level:int, path:String, max_size:int) -> Image:
+    var chain:MipChain = read_chain(path, max_size)
+    if not chain:
+        return null
+    var level:int = clampi(first_level, 0, chain.levels - 1)
+    var levels:int = chain.levels - level
+    var file:FileAccess = FileAccess.open(path, FileAccess.READ)
+    file.seek(chain.data_offset + _levels_size(chain, 0, level))
+    var data:PackedByteArray = file.get_buffer(_levels_size(chain, level, levels))
+    return Image.create_from_data(
+        maxi(chain.width >> level, 1), maxi(chain.height >> level, 1), levels > 1, chain.format, data)
+
+
+## The bytes of `count` levels of the chain from its level `first`
+static func _levels_size(chain:MipChain, first:int, count:int) -> int:
+    var size:int = 0
+    for level:int in range(first, first + count):
+        size += ((maxi(chain.width >> level, 1) + 3) / 4) * ((maxi(chain.height >> level, 1) + 3) / 4) \
+                * chain.block_size
+    return size
