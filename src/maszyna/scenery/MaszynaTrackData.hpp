@@ -25,7 +25,7 @@ namespace godot {
                 BRIDGE,
                 BANK,
             };
-            /// Keys of TrackData.meta the running sound reads per track (TrackServer.track_get_meta()) - an
+            /// Keys of TrackData.metadata the running sound reads per track (TrackServer.track_get_metadata()) - an
             /// enum, as a native class binds no string constant
             enum MetaKey {
                 META_ENVIRONMENT,

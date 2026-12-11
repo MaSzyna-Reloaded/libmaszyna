@@ -1317,7 +1317,7 @@ static func _add_control_sound(
     clip.stream = MmdSoundEventBuilder.build_stream(filename, false, vehicle_dir)
     var clips:Array[SfxClip] = [clip]
     var event := SfxEvent.new()
-    event.name = StringName("%s_%s" % [widget.name, sound_case])
+    event.event_name = StringName("%s_%s" % [widget.name, sound_case])
     event.clips = clips
     event.spatial_config = SfxSpatialConfig.new()
     event.spatial_config.position = sound_position
@@ -1325,7 +1325,7 @@ static func _add_control_sound(
     var emitter:Array[SfxEvent] = [event]
     MmdSoundEventBuilder.shape_emitter(emitter, null, 0.0)
     events.append(event)
-    return event.name
+    return event.event_name
 
 
 ## Sets the widget's mesh_rotation/mesh_position "full-swing" target directly from this vehicle's

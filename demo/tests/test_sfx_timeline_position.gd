@@ -39,7 +39,7 @@ func _clip(offset:float) -> SfxClip:
 
 func _play(begin_clip:SfxClip, main_clip:SfxClip, position:float) -> SfxPlaybackRuntime:
     var event:SfxEvent = SfxEvent.new()
-    event.name = &"engine"
+    event.event_name = &"engine"
     var clips:Array[SfxClip] = [begin_clip, main_clip]
     event.clips = clips
     var runtime:SfxPlaybackRuntime = SfxPlaybackRuntime.new()

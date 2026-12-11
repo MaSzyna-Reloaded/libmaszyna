@@ -39,7 +39,7 @@ func test_binary_cache_restores_typed_track_resources_and_nodes() -> void:
         context,
         objects,
     )
-    MaszynaSceneryProvider._cache.set(_cache_path, compiled)
+    MaszynaSceneryProvider._cache.cache_set(_cache_path, compiled)
 
     var cache_file:String = "user://cache".path_join(
         MaszynaSceneryProvider._cache.get_cache_dir()
