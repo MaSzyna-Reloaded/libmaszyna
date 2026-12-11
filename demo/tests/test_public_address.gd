@@ -81,7 +81,7 @@ func test_the_pa_bank_declares_the_listeners_distance() -> void:
     var player:SfxPlayer3D = parent.get_node("PublicAddressSfxPlayer3D") as SfxPlayer3D
     var declared:Array[StringName] = []
     for parameter:SfxParameter in player.bank.parameters:
-        declared.append(parameter.name)
+        declared.append(parameter.parameter_name)
     assert_has(declared, ScenerySoundServer.DISTANCE_PARAMETER)
 
 func _event(event_name:String) -> SfxEvent:
@@ -92,7 +92,7 @@ func _event(event_name:String) -> SfxEvent:
     var clip:SfxClip = SfxClip.new()
     clip.stream = stream
     var event:SfxEvent = SfxEvent.new()
-    event.name = StringName(event_name)
+    event.event_name = StringName(event_name)
     var clips:Array[SfxClip] = [clip]
     event.clips = clips
     return event
@@ -120,7 +120,7 @@ func test_a_powered_vehicle_plays_the_chime_the_announcement_and_the_names() -> 
     assert_true(player.is_playing(&"chime"), "the chime first")
     var names:Array[StringName] = []
     for event:SfxEvent in bank.events:
-        names.append(event.name)
+        names.append(event.event_name)
     assert_has(names, StringName(STOP_FILE), "the stop's name made")
     assert_has(names, StringName(DESTINATION_FILE), "and the destination's, after the next stop's")
 

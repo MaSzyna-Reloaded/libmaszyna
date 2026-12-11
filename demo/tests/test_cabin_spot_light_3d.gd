@@ -21,7 +21,7 @@ func _build_sound_player() -> SfxPlayer3D:
         clip.stream = stream
         var clips:Array[SfxClip] = [clip]
         var event := SfxEvent.new()
-        event.name = event_name
+        event.event_name = event_name
         event.clips = clips
         events.append(event)
     var bank := SfxBank.new()

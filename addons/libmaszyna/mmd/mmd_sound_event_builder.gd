@@ -38,7 +38,7 @@ static func build(
         definition:MmdSoundSourceDefinition, event_name:StringName,
         automation_parameter:StringName = &"", loop:bool = true) -> SfxEvent:
     var event := SfxEvent.new()
-    event.name = event_name
+    event.event_name = event_name
 
     var has_bookends:bool = definition.sound_begin or definition.sound_end
     var has_chunks:bool = not not definition.chunks
