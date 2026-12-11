@@ -66,13 +66,13 @@ namespace godot {
         const String cache_path = p_fiz_path.trim_prefix(game_dir.path_join("")) + String(".res");
         const String cache_hash =
                 vformat("%d:%d:%s", FileAccess::get_modified_time(p_fiz_path), version, p_fiz_path).md5_text();
-        Ref<VehicleController> description = cache->get(cache_path, cache_hash);
+        Ref<VehicleController> description = cache->cache_get(cache_path, cache_hash);
         if (description.is_valid()) {
             return description;
         }
         description = fiz_reader.call(p_fiz_path);
         if (description.is_valid()) {
-            cache->set(cache_path, description, cache_hash);
+            cache->cache_set(cache_path, description, cache_hash);
         }
         return description;
     }

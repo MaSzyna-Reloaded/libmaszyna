@@ -5,7 +5,7 @@ func test_sound_main_only_produces_one_looping_clip():
     var definition := MmdSoundSourceDefinition.new()
     definition.sound_main = "oilpump"
     var event:SfxEvent = MmdSoundEventBuilder.build(definition, &"oil_pump")
-    assert_eq(event.name, &"oil_pump")
+    assert_eq(event.event_name, &"oil_pump")
     assert_eq(event.clips.size(), 1)
     var stream:MaszynaAudioStream = event.clips[0].stream
     assert_eq(stream.file_path, "oilpump")

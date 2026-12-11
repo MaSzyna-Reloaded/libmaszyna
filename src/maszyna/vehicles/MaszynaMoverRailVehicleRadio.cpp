@@ -4,7 +4,7 @@
 namespace godot {
     void MaszynaMoverRailVehicleRadio::_bind_methods() {}
 
-    bool MaszynaMoverRailVehicleRadio::get_enabled() const {
+    bool MaszynaMoverRailVehicleRadio::get_radio_enabled() const {
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->Radio : false;
     }

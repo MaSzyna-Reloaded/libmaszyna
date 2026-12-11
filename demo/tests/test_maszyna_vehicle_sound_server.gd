@@ -76,12 +76,12 @@ func _register_bank(trigger_mode:MmdSoundCatalog.TriggerMode) -> void:
         trigger.resume_offset = BOOKEND_LENGTH
     var triggers:Array[SfxParameterTrigger] = [trigger]
     var event:SfxEvent = SfxEvent.new()
-    event.name = &"engine"
+    event.event_name = &"engine"
     event.clips = clips
     event.triggers = triggers
     var events:Array[SfxEvent] = [event]
     var state:SfxParameter = SfxParameter.new()
-    state.name = STATE_PARAMETER
+    state.parameter_name = STATE_PARAMETER
     var parameters:Array[SfxParameter] = [state]
     var bank:SfxBank = SfxBank.new()
     bank.parameters = parameters
@@ -242,7 +242,7 @@ func test_internal_sound_is_silent_without_an_occupied_listener_vehicle() -> voi
     _build_vehicle()
     _attach_controller()
     var proofing:SfxParameter = SfxParameter.new()
-    proofing.name = &"soundproofing_cab"
+    proofing.parameter_name = &"soundproofing_cab"
     proofing.default_value = 1.0
     var parameters:Array[SfxParameter] = [proofing]
     var bank:SfxBank = SfxBank.new()

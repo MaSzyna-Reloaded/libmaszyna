@@ -721,7 +721,7 @@ func _declare(name:StringName, default_value:float = 0.0) -> void:
         return
     _declared[name] = true
     var parameter := SfxParameter.new()
-    parameter.name = name
+    parameter.parameter_name = name
     parameter.min_value = -INF
     parameter.max_value = INF
     parameter.default_value = default_value
@@ -736,7 +736,7 @@ func _derive(
         return name
     _declared[name] = true
     var parameter := SfxDerivedParameter.new()
-    parameter.name = name
+    parameter.parameter_name = name
     parameter.expression = expression
     parameter.inputs = PackedStringArray(inputs)
     parameter.filter = filter

@@ -276,7 +276,7 @@ func compile(root:SceneryContentNode, id:String, parameters:Dictionary) -> Compi
             compiled.triangle_chunks.append(chunk)
         if include.use_cache and cacheable:
             await SceneryServer.run_on_worker(
-                root, _cache.set.bind(cache_path, compiled), SceneryServer.PARSE_PROGRESS, SceneryContentNode.LoadStage.FILES,
+                root, _cache.cache_set.bind(cache_path, compiled), SceneryServer.PARSE_PROGRESS, SceneryContentNode.LoadStage.FILES,
                 "Saving cache"
             )
             SceneryLoadMeasurement.print_process(CONVERT_TAG, "saved")
@@ -488,7 +488,7 @@ static func _load_cached(
     source_path:String,
     parameters_hash:String,
 ) -> MaszynaCompiledScenery:
-    var compiled:MaszynaCompiledScenery = _cache.get(cache_path) as MaszynaCompiledScenery
+    var compiled:MaszynaCompiledScenery = _cache.cache_get(cache_path) as MaszynaCompiledScenery
     if not compiled:
         return null
     if not _is_cache_valid(compiled, source_path, parameters_hash):
@@ -664,7 +664,7 @@ func parse_subscene_task(
         subscene.triangle_chunk_paths = chunk_paths
         subscene.join_duplicated_events = context.join_duplicated_events
         if _compile_scenery(source_path, state_hash, context, context.objects, subscene):
-            _cache.set(cache_path, subscene)
+            _cache.cache_set(cache_path, subscene)
     _saving_subscenes_mutex.lock()
     _saving_subscenes.erase(cache_path)
     _saving_subscenes_mutex.unlock()

@@ -34,7 +34,7 @@ func _event(event_name:StringName) -> SfxEvent:
     var clip := SfxClip.new()
     clip.stream = stream
     var event := SfxEvent.new()
-    event.name = event_name
+    event.event_name = event_name
     event.clips = [clip]
     return event
 

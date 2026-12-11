@@ -28,5 +28,5 @@ track_name = &"Master"
 
 [resource]
 master_track = SubResource("Resource_w1tak")
-name = &"flashlight"
+event_name = &"flashlight"
 automations = Array[SfxAutomation]([SubResource("Resource_toggle")])

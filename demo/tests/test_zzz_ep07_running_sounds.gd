@@ -130,12 +130,12 @@ func test_ep07_plays_motor_clatter_and_outer_noise_when_rolling_on_td_scn() -> v
         motor_heard = motor_heard or running.is_playing(&"traction_motor_0")
         outer_noise_heard = outer_noise_heard or running.is_playing(&"outer_noise_0")
         for event:SfxEvent in running.bank.events:
-            if not String(event.name).begins_with("wheel_clatter_"):
+            if not String(event.event_name).begins_with("wheel_clatter_"):
                 continue
-            var playing:bool = running.is_playing(event.name)
-            if playing and not clatter_playing.get(event.name, false):
+            var playing:bool = running.is_playing(event.event_name)
+            if playing and not clatter_playing.get(event.event_name, false):
                 clatter_count += 1
-            clatter_playing[event.name] = playing
+            clatter_playing[event.event_name] = playing
     print("EP07 speed %.1f km/h, motor=%s outer_noise=%s clatter hits=%d" % [
             float(controller.get_state().get("speed", 0.0)), motor_heard, outer_noise_heard, clatter_count])
     assert_gt(float(controller.get_state().get("speed", 0.0)), 5.0, "EP07 should be rolling")

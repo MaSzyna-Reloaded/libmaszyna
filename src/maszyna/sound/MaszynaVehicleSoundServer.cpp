@@ -398,14 +398,14 @@ namespace godot {
         }
         const PackedFloat32Array axle_offsets = p_registration.get("axles", PackedFloat32Array());
 
-        // the parameters the bank declares (SfxBank.parameters, SfxParameter.name - gnd-sfx's, see the class)
+        // the parameters the bank declares (SfxBank.parameters, SfxParameter.parameter_name - gnd-sfx's, see the class)
         Object *sfx_bank = Object::cast_to<Object>(player->get("bank"));
         ERR_FAIL_NULL_MSG(sfx_bank, "The sound player has no bank");
         const Array parameters = sfx_bank->get("parameters");
         bank.values.resize(parameters.size());
         for (int64_t index = 0; index < parameters.size(); index++) {
             const Object *parameter = Object::cast_to<Object>(parameters[index]);
-            const StringName name = parameter->get("name");
+            const StringName name = parameter->get("parameter_name");
             bank.values.set(index, parameter->get("default_value"));
             if (proofing.has(name)) {
                 ProofingFeed feed = proofing[name];
@@ -546,7 +546,7 @@ namespace godot {
         const Array events = bank != nullptr ? Array(bank->get("events")) : Array();
         for (const Variant &event: events) {
             const Object *sfx_event = Object::cast_to<Object>(event);
-            if (sfx_event != nullptr && StringName(sfx_event->get("name")) == p_event) {
+            if (sfx_event != nullptr && StringName(sfx_event->get("event_name")) == p_event) {
                 return true;
             }
         }
@@ -1078,7 +1078,7 @@ namespace godot {
                     return TrackServer::get_instance()->track_is_switch(track) ? 1.0 : 0.0;
                 }
                 // the quality and the surroundings are the .scn's, kept in the track's meta (MaszynaTrackData)
-                const Dictionary meta = TrackServer::get_instance()->track_get_meta(track);
+                const Dictionary meta = TrackServer::get_instance()->track_get_metadata(track);
                 if (p_quantity == QUANTITY_TRACK_QUALITY) {
                     return meta.get(MaszynaTrackData::META_QUALITY, 0);
                 }
