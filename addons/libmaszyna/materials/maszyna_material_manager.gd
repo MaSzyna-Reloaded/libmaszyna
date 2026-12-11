@@ -65,7 +65,8 @@ var _generated_nodes: Array[MaszynaTextureLuaNode] = []
 ## Weak, like _managed_materials: a texture goes, from RAM and VRAM, with the last material using it
 var _dds_cache: Dictionary[String, WeakRef] = {}
 ## What preloads read on workers (material_preload()), by the material's and the texture's keys
-## (_get_material_file_key(), _get_texture_key()): [the MaszynaMaterial or the Image, how many
+## (_get_material_file_key(), _get_texture_key()): [the MaszynaMaterial, the Image or the
+## StreamedTextureFiles, how many
 ## MaterialPreloads hold it]. Taken by get_material() and load_texture() on the main thread instead
 ## of the files; an entry goes with the last MaterialPreload holding it. Counted, not weak: a worker
 ## never takes an object back from a WeakRef the main thread may be letting go (FINDINGS.md, an
@@ -88,6 +89,20 @@ class MaterialPreload:
         if what == NOTIFICATION_PREDELETE:
             MaszynaMaterialManager._release_preloaded(keys)
 
+## A .dds of the data read ahead to be streamed (_read_streamed()): the chain of its levels within the
+## texture size limit and the level it is drawn with first
+class StreamedTextureFiles:
+    var chain: DDSTextureLoader.MipChain = null
+    var first_image: Image = null
+
+## The engine's class streaming a texture made at run time - only in Godot built with libreloaded's
+## godot-patches/0011-local-runtime-texture-streaming.patch, so it is made and set up by name
+const STREAMED_TEXTURE_CLASS: StringName = &"RuntimeStreamedTexture2D"
+## The engine's switch of texture streaming (Godot's own project setting)
+const TEXTURE_STREAMING_ENABLED_SETTING: StringName = &"rendering/textures/streaming/enabled"
+## The largest side of the level a streamed .dds is read ahead and first drawn with; the streaming
+## raises it as the texture is seen closer
+const STREAMED_FIRST_LEVEL_SIZE: int = 128
 ## A max texture size that takes the project's DDS_MAX_TEXTURE_SIZE_SETTING
 const MAX_TEXTURE_SIZE_PROJECT_DEFAULT: int = 0
 ## The texture size limit of everything but the cab (the original's iMaxTextureSize, Globals.h:164,
@@ -303,13 +318,15 @@ func material_preload(
         _preload_mutex.unlock()
         if resident:
             continue
-        var image:Image = _hold_preloaded(texture_key, files) as Image
-        if not image:
-            image = _load_image(full_path, max_size)
-            if not image:
+        var preloaded:RefCounted = _hold_preloaded(texture_key, files)
+        if not preloaded:
+            preloaded = _read_streamed(full_path, max_size) if _is_streamed(full_path) \
+                else _load_image(full_path, max_size)
+            if not preloaded:
                 continue
-            image = _put_preloaded(texture_key, image, files) as Image
-        files.images.append(image)
+            preloaded = _put_preloaded(texture_key, preloaded, files)
+        var streamed:StreamedTextureFiles = preloaded as StreamedTextureFiles
+        files.images.append(streamed.first_image if streamed else preloaded as Image)
 
 
 ## The preloaded value of the key, held by `files` as well; null when no preload holds it
@@ -651,12 +668,25 @@ func _load_clamped(full_path:String, max_size:int) -> Texture2D:
         _preload_mutex.lock()
         _dds_cache.erase(cache_key)
         _preload_mutex.unlock()
-    var image:Image = _get_preloaded(cache_key) as Image
-    if not image:
-        image = _load_image(full_path, max_size)
-    if not image:
-        return null
-    texture = ImageTexture.create_from_image(image)
+    var preloaded:RefCounted = _get_preloaded(cache_key)
+    if _is_streamed(full_path):
+        var files:StreamedTextureFiles = preloaded as StreamedTextureFiles
+        if not files:
+            files = _read_streamed(full_path, max_size)
+        if not files:
+            return null
+        # by name: a plain Godot has no such class (STREAMED_TEXTURE_CLASS)
+        texture = ClassDB.instantiate(STREAMED_TEXTURE_CLASS) as Texture2D
+        if not texture.call(&"setup", files.chain.width, files.chain.height, files.chain.format, files.chain.levels,
+                DDSTextureLoader.load_levels.bind(full_path, max_size), files.first_image) == OK:
+            return null
+    else:
+        var image:Image = preloaded as Image
+        if not image:
+            image = _load_image(full_path, max_size)
+        if not image:
+            return null
+        texture = ImageTexture.create_from_image(image)
     _preload_mutex.lock()
     _dds_cache[cache_key] = weakref(texture)
     _preload_mutex.unlock()
@@ -677,6 +707,28 @@ static func _load_image(full_path:String, max_size:int) -> Image:
         image.resize(image.get_width() / 2, image.get_height() / 2)
     image.generate_mipmaps()
     return image
+
+
+## Whether the texture file is streamed: a .dds, while the engine streams textures and has the
+## class streaming one made at run time - read on any thread
+static func _is_streamed(full_path:String) -> bool:
+    return _is_dds(full_path) and bool(ProjectSettings.get_setting(TEXTURE_STREAMING_ENABLED_SETTING, false)) \
+        and ClassDB.class_exists(STREAMED_TEXTURE_CLASS)
+
+
+## The .dds's chain within max_size and its first level - the largest within
+## STREAMED_FIRST_LEVEL_SIZE -, read on any thread; null as DDSTextureLoader.read_chain()
+static func _read_streamed(full_path:String, max_size:int) -> StreamedTextureFiles:
+    var files:StreamedTextureFiles = StreamedTextureFiles.new()
+    files.chain = DDSTextureLoader.read_chain(full_path, max_size)
+    if not files.chain:
+        return null
+    var level:int = 0
+    while level < files.chain.levels - 1 \
+            and maxi(files.chain.width >> level, files.chain.height >> level) > STREAMED_FIRST_LEVEL_SIZE:
+        level += 1
+    files.first_image = DDSTextureLoader.load_levels(level, full_path, max_size)
+    return files if files.first_image else null
 
 
 ## Whether the texture file is a .dds, which DDSTextureLoader reads

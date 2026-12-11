@@ -91,3 +91,38 @@ func test_an_unmapped_dx10_format_falls_back_to_null() -> void:
     var image: Image = DDSTextureLoader.load_image(path, 8)
 
     assert_null(image, "callers fall back to load(path) for a format this loader does not map")
+
+
+## The chain a streamed texture is set up with, from the headers alone: the levels larger than
+## max_size dropped, the rest kept
+func test_reads_the_chain_within_max_size() -> void:
+    var path: String = _write_temp(_build_dx10_dds(16, 16, 5, DXGI_FORMAT_BC7_UNORM, [0x11, 0x22, 0x33, 0x44, 0x55]))
+    var chain: DDSTextureLoader.MipChain = DDSTextureLoader.read_chain(path, 8)
+
+    assert_not_null(chain)
+    assert_eq(chain.format, Image.FORMAT_BPTC_RGBA)
+    assert_eq(chain.width, 8)
+    assert_eq(chain.height, 8)
+    assert_eq(chain.levels, 4, "8, 4, 2 and 1 pixels")
+
+
+## A level of the chain within max_size - the one the texture streaming asks for - and every smaller
+## one, counted from the chain's first level, not the file's
+func test_loads_the_chain_from_a_level() -> void:
+    var path: String = _write_temp(_build_dx10_dds(16, 16, 5, DXGI_FORMAT_BC7_UNORM, [0x11, 0x22, 0x33, 0x44, 0x55]))
+    var image: Image = DDSTextureLoader.load_levels(1, path, 8)
+
+    assert_not_null(image)
+    assert_eq(image.get_width(), 4)
+    assert_eq(image.get_height(), 4)
+    assert_true(image.has_mipmaps(), "the smaller levels with it")
+    assert_eq(image.get_data()[0], 0x33, "the file's third level: the second within max_size")
+
+
+func test_a_level_past_the_chain_loads_its_last() -> void:
+    var path: String = _write_temp(_build_dx10_dds(16, 16, 5, DXGI_FORMAT_BC7_UNORM, [0x11, 0x22, 0x33, 0x44, 0x55]))
+    var image: Image = DDSTextureLoader.load_levels(10, path, 8)
+
+    assert_not_null(image)
+    assert_eq(image.get_width(), 1)
+    assert_eq(image.get_data()[0], 0x55)
