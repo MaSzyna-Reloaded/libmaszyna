@@ -173,6 +173,11 @@ namespace godot {
             static constexpr float AREA_LIGHT_ENERGY = 0.025;
             static constexpr float AREA_LIGHT_RANGE = 8.0;
             static constexpr float FORCED_END_LIGHT_SPOT_RANGE = 3.0;
+            /// The hardest edge a declared light's cone gets (Light3D.spot_angle_attenuation), for a
+            /// hotspot as wide as the falloff cone - the original's step from full light to none.
+            /// Godot takes the inverse of the value (light_storage.cpp:1078), so 0 is no exponent at
+            /// all; at 0.05 the light keeps 88% at 90% of the cone's rim and 64% at 95%, then ends
+            static constexpr float MIN_DECLARED_SPOT_ANGLE_ATTENUATION = 0.05;
 
             /// Parameters of a SUBMODEL_FREE_SPOTLIGHT, as the model declares them. The light name
             /// selects the vehicle energy/range overrides (headlamp, highbeam, end signal).

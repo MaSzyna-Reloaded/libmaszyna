@@ -359,7 +359,9 @@ code belongs to the game's `FINDINGS.md`.
   then, never read through a null. *(12-09 the bench the editor crashed on)*
 * A spot light's `spot_angle_attenuation` is the inverse of its cone's exponent (light =
   1 - rim^(1 / value)): a higher value softens the edge, 0 is a hard disc. Read the renderer's
-  formula before mapping a softness onto it. *(12-12 the street lamps' theatre spotlight)*
+  formula before mapping a softness onto it. A declared light's hotspot and falloff cones map to
+  (1 - h) / (1 + h), h the hotspot's rim: 1.0 with no hotspot, hard as the hotspot fills the cone.
+  *(12-12 the street lamps' theatre spotlight)*
 * An `instance uniform` takes a slot of the global instance-uniform buffer for every instance drawn
   with the shader, set or not: one in a shader the scenery's materials share overflows it (tens of
   thousands of instances) and takes the renderer down. Declare it only in a shader the few

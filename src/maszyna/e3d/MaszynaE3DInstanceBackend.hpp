@@ -83,8 +83,7 @@ namespace godot {
                     ObjectID off;
                     ObjectID xon;
                     ObjectID spotlight;
-                    float spotlight_energy = 0.0;           // undimmed, as _configure_spotlight() set it
-                    MaszynaE3DSubModel *submodel = nullptr; // first matched on/off submodel, configures the spotlight
+                    float spotlight_energy = 0.0; // undimmed, as _configure_spotlight() set it
             };
 
             Ref<MaszynaE3DModel> model; // keeps submodels and meshes alive
