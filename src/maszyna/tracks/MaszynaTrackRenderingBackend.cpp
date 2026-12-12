@@ -7,6 +7,7 @@
 #include "rendering/TrackRenderingServer.hpp"
 #include "scenery/SceneryStreamingServer.hpp"
 #include "utils/RIDHash.hpp"
+#include "utils/ReloadedUri.hpp"
 
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/reg_ex_match.hpp>
@@ -116,7 +117,15 @@ namespace godot {
         constexpr const char *LOOK_TEX_WIDTH = "tex_width";
         constexpr const char *LOOK_TEX_SLOPE = "tex_slope";
         constexpr const char *LOOK_RAILPROFILE = "railprofile";
+        /// The scheme of MaSzyna's materials' names with ReloadedMaterialServer, the name MaszynaMaterialProvider is
+        /// registered as (its NAME)
+        constexpr const char *MATERIAL_SCHEME = "maszyna";
     } // namespace
+
+    /// The name ReloadedMaterialServer finds a material of MaSzyna's data by: maszyna://<its name>
+    static String material_server_name(const String &p_material_name) {
+        return String(MATERIAL_SCHEME) + ReloadedUri::SEPARATOR + p_material_name;
+    }
 
     void MaszynaTrackRenderingBackend::_bind_methods() {
         BIND_ENUM_CONSTANT(SLOT_PRIMARY_RAIL);
@@ -1515,7 +1524,7 @@ namespace godot {
         }
         ReloadedMaterialServer *materials = ReloadedMaterialServer::get_instance();
         ERR_FAIL_NULL_V(materials, -1.0);
-        const double length = materials->material_get_texture_length(p_material_name);
+        const double length = materials->material_get_texture_length(material_server_name(p_material_name));
         material_texture_lengths.insert(p_material_name, length);
         return length;
     }
@@ -1526,8 +1535,9 @@ namespace godot {
         }
         ReloadedMaterialServer *materials = ReloadedMaterialServer::get_instance();
         ERR_FAIL_NULL_V(materials, 1.0);
-        const Vector2i size =
-                p_material_name.is_empty() ? Vector2i() : materials->material_get_texture_size(p_material_name);
+        const Vector2i size = p_material_name.is_empty()
+                                      ? Vector2i()
+                                      : materials->material_get_texture_size(material_server_name(p_material_name));
         const double ratio = size.y > 0 ? static_cast<double>(size.x) / size.y : 1.0;
         material_texture_ratios.insert(p_material_name, ratio);
         return ratio;
@@ -1546,16 +1556,19 @@ namespace godot {
         ERR_FAIL_NULL(materials);
         // An unnamed slot has no material at all - ReloadedMaterialServer would hand back the
         // missing-texture placeholder instead (Track.cpp:485-491 keeps a null handle here).
-        p_track.material1 = p_track.material1_name.is_empty()
-                                    ? Ref<Material>()
-                                    : materials->material_get(p_track.material1_name, track_material_options);
-        p_track.material2 = p_track.material2_name.is_empty()
-                                    ? Ref<Material>()
-                                    : materials->material_get(p_track.material2_name, track_material_options);
+        p_track.material1 =
+                p_track.material1_name.is_empty()
+                        ? Ref<Material>()
+                        : materials->material_get(material_server_name(p_track.material1_name), track_material_options);
+        p_track.material2 =
+                p_track.material2_name.is_empty()
+                        ? Ref<Material>()
+                        : materials->material_get(material_server_name(p_track.material2_name), track_material_options);
         p_track.material_trackbed =
                 p_track.material_trackbed_name.is_empty()
                         ? Ref<Material>()
-                        : materials->material_get(p_track.material_trackbed_name, track_material_options);
+                        : materials->material_get(
+                                  material_server_name(p_track.material_trackbed_name), track_material_options);
         p_track.resolved_trackbed_material_valid = false;
     }
 
@@ -1581,7 +1594,8 @@ namespace godot {
                 // by its name: the neighbour holds its own material only while it is built itself
                 ReloadedMaterialServer *materials = ReloadedMaterialServer::get_instance();
                 ERR_FAIL_NULL_V(materials, Ref<Material>());
-                p_track.resolved_trackbed_material = materials->material_get(material_name, track_material_options);
+                p_track.resolved_trackbed_material =
+                        materials->material_get(material_server_name(material_name), track_material_options);
             }
             // TTrack::texture_length() (Track.cpp:2481-2493): the material's size, else the track's own
             const double size_length = material_name.is_empty() ? -1.0 : _load_texture_length(material_name);
@@ -2129,7 +2143,8 @@ namespace godot {
             arrays[Mesh::ARRAY_INDEX] = geometry.indices;
             mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
             mesh->surface_set_material(
-                    mesh->get_surface_count() - 1, materials->material_get(item.key, track_material_options));
+                    mesh->get_surface_count() - 1,
+                    materials->material_get(material_server_name(item.key), track_material_options));
         }
         p_cell.mesh = mesh;
         RenderingServer *rendering = RenderingServer::get_singleton();

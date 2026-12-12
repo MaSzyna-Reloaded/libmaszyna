@@ -37,8 +37,6 @@ in libreloaded, or a change here):
 * `MaszynaSceneryProvider` and `maszyna_event_factory.gd` write `SceneryContentNode`'s private fields
   (`_signalling_system_rids`, `_model_rids`, `_provider_rids`, `_event_system_rids`, `_scenery_radio`,
   `_isolated_rids`, `_pickable_rids`, `_event_rids`) instead of handing them over by `content_own()`.
-* `MaszynaMaterialManager` sets `ReloadedMaterialServer.material_set_provider()` and never clears it
-  on leaving (the core's slot has no unset).
 * `MaszynaPlugin` sets the process-wide `VehiclePhysicsNode::set_controller_implementation()` - a
   second vehicle plugin could not coexist.
 * `libmaszyna.gd` declares a setting in the core's namespace, `reloaded/scenery/lights/distance`,

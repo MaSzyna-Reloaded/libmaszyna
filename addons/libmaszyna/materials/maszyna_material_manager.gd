@@ -182,7 +182,6 @@ func _ready() -> void:
     _apply_water_screen_reflections()
     ProjectSettings.settings_changed.connect(_apply_water_screen_reflections)
     MaszynaE3DRenderingServer.material_set_resolver(get_submodel_material)
-    ReloadedMaterialServer.material_set_provider(_provide_material, get_material_texture_size, _provide_texture_length)
     MaszynaE3DRenderingServer.material_set_preloader(preload_model_materials)
     GameDataServer.cache_clear_requested.connect(clear_cache)
     GameDataServer.data_unload_requested.connect(_on_data_unload_requested)
@@ -202,19 +201,6 @@ func _exit_tree() -> void:
     GameDataServer.cache_clear_requested.disconnect(clear_cache)
     GameDataServer.data_unload_requested.disconnect(_on_data_unload_requested)
     GameDataServer.data_reload_requested.disconnect(_on_data_reload_requested)
-
-
-## A material the world names (ReloadedMaterialServer.material_get())
-func _provide_material(material_name: String, options: Dictionary) -> Material:
-    var material_options: MaterialOptions = MaterialOptions.new()
-    material_options.cull_disabled = bool(options.get("cull_disabled", false))
-    material_options.weather_exposed = true
-    return get_material("", material_name, material_options)
-
-
-## The length its texture covers ("size:" of its .mat), -1 if it declares none
-func _provide_texture_length(material_name: String) -> float:
-    return load_material("", material_name).size.y
 
 
 func _on_season_changed() -> void:

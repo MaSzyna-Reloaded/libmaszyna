@@ -388,7 +388,8 @@ namespace godot {
         track_rendering_backend = nullptr;
 
         if (ModelRenderingServer *models = ModelRenderingServer::get_instance(); models != nullptr) {
-            models->backend_unregister(MaszynaE3DRenderingServer::BACKEND_NAME);
+            models->backend_unregister(
+                    MaszynaE3DRenderingServer::BACKEND_NAME, e3d_rendering_server->get_instance_id());
         }
         Engine::get_singleton()->unregister_singleton("MaszynaE3DRenderingServer");
         memdelete(e3d_rendering_server);
