@@ -45,6 +45,13 @@ namespace godot {
             static constexpr double DEFAULT_DARK_THRESHOLD = 0.325;
             /// A translation this close to its target has arrived (1 cm, AnimModel.cpp:101)
             static constexpr double ANIMATION_TRANSLATION_EPSILON = 0.01;
+            /// The channel a placed model changes a light's mode by, and the modes it names (the model
+            /// format's light_mode.<light>, datapack-specs MODEL_FORMAT 4.6): <light> is the light's
+            /// name, its light_onNN's NN ("00")
+            static constexpr const char *LIGHT_MODE_CHANNEL_PREFIX = "light_mode.";
+            static constexpr const char *LIGHT_MODE_DAYLIGHT_NAME = "daylight";
+            static constexpr const char *LIGHT_MODE_BLINK_NAME = "blink";
+            static constexpr const char *LIGHT_MODE_MANUAL_NAME = "manual";
             /// LIGHT_MODE_HOME lights are forced off between these hours (AnimModel.cpp:601-607)
             static constexpr double HOME_LIGHTS_OFF_FROM_HOUR = 1.0;
             static constexpr double HOME_LIGHTS_OFF_TO_HOUR = 5.0;
@@ -428,6 +435,11 @@ namespace godot {
             /// The skins of the instance's replaceable materials (dynamic materials, by slot), swapped
             /// in what is built (MaszynaE3DInstanceBackend::skins_apply()) and kept for the next build
             void instance_set_skins(const RID &p_instance, const PackedStringArray &p_skins) override;
+            /// The model format's light modes of the instance's lights (LIGHT_MODE_CHANNEL_PREFIX): "daylight"
+            /// lights one once it gets dark (LIGHT_MODE_DARK at its default threshold), "blink" blinks it,
+            /// "manual" leaves it to the lights' state alone; another mode, or a channel of another
+            /// name, leaves the light as it was declared
+            void instance_set_channels(const RID &p_instance, const Dictionary &p_channels) override;
             Dictionary instance_intersect_segment(
                     const RID &p_instance, const Vector3 &p_from, const Vector3 &p_to) const override;
             bool instance_has_light(const RID &p_instance, const String &p_light) const override;

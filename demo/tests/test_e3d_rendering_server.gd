@@ -206,6 +206,45 @@ func test_dark_light_follows_the_light_level() -> void:
     MaszynaE3DRenderingServer.instance_free(rid)
 
 
+func test_daylight_channel_lights_the_light_once_it_gets_dark() -> void:
+    var parent: Node3D = Node3D.new()
+    add_child_autoqfree(parent)
+    var rid: RID = build_lit_instance(parent)
+    # a placed model's light mode by the model format's channel, light_on00's light named "00"
+    MaszynaE3DRenderingServer.instance_set_channels(rid, {"light_mode.00": "daylight"})
+    var light_on: Node3D = parent.get_node(NodePath("light_on00"))
+    assert_eq(MaszynaE3DRenderingServer.instance_get_light_mode(rid, 0), MaszynaE3DRenderingServer.LIGHT_MODE_DARK,
+            "daylight is the dark mode of a scenery node's lights")
+
+    MaszynaE3DRenderingServer.environment_set_light_level(DAY_LIGHT_LEVEL)
+    assert_false(light_on.visible, "unlit above the threshold")
+
+    MaszynaE3DRenderingServer.environment_set_light_level(NIGHT_LIGHT_LEVEL)
+    assert_true(light_on.visible, "lit below the threshold")
+
+    MaszynaE3DRenderingServer.environment_set_light_level(DAY_LIGHT_LEVEL)
+    assert_false(light_on.visible, "unlit again in the morning")
+
+    MaszynaE3DRenderingServer.instance_free(rid)
+
+
+func test_manual_channel_leaves_the_light_to_its_state() -> void:
+    var parent: Node3D = Node3D.new()
+    add_child_autoqfree(parent)
+    var rid: RID = build_lit_instance(parent)
+    MaszynaE3DRenderingServer.instance_set_channels(rid, {"light_mode.00": "daylight"})
+    MaszynaE3DRenderingServer.instance_set_channels(rid, {"light_mode.00": "manual"})
+    var light_on: Node3D = parent.get_node(NodePath("light_on00"))
+
+    MaszynaE3DRenderingServer.environment_set_light_level(NIGHT_LIGHT_LEVEL)
+    assert_false(light_on.visible, "no mode of its own: dark at night")
+
+    MaszynaE3DRenderingServer.instance_set_lights_state(rid, {"00": true})
+    assert_true(light_on.visible, "lit by its state")
+
+    MaszynaE3DRenderingServer.instance_free(rid)
+
+
 func test_dark_light_fraction_is_its_own_threshold() -> void:
     var parent: Node3D = Node3D.new()
     add_child_autoqfree(parent)

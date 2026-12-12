@@ -68,6 +68,10 @@ code belongs to the game's `FINDINGS.md`.
   *(10-06 a cab change in the 36WEa froze the game)*
 
 ## Porting the original engine
+* A nodebank line's `lights` (`lights 3 3 endmodel`: every street lamp's dark mode) is skipped
+  by the bank's parser: a model placed of the bank alone never lights. A placed model's light mode
+  is its `light_mode.<NN>` channel (MODEL_FORMAT 4.6), which the E3D server takes as the node's
+  `lights`. *(12-12 the street lamps that never lit)*
 * A cab screen draws into the texture of its submodel's material - every material of that name
   shows it (`timetable_podsw` beside `timetable`, 101 of 565 screens of the data) - never into a
   copy of one submodel's material, which the model also sets back when it updates. *(11-11 the
