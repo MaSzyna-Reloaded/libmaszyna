@@ -135,15 +135,28 @@ namespace godot {
             /// the lamp head. Nothing in the data asks for it - it is a plain tuning offset.
             static constexpr const char *LAMP_LIGHT_HEIGHT_OFFSET_SETTING = "maszyna/scenery/lights/lamp_height_offset";
             static constexpr float DEFAULT_LAMP_LIGHT_HEIGHT_OFFSET = 0.5;
-            /// Widens the cone past the patch the model draws. 1.0 covers exactly the patch: 1.5 lit
-            /// about three times its area (#454)
+            /// Widens the cone past the patch the model draws. 1.0 covers exactly the patch (#454), and
+            /// with the pool fading towards the edge of its cone (lamp_angle_attenuation) the light
+            /// then ends before the patch does: 1.5 carries it on past the patch, onto the pavement
+            /// and the road's edge the model's patch does not reach
             static constexpr const char *LAMP_LIGHT_CONE_SCALE_SETTING = "maszyna/scenery/lights/lamp_cone_scale";
-            static constexpr float DEFAULT_LAMP_LIGHT_CONE_SCALE = 1.0;
+            static constexpr float DEFAULT_LAMP_LIGHT_CONE_SCALE = 1.5;
             /// Falloff exponent of a synthesized lamp light; below 1.0 keeps the pool bright out to
             /// its edge instead of fading through most of it. Lights the model declares keep the
             /// falloff their own iFarAttenDecay asks for.
             static constexpr const char *LAMP_LIGHT_ATTENUATION_SETTING = "maszyna/scenery/lights/lamp_attenuation";
             static constexpr float DEFAULT_LAMP_LIGHT_ATTENUATION = 0.5;
+            /// Falloff of a synthesized lamp light from its axis to the edge of its cone
+            /// (Light3D.spot_angle_attenuation). Godot dims a point of the cone by 1 - rim^(1 / value),
+            /// rim going from 0 on the axis to 1 at the edge: a higher value softens. Under a head 6 m
+            /// up over a patch 7.5 m out, at Godot's 1.0 the ground keeps 81% of the pool's middle 2 m
+            /// out and 15% at 6 m, then nothing - a theatre spotlight. 3.0, in the cone 1.5 times the
+            /// patch (lamp_cone_scale), fades the pool past the patch with no rim: with the falloff
+            /// over distance and the ground's angle to the light, 52% at 2 m, 25% at 4 m, 11% at 6 m,
+            /// 4% at 8 m, 1% at 10.3 m
+            static constexpr const char *LAMP_LIGHT_ANGLE_ATTENUATION_SETTING =
+                    "maszyna/scenery/lights/lamp_angle_attenuation";
+            static constexpr float DEFAULT_LAMP_LIGHT_ANGLE_ATTENUATION = 3.0;
             /// A lamp fixture's lit patch is a model of its own placed beside it (elektryczne/
             /// opr_sgp340 and smuga1hps/smuga2hps), so its cone is the one of the street lamps that
             /// carry their patch: about as wide across (7.50 m) as their heads are high above the

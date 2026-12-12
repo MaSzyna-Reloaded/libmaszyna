@@ -4970,3 +4970,28 @@ lighting or the trainset.
   the blinking one, `manual` none (the lights' state alone).
 * **Rule:** a light's mode travels as the model format's channel; a model placed of the bank alone
   never lights.
+
+## 2026-12-12 The street lamps' theatre spotlight
+
+* **Symptom:**
+  - a street lamp without a spotlight of its own
+    (`elektryczne/latarnie_cnodax/slup_betonowy_6m_wysiegnik_k_oprawa-orz7`) lit a bright disc
+    on the road with a sharp edge and darkness right outside it.
+* **What proved it:**
+  - the lamp's light is the synthesized one (`MaszynaE3DLightFactory::make_street_lamps()`, a halo
+    and a lit patch under `light_onNN`), its cone exactly as wide as the patch and its
+    `spot_angle_attenuation` 1.0;
+  - Godot 4.7.2 dims a point of a spot's cone by `1 - pow(rim, 1 / spot_angle_attenuation)`, rim
+    `(1 - cos) / (1 - cos(cone))` going from 0 on the axis to 1 at the edge
+    (`scene_forward_lights_inc.glsl:798`, `light_storage.cpp:1078` uploads the inverse). At 1.0,
+    with the lamp's falloff over distance, the ground under a head 6 m up over a patch 7.5 m out
+    keeps 81% of the light of the pool's middle 2 m out and 15% at 6 m, then nothing at 7.5 m: a
+    plateau and a rim, which the exposure of a night scene turns into a lit disc.
+* **Fix:** the lamp's angular falloff is a setting, `maszyna/scenery/lights/lamp_angle_attenuation`,
+  3.0 by default, and the cone (`lamp_cone_scale`) is 1.5 times the patch: with the falloff over
+  distance and the ground's angle to the light, 52% at 2 m, 25% at 4 m, 11% at 6 m, 4% at 8 m and
+  1% at 10.3 m - the pool fades past the patch onto the pavement and the road's edge, with no rim.
+* **Rule:** a higher `spot_angle_attenuation` softens the edge, a lower one hardens it, and 0 is a
+  disc of full light. `MaszynaE3DLightFactory::from_submodel()` maps a declared light's penumbra
+  the other way round (`lerp(2.0, 0.0, penumbra_ratio)`: no penumbra 2.0, a full penumbra 0) - not
+  changed here.

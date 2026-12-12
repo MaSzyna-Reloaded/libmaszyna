@@ -82,7 +82,14 @@ func test_lamps_cast_their_shadows_within_a_distance_of_their_own() -> void:
 
 
 func test_a_lamps_cone_covers_the_patch_its_model_draws() -> void:
-    assert_eq(ProjectSettings.get_setting("maszyna/scenery/lights/lamp_cone_scale"), 1.0)
+    # the cone reaches past the patch: the pool fades towards its edge, so a cone only as wide as
+    # the patch would leave the patch's edge dark
+    assert_eq(ProjectSettings.get_setting("maszyna/scenery/lights/lamp_cone_scale"), 1.5)
+
+
+func test_a_lamps_pool_fades_towards_the_edge_of_its_cone() -> void:
+    # above Godot's 1.0 a spot's light falls from its axis on, not only at the rim of its cone
+    assert_eq(ProjectSettings.get_setting("maszyna/scenery/lights/lamp_angle_attenuation"), 3.0)
 
 
 func test_lights_off_creates_no_real_lights() -> void:
