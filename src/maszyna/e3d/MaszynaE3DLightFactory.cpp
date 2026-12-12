@@ -423,6 +423,7 @@ namespace godot {
 
         const float height_offset = settings->get_setting(LAMP_LIGHT_HEIGHT_OFFSET_SETTING);
         const float cone_scale = settings->get_setting(LAMP_LIGHT_CONE_SCALE_SETTING);
+        const float angle_attenuation = settings->get_setting(LAMP_LIGHT_ANGLE_ATTENUATION_SETTING);
 
         for (const Vector3 &head: anchors.heads) {
             if (anchors.has_pool && head.y <= 0.0f) {
@@ -446,7 +447,7 @@ namespace godot {
             params.range = DEFAULT_LIGHT_SPOT_RANGE;
             // from the raised origin, so the cone still covers the patch the model draws
             params.spot_angle = MIN(Math::rad_to_deg(Math::atan(patch_per_height * cone_scale)), MAX_SPOT_ANGLE);
-            params.spot_attenuation = 1.0;
+            params.spot_attenuation = angle_attenuation;
             params.attenuation = attenuation;
             params.size = settings->get_setting(LIGHT_SIZE_SETTING);
             p_lamps.push_back(params);
@@ -480,7 +481,7 @@ namespace godot {
         ReloadedProjectSetting::add(
                 LAMP_LIGHT_HEIGHT_OFFSET_SETTING, DEFAULT_LAMP_LIGHT_HEIGHT_OFFSET, Variant::FLOAT, PROPERTY_HINT_RANGE,
                 "-2.0,5.0,0.1,suffix:m");
-        // Widens the lamp cone past the lit patch the model draws (1.0, the default, covers exactly the patch), and
+        // Widens the lamp cone past the lit patch the model draws (1.0 covers exactly the patch), and
         // the falloff exponent below 1.0 keeps the pool bright out to its edge. Both are tuning only -
         // a light the model declares keeps the falloff its own iFarAttenDecay asks for
         ReloadedProjectSetting::add(
@@ -489,10 +490,16 @@ namespace godot {
         // Same parameter Godot calls SpotLight3D.spot_attenuation / OmniLight3D.omni_attenuation: the
         // exponent of the falloff with distance, drawn by the editor as the curve of brightness over
         // the light's range. Below 1.0 the pool holds its brightness and drops only near the range,
-        // above 1.0 it dies right at the lamp. Not the cone edge - that is spot_angle_attenuation
+        // above 1.0 it dies right at the lamp. Not the cone edge - that is lamp_angle_attenuation
         ReloadedProjectSetting::add(
                 LAMP_LIGHT_ATTENUATION_SETTING, DEFAULT_LAMP_LIGHT_ATTENUATION, Variant::FLOAT,
                 PROPERTY_HINT_EXP_EASING, "attenuation");
+        // Same parameter Godot calls SpotLight3D.spot_angle_attenuation: how the lamp's light falls
+        // from the middle of its pool to the edge of its cone. Above 1.0 the pool fades towards its
+        // edge, below 1.0 it stays bright to a hard rim, as a theatre spotlight's
+        ReloadedProjectSetting::add(
+                LAMP_LIGHT_ANGLE_ATTENUATION_SETTING, DEFAULT_LAMP_LIGHT_ANGLE_ATTENUATION, Variant::FLOAT,
+                PROPERTY_HINT_EXP_EASING, "attenuation,positive_only");
         // the lights a passenger car is lit by inside, and the glow a lit interior throws around the
         // car: energy, reach [m] and falloff
         ReloadedProjectSetting::add(

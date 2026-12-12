@@ -143,6 +143,7 @@ namespace godot {
             MaszynaE3DLightFactory::LAMP_LIGHT_HEIGHT_OFFSET_SETTING,
             MaszynaE3DLightFactory::LAMP_LIGHT_CONE_SCALE_SETTING,
             MaszynaE3DLightFactory::LAMP_LIGHT_ATTENUATION_SETTING,
+            MaszynaE3DLightFactory::LAMP_LIGHT_ANGLE_ATTENUATION_SETTING,
             MaszynaE3DRenderingServer::SCENERY_LIGHT_DISTANCE_SETTING,
     };
     /// ...and the settings its RenderingServer light is built with (_light_build())
