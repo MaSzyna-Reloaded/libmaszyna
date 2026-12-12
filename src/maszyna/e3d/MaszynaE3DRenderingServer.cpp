@@ -159,6 +159,9 @@ namespace godot {
             MaszynaE3DLightFactory::INTERIOR_GLOW_ENERGY_SETTING,
             MaszynaE3DLightFactory::INTERIOR_GLOW_RANGE_SETTING,
             MaszynaE3DLightFactory::INTERIOR_GLOW_ATTENUATION_SETTING,
+            MaszynaE3DLightFactory::SIGNAL_LIGHT_ENERGY_SETTING,
+            MaszynaE3DLightFactory::SIGNAL_LIGHT_RANGE_SETTING,
+            MaszynaE3DLightFactory::SIGNAL_LIGHT_CONE_SETTING,
     };
     template<size_t COUNT>
     Array read_settings(const char *const (&p_names)[COUNT]) {
@@ -1089,6 +1092,8 @@ namespace godot {
         bool shadows = settings->get_setting(SCENERY_LIGHT_SHADOWS_SETTING);
         float range = light->params.range;
         float attenuation = light->params.attenuation;
+        float spot_angle = light->params.spot_angle;
+        float spot_attenuation = light->params.spot_attenuation;
         float shadow_blur = LIGHT_SHADOW_BLUR;
         uint32_t cull_mask = ~0U;
         switch (light->params.role) {
@@ -1105,13 +1110,23 @@ namespace godot {
                 attenuation = settings->get_setting(MaszynaE3DLightFactory::INTERIOR_GLOW_ATTENUATION_SETTING);
                 cull_mask = ~VEHICLE_INTERIOR_LAYER;
                 break;
+            case LIGHT_ROLE_SIGNAL:
+                energy_scale = settings->get_setting(MaszynaE3DLightFactory::SIGNAL_LIGHT_ENERGY_SETTING);
+                range = settings->get_setting(MaszynaE3DLightFactory::SIGNAL_LIGHT_RANGE_SETTING);
+                spot_angle = settings->get_setting(MaszynaE3DLightFactory::SIGNAL_LIGHT_CONE_SETTING);
+                spot_attenuation = MaszynaE3DLightFactory::SIGNAL_LIGHT_ANGLE_ATTENUATION;
+                // whatever SCENERY_LIGHT_SHADOWS_SETTING says: the cone ends in front of the lens, so
+                // nothing behind the head is lit, and a shadow map is a render of the scenery for a
+                // glow of a few metres that shows almost nothing
+                shadows = false;
+                break;
             case LIGHT_ROLE_SCENERY:
                 break;
         }
         const float tint = settings->get_setting(SCENERY_LIGHT_TINT_SETTING);
         // Neither the volumetric fog nor SDFGI takes notice of a cull mask: an interior's lights would
         // light their grids in blocks around the car, flaring white and pulsing as the camera moves
-        const bool scenery = light->params.role == LIGHT_ROLE_SCENERY;
+        const bool scenery = light->params.role == LIGHT_ROLE_SCENERY || light->params.role == LIGHT_ROLE_SIGNAL;
         const float fog_energy =
                 scenery ? static_cast<float>(settings->get_setting(SCENERY_LIGHT_VOLUMETRIC_FOG_ENERGY_SETTING)) : 0.0F;
 
@@ -1146,9 +1161,8 @@ namespace godot {
             rs->light_set_bake_mode(light->light, RenderingServer::LIGHT_BAKE_DISABLED);
         }
         if (light->kind == LIGHT_KIND_SPOT) {
-            rs->light_set_param(light->light, RenderingServer::LIGHT_PARAM_SPOT_ANGLE, light->params.spot_angle);
-            rs->light_set_param(
-                    light->light, RenderingServer::LIGHT_PARAM_SPOT_ATTENUATION, light->params.spot_attenuation);
+            rs->light_set_param(light->light, RenderingServer::LIGHT_PARAM_SPOT_ANGLE, spot_angle);
+            rs->light_set_param(light->light, RenderingServer::LIGHT_PARAM_SPOT_ATTENUATION, spot_attenuation);
         }
         rs->light_set_param(light->light, RenderingServer::LIGHT_PARAM_VOLUMETRIC_FOG_ENERGY, fog_energy);
         rs->light_set_shadow(light->light, shadows);
@@ -1239,12 +1253,30 @@ namespace godot {
         // lights it, the rest give no light of their own
         const bool merging =
                 light_mode == MaszynaE3DLightFactory::SCENERY_LIGHTS_ECONOMY && p_instance_data.stream_rid.is_valid();
+        // A light signal is a signal head `lights` events are aimed at, its kind made of them
+        // (MaszynaSceneryProvider.assign_signal_head_kinds()); a lit model no event reaches - a street
+        // lamp - draws a signal head of the generic kind, which has no aspects
+        bool light_signal = false;
+        if (p_instance_data.signal_head.is_valid()) {
+            const SignallingServer *signalling = SignallingServer::get_instance();
+            ERR_FAIL_NULL(signalling);
+            const Ref<SignalHeadKind> kind = signalling->signal_head_get_kind(p_instance_data.signal_head);
+            light_signal = kind.is_valid() && !kind->get_aspects().is_empty();
+        }
         for (const MaszynaE3DModelLightPlacement &placement: p_instance_data.model_lights.placements) {
             if (!declared && !placement.synthesized) {
                 continue;
             }
             MaszynaE3DLightParams params = placement.params;
             _apply_declared_color(p_instance_data, placement.light_name, params);
+            // its lamps glow weakly in front of their lenses, in their colour, along the axis of the
+            // spots they declare instead of throwing those cones onto the tracks; energy, reach and
+            // cone are the settings' (_light_build())
+            if (light_signal) {
+                params.shape = LIGHT_SHAPE_SPOT;
+                params.role = LIGHT_ROLE_SIGNAL;
+                params.energy = 1.0F;
+            }
             // a shelter's area light stands for no pole
             const bool lamp = merging && placement.synthesized && params.role == LIGHT_ROLE_SCENERY &&
                               params.shape != LIGHT_SHAPE_AREA;

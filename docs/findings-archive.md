@@ -5007,3 +5007,40 @@ lighting or the trainset.
   `MaszynaE3DLightFactory::from_submodel()`, the one road for both instancers; the nodes instancer
   fed it the light's first on/off submodel (a transform or a mesh, with no cones of its own) instead
   of the spotlight - now the spotlight's own submodel, as the optimized instancer's.
+
+## 2026-12-12 The signals' discs on the tracks
+
+* **Symptom:**
+  - after the declared lights' cones were mapped as the original lights them (above), the light
+    signals (`sem/ps_3_p_zcp_ks_ds_03`, `ps_5_p_zpcpb`, `to_2_p_zp`: a cone of 25.42 deg, a hotspot
+    of 22.5 deg, 25 m; `sem/karzelki/ktmnb`: 22.5 deg, 21.5 deg, 40 m) lit hard discs of full light
+    on the tracks.
+* **What proved it:**
+  - a signal is a streamed scenery model (`MaszynaE3DRenderingServer::instance_register()`), its
+    lights the `SUBMODEL_FREE_SPOTLIGHT` under each `light_onNN`
+    (`MaszynaE3DLightFactory::discover()`), and its hotspot nearly as wide as its cone - the
+    original's step from full light to none;
+  - whether an instance is a signal is not in its model: `MaszynaSceneryProvider.assign_signal_head_kinds()`
+    gives every lit model a signal head, and the game's sceneries declare `lights 3` on 3965 lit
+    nodes of models outside `sem/` (street lamps among them: `sochaczew/lampa-*-new.t3d` of
+    `drawinowo/lampy_drawinowo.scm`) against 618 of `sem/`; those no `lights` event reaches get the
+    generic kind (`generic_signal_head_kind.tres`, no aspects), while the 21 targets of `lights`
+    events that resolve to a model are signals: 11 of `sem/`, the lamps of semaphores and signal
+    heads of `pkp/` (`pkp/rg_8m` as `(p1)_sk1`, `pkp/head1-w`) and a switch indicator (`wza`) -
+    no street lamp.
+* **Fix:** the operator's decision: "Szeroki słaby spot do przodu" (his first, "Omni, słabe", a
+  weak point light with no shadow, lit the ladder and the cage behind the head: "prześwitują od
+  tyłu te światła"). An instance drawing a signal head whose kind has aspects
+  (`MaszynaE3DRenderingServer::_build_instance_lights()`, through
+  `SignallingServer.signal_head_get_kind()`) lights its lamps as spot lights of their colour along
+  the axis of the spots they declare, forward from the lens (`LIGHT_ROLE_SIGNAL`), their energy,
+  reach and cone the settings' (`maszyna/scenery/lights/signal_energy` 0.2, `signal_range` 3 m,
+  `signal_cone` 80 deg off the axis), their edge soft
+  (`MaszynaE3DLightFactory::SIGNAL_LIGHT_ANGLE_ATTENUATION` 3.0: 74% at 10 deg, 29% at 45, 4% at 75,
+  no rim), with no shadow whatever `maszyna/scenery/lights/cast_shadows` says (`_light_build()`:
+  nothing behind the lens is lit, and a shadow map renders the scenery for a glow of 3 m that
+  shows almost nothing); every other model keeps its cones.
+* **Rule:** a signal head is no light signal - a light signal is a signal head of a kind with
+  aspects. A signal no event reaches (a fixed aspect, given by `lights` alone) keeps its cones. A
+  light signal's lamp lights forward from its lens, never around it: an omni with no shadow lights
+  the head's back.

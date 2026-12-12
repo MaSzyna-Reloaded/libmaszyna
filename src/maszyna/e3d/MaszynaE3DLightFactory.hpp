@@ -16,6 +16,8 @@ namespace godot {
         LIGHT_ROLE_INTERIOR,
         /// The faint glow of a lit passenger interior on what is around the car, everything but the interior
         LIGHT_ROLE_INTERIOR_GLOW,
+        /// The weak glow in front of a light signal's lamp, with settings of its own (SIGNAL_LIGHT_ENERGY_SETTING)
+        LIGHT_ROLE_SIGNAL,
     };
 
     /// What a real light shines from
@@ -199,6 +201,25 @@ namespace godot {
             static constexpr const char *INTERIOR_GLOW_ATTENUATION_SETTING =
                     "maszyna/vehicles/interior_lights/glow_attenuation";
             static constexpr float DEFAULT_INTERIOR_GLOW_ATTENUATION = 2.4;
+            /// A light signal's lamp lights what stands right in front of it, never the track ahead
+            /// nor the ladder and cage behind its head: a wide, weak spot along the axis of the spot
+            /// it declares, forward from the lens, not that spot's cone (25-40 m long on the sem/
+            /// models, a hard disc of full light on the tracks) - an omni with no shadow lit the
+            /// head's back. Its energy is a quarter of a lamp's (DEFAULT_LIGHT_ENERGY); 3 m of reach
+            /// light the ground in front of a dwarf signal's lamps (sem/karzelki/ktmnb, standing on
+            /// it) and leave it dark under a mast's head; a cone of 80 degrees off the axis lights
+            /// nearly all in front of the lens and nothing behind it
+            static constexpr const char *SIGNAL_LIGHT_ENERGY_SETTING = "maszyna/scenery/lights/signal_energy";
+            static constexpr float DEFAULT_SIGNAL_LIGHT_ENERGY = 0.2;
+            static constexpr const char *SIGNAL_LIGHT_RANGE_SETTING = "maszyna/scenery/lights/signal_range";
+            static constexpr float DEFAULT_SIGNAL_LIGHT_RANGE = 3.0;
+            static constexpr const char *SIGNAL_LIGHT_CONE_SETTING = "maszyna/scenery/lights/signal_cone";
+            static constexpr float DEFAULT_SIGNAL_LIGHT_CONE = 80.0;
+            /// Falloff of a light signal's lamp from its axis to the edge of its cone
+            /// (Light3D.spot_angle_attenuation; Godot dims by 1 - rim^(1 / value): a higher value
+            /// softens). At 3.0 in the cone of 80 degrees it keeps 74% at 10 degrees off the axis,
+            /// 29% at 45, 4% at 75 and fades to nothing at the edge, with no rim
+            static constexpr float SIGNAL_LIGHT_ANGLE_ATTENUATION = 3.0;
 
             /// Registers its project settings with their defaults and hints as the library starts
             /// (MaszynaPlugin::register_classes(), ReloadedProjectSetting)

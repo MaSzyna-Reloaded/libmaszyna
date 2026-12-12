@@ -526,5 +526,16 @@ namespace godot {
         ReloadedProjectSetting::add(
                 INTERIOR_GLOW_ATTENUATION_SETTING, DEFAULT_INTERIOR_GLOW_ATTENUATION, Variant::FLOAT,
                 PROPERTY_HINT_RANGE, "0,8,0.05");
+        // the wide, weak spot a light signal's lamp is lit by instead of the cone it declares:
+        // energy, reach [m] and cone, off its axis
+        ReloadedProjectSetting::add(
+                SIGNAL_LIGHT_ENERGY_SETTING, DEFAULT_SIGNAL_LIGHT_ENERGY, Variant::FLOAT, PROPERTY_HINT_RANGE,
+                "0,2,0.01");
+        ReloadedProjectSetting::add(
+                SIGNAL_LIGHT_RANGE_SETTING, DEFAULT_SIGNAL_LIGHT_RANGE, Variant::FLOAT, PROPERTY_HINT_RANGE,
+                "0,40,0.1,suffix:m");
+        ReloadedProjectSetting::add(
+                SIGNAL_LIGHT_CONE_SETTING, DEFAULT_SIGNAL_LIGHT_CONE, Variant::FLOAT, PROPERTY_HINT_RANGE,
+                "0,89.9,0.1,degrees");
     }
 } // namespace godot
