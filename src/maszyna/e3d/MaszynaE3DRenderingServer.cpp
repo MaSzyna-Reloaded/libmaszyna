@@ -1846,6 +1846,40 @@ namespace godot {
         }
     }
 
+    /// A placed model's light_mode.<light> declares its light as the scenery node's `lights` does
+    /// (instance_set_lights_modes()): daylight is `lights 3` - the mode every street lamp of the data
+    /// set declares -, blink `lights 2`; manual drops the declaration, the lights' state alone then
+    /// switches it (instance_set_lights_state())
+    void MaszynaE3DRenderingServer::instance_set_channels(const RID &p_instance, const Dictionary &p_channels) {
+        MaszynaE3DInstanceData *instance = instances.getptr(p_instance);
+        ERR_FAIL_NULL(instance);
+        const Array channels = p_channels.keys();
+        for (int index = 0; index < channels.size(); ++index) {
+            const String channel = channels[index];
+            if (!channel.begins_with(LIGHT_MODE_CHANNEL_PREFIX)) {
+                continue;
+            }
+            const String light_name = channel.trim_prefix(LIGHT_MODE_CHANNEL_PREFIX);
+            const String mode = p_channels[channel];
+            if (mode == LIGHT_MODE_MANUAL_NAME) {
+                instance->light_declarations.erase(light_name);
+                continue;
+            }
+            if (!(mode == LIGHT_MODE_DAYLIGHT_NAME) && !(mode == LIGHT_MODE_BLINK_NAME)) {
+                continue;
+            }
+            MaszynaE3DInstanceData::LightDeclaration &declaration = instance->light_declarations[light_name];
+            declaration.mode = mode == LIGHT_MODE_BLINK_NAME ? LIGHT_MODE_BLINK : LIGHT_MODE_DARK;
+            declaration.threshold = 0.0;
+            declaration.on_time = MaszynaLightMode::DEFAULT_ON_TIME;
+            declaration.off_time = MaszynaLightMode::DEFAULT_OFF_TIME;
+            declaration.phase = 0.0;
+        }
+        _update_blinking(p_instance, *instance);
+        _resolve_lights(*instance);
+        _update_visibility_if_built(*instance);
+    }
+
     void MaszynaE3DRenderingServer::instance_set_skin(const RID &p_instance, const int p_slot, const String &p_skin) {
         MaszynaE3DInstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL(instance);

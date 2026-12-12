@@ -4951,3 +4951,22 @@ lighting or the trainset.
 * **Fix:** both answer an instance of no model read yet as having none: an empty box, no part.
 * **Rule:** what an instance answers of its model is empty until the model is read.
 
+## 2026-12-12 The street lamps that never lit
+
+* **Symptom:**
+  - the street lamps a world placed of the nodebank's category "lampy" stayed dark at night; the
+    same models in an original scenery light at dusk.
+* **What proved it:**
+  - every lamp of `nodebank.txt` ends `lights 3 3 endmodel` (e.g. line 2470,
+    `slup_betonowy_6m_wysiegnik_k_oprawa-orz7`: two lights, mode 3 - dark); the bank's parser skips
+    the section (`nodebank_library_builder.gd`, `_parse_nodebank_node()`), so a model placed of it
+    carried no light mode;
+  - a placed model of the core names its light modes by the model format's channel
+    `light_mode.<light>` (MODEL_FORMAT 4.6), which the E3D server ignored: the core's
+    `ModelRenderingBackend::instance_set_channels()` does nothing, and the server did not override
+    it.
+* **Fix:** `MaszynaE3DRenderingServer::instance_set_channels()` takes `light_mode.<NN>` as the
+  scenery node's `lights` of light NN: `daylight` the dark mode at the default threshold, `blink`
+  the blinking one, `manual` none (the lights' state alone).
+* **Rule:** a light's mode travels as the model format's channel; a model placed of the bank alone
+  never lights.
