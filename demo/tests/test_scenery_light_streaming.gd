@@ -14,9 +14,18 @@ const ECONOMY: int = 1
 const HIGH_QUALITY: int = 2
 ## Long enough for a planning pass (SceneryStreamingServer.INTERVAL_MSEC) plus the build budget
 const STREAM_TIMEOUT: float = 3.0
+const FIXTURES_GAME_DIR: String = "res://tests/fixtures"
+## A shunting signal dwarf: its lamps declare cones of 22.5 degrees reaching 40 m
+const SIGNAL_MODEL: String = "models/sem/karzelki/ktmnb"
+## MaszynaE3DLightFactory::DEFAULT_SIGNAL_LIGHT_ENERGY, DEFAULT_SIGNAL_LIGHT_RANGE
+const SIGNAL_LIGHT_ENERGY: float = 0.2
+const SIGNAL_LIGHT_RANGE: float = 3.0
+## The settings are registered from the C++ float constants
+const EPSILON: float = 0.0001
 
 var _camera: Camera3D
 var _instance: RID
+var _previous_game_dir: String = ""
 
 
 func before_each() -> void:
@@ -26,6 +35,8 @@ func before_each() -> void:
     _camera.global_position = Vector3.ZERO
     SceneryStreamingServer.streaming_set_camera(_camera.get_instance_id())
     MaszynaE3DRenderingServer.model_set_loader(_load_model)
+    _previous_game_dir = MaszynaGameDirectory.get_game_dir()
+    MaszynaGameDirectory.save_game_dir(FIXTURES_GAME_DIR)
 
 
 func after_each() -> void:
@@ -36,6 +47,7 @@ func after_each() -> void:
     MaszynaE3DRenderingServer.model_set_loader(MaszynaE3DModelManager.load_model)
     MaszynaE3DRenderingServer.environment_set_time(MIDDAY)
     MaszynaE3DRenderingServer.environment_set_light_level(DAY_LIGHT_LEVEL)
+    MaszynaGameDirectory.save_game_dir(_previous_game_dir)
 
 
 func test_declared_spotlight_is_streamed_in_and_follows_the_light_level() -> void:
@@ -183,6 +195,31 @@ func test_a_model_with_a_light_and_no_halo_gets_no_real_light() -> void:
     assert_eq(statistics["spot"] + statistics["omni"], 0, "only its lit submodels")
 
 
+## A light signal lights the signal's head and what stands right by it, not a hard disc on the
+## tracks: its lamps are weak point lights, not the cones they declare
+func test_a_light_signals_lamps_are_weak_point_lights_not_their_cones() -> void:
+    var aspects: Dictionary = {"ms1": PackedFloat32Array([1.0, 0.0])}
+    _instance = _register_signal(MaszynaSignalHeadKindFactory.create_kind(aspects))
+
+    var statistics: Dictionary = await _await_lights()
+    assert_gt(statistics["omni"], 0, "its lamps are point lights")
+    assert_eq(statistics["spot"], 0, "and none of the cones it declares")
+    assert_almost_eq(float(ProjectSettings.get_setting("maszyna/scenery/lights/signal_energy")),
+            SIGNAL_LIGHT_ENERGY, EPSILON, "a quarter of a lamp's")
+    assert_almost_eq(float(ProjectSettings.get_setting("maszyna/scenery/lights/signal_range")),
+            SIGNAL_LIGHT_RANGE, EPSILON)
+
+
+## Every lit model of a scenery draws a signal head, a street lamp too: one no `lights` event is
+## aimed at has the generic kind and keeps the cones it declares
+func test_a_lit_model_of_the_generic_kind_keeps_its_cones() -> void:
+    _instance = _register_signal(MaszynaSceneryProvider.GENERIC_SIGNAL_HEAD_KIND)
+
+    var statistics: Dictionary = await _await_lights()
+    assert_gt(statistics["spot"], 0, "its declared cones stay spot lights")
+    assert_eq(statistics["omni"], 0)
+
+
 func _register_lamp(light_angle: float = 40.0, arms: int = 1) -> RID:
     return _register_model("models/test/test_lamp_%d_%d" % [int(light_angle), arms])
 
@@ -198,6 +235,16 @@ func _register_pole() -> Array[RID]:
         MaszynaE3DRenderingServer.instance_set_lights_modes(fixture, [float(MaszynaE3DRenderingServer.LIGHT_MODE_DARK)])
         pole.append(fixture)
     return pole
+
+
+## The dwarf, drawing a signal head of [param kind] as the scenery's lit models do
+## (SceneryServer.build_signal_head())
+func _register_signal(kind: SignalHeadKind) -> RID:
+    var instance: RID = _register_model(SIGNAL_MODEL)
+    var signal_head: RID = SignallingServer.signal_head_create()
+    MaszynaE3DRenderingServer.instance_attach_signal_head(instance, signal_head)
+    SignallingServer.signal_head_set_kind(signal_head, kind)
+    return instance
 
 
 func _free_all(registered: Array[RID]) -> void:
@@ -224,8 +271,10 @@ func _await_lights() -> Dictionary:
 
 
 ## Stands in for MaszynaE3DModelManager: a lamp with one light_on00 holding a FREE_SPOTLIGHT, or
-## one without (_load_halo_lamp())
-func _load_model(_data_path: String, model_filename: String) -> MaszynaE3DModel:
+## one without (_load_halo_lamp()); the signal is the fixture's own
+func _load_model(data_path: String, model_filename: String) -> MaszynaE3DModel:
+    if data_path.path_join(model_filename) == SIGNAL_MODEL:
+        return MaszynaE3DModelManager.load_model(data_path, model_filename)
     if model_filename.get_file().begins_with("halo_lamp_"):
         return _load_halo_lamp(model_filename.get_file().trim_prefix("halo_lamp_"))
     var angle: float = float(model_filename.get_slice("_", 2))

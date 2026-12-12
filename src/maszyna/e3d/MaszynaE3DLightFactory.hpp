@@ -16,6 +16,8 @@ namespace godot {
         LIGHT_ROLE_INTERIOR,
         /// The faint glow of a lit passenger interior on what is around the car, everything but the interior
         LIGHT_ROLE_INTERIOR_GLOW,
+        /// The weak glow around a light signal's lamp, with settings of its own (SIGNAL_LIGHT_ENERGY_SETTING)
+        LIGHT_ROLE_SIGNAL,
     };
 
     /// What a real light shines from
@@ -199,6 +201,15 @@ namespace godot {
             static constexpr const char *INTERIOR_GLOW_ATTENUATION_SETTING =
                     "maszyna/vehicles/interior_lights/glow_attenuation";
             static constexpr float DEFAULT_INTERIOR_GLOW_ATTENUATION = 2.4;
+            /// A light signal's lamp lights the signal's head and what stands right by it, never the
+            /// track ahead: a point light, not the cone it declares (25-40 m long on the sem/ models,
+            /// a hard disc of full light on the tracks). Its energy is a quarter of a lamp's
+            /// (DEFAULT_LIGHT_ENERGY); 3 m of reach light the ground around a dwarf signal's lamps
+            /// (sem/karzelki/ktmnb, standing on it) and leave it dark under a mast's head
+            static constexpr const char *SIGNAL_LIGHT_ENERGY_SETTING = "maszyna/scenery/lights/signal_energy";
+            static constexpr float DEFAULT_SIGNAL_LIGHT_ENERGY = 0.2;
+            static constexpr const char *SIGNAL_LIGHT_RANGE_SETTING = "maszyna/scenery/lights/signal_range";
+            static constexpr float DEFAULT_SIGNAL_LIGHT_RANGE = 3.0;
 
             /// Registers its project settings with their defaults and hints as the library starts
             /// (MaszynaPlugin::register_classes(), ReloadedProjectSetting)
