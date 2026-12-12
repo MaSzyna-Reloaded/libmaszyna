@@ -4995,3 +4995,15 @@ lighting or the trainset.
   disc of full light. `MaszynaE3DLightFactory::from_submodel()` maps a declared light's penumbra
   the other way round (`lerp(2.0, 0.0, penumbra_ratio)`: no penumbra 2.0, a full penumbra 0) - not
   changed here.
+* **The declared lights, fixed after:** the original lights a free spotlight in full inside its
+  hotspot cone and fades it straight in the cosine of the angle off its axis to nothing at its
+  falloff cone (`betterRenderer/shaders/manul/lighting.hlsli:136-137` with the submodel's cones,
+  `nvrenderer.cpp:2055-2056`; the light's glow seen, `opengl33renderer.cpp:5747`, the same). On
+  Godot's rim that is full light up to the hotspot's rim h and a straight fall to the edge; Godot's
+  1 - rim^(1 / value) gives the same light over the rim at value (1 - h) / (1 + h), h =
+  sin^2(hotspot / 2) / sin^2(cone / 2). A cone with no hotspot gets 1.0, Godot's own straight fall,
+  exactly; a hotspot as wide as the cone, the original's step, 0.05 - Godot uploads the inverse, and
+  at 0.05 the light still keeps 88% at 90% of the rim and ends at the edge. The mapping is
+  `MaszynaE3DLightFactory::from_submodel()`, the one road for both instancers; the nodes instancer
+  fed it the light's first on/off submodel (a transform or a mesh, with no cones of its own) instead
+  of the spotlight - now the spotlight's own submodel, as the optimized instancer's.

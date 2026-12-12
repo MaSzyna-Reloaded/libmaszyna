@@ -296,11 +296,22 @@ namespace godot {
 
         const float inner_angle = Math::rad_to_deg(Math::acos(CLAMP(p_submodel->get_cos_hotspot_angle(), -1.0f, 1.0f)));
         const float outer_angle = MAX(p_submodel->get_light_angle(), 0.001f);
-        const float penumbra_ratio = CLAMP((outer_angle - inner_angle) / outer_angle, 0.0f, 1.0f);
 
         params.shape = outer_angle > MAX_SPOT_ANGLE ? LIGHT_SHAPE_OMNI : LIGHT_SHAPE_SPOT;
         params.spot_angle = MIN(outer_angle, MAX_SPOT_ANGLE);
-        params.spot_attenuation = Math::lerp(2.0f, 0.0f, penumbra_ratio);
+        // The original lights in full inside the hotspot cone and fades straight in the cosine of
+        // the angle off the axis to nothing at the falloff cone (betterRenderer/shaders/manul/
+        // lighting.hlsli:136-137 for a free spotlight's cones, nvrenderer.cpp:2055-2056; the glow
+        // of the light seen, opengl33renderer.cpp:5747, the same). On Godot's rim, (1 - cos) /
+        // (1 - cos(cone)), that is full light up to the hotspot's rim h and a straight fall from
+        // there to the edge. Godot's curve, 1 - rim^(1 / value), gives the same light over the rim
+        // at value (1 - h) / (1 + h): 1.0, Godot's own straight fall, for a cone with no hotspot,
+        // the edge hardening as the hotspot widens to the falloff cone. 1 - cos is 2 sin^2 of the
+        // half angle, which a narrow cone keeps in a float
+        const float hotspot_sine =
+                Math::sin(Math::deg_to_rad(0.5f * inner_angle)) / Math::sin(Math::deg_to_rad(0.5f * params.spot_angle));
+        const float hotspot_rim = MIN(hotspot_sine * hotspot_sine, 1.0f);
+        params.spot_attenuation = MAX((1.0f - hotspot_rim) / (1.0f + hotspot_rim), MIN_DECLARED_SPOT_ANGLE_ATTENUATION);
         params.size = ProjectSettings::get_singleton()->get_setting(LIGHT_SIZE_SETTING);
         params.transform = p_submodel->get_transform();
         params.color = p_submodel->get_diffuse_color();

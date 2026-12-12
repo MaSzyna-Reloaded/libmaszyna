@@ -1,6 +1,11 @@
 extends MaszynaGutTest
 
 const MATERIALS_GAME_DIR = "res://tests/materials"
+## The falloff cone of the declared lights below [deg]
+const DECLARED_CONE: float = 30.0
+## MaszynaE3DLightFactory::MIN_DECLARED_SPOT_ANGLE_ATTENUATION
+const HARDEST_SPOT_ANGLE_ATTENUATION: float = 0.05
+const EPSILON: float = 0.001
 
 var _previous_game_dir: String = ""
 
@@ -62,6 +67,23 @@ func test_nodes_instancer_maps_light_on_prefix_family() -> void:
     assert_true(light_on_node.visible, "On node should become visible when light is enabled")
     assert_false(light_off_node.visible, "Off node should become hidden when light is enabled")
     assert_true(spotlight_node.visible, "Spotlight should become visible when light is enabled")
+
+
+## A declared light is full inside its hotspot cone and fades to nothing at its falloff cone, as
+## the original lights it: a hotspot as wide as the cone is a hard edge, a cone with no hotspot the
+## softest (Godot's straight fall, 1.0). The mapping was the other way round: 2.0 for a hard hotspot,
+## 0 - a disc of full light - for a cone all penumbra.
+func test_a_declared_lights_cone_edge_hardens_as_its_hotspot_widens() -> void:
+    var all_hotspot: float = _declared_spot_angle_attenuation(cos(deg_to_rad(DECLARED_CONE)))
+    var half_hotspot: float = _declared_spot_angle_attenuation(cos(deg_to_rad(0.5 * DECLARED_CONE)))
+    var no_hotspot: float = _declared_spot_angle_attenuation(1.0)
+
+    assert_lt(all_hotspot, half_hotspot, "a wider hotspot gives a harder edge")
+    assert_lt(half_hotspot, no_hotspot)
+    assert_almost_eq(all_hotspot, HARDEST_SPOT_ANGLE_ATTENUATION, EPSILON, "hard, but no bare 0")
+    # the hotspot's rim on Godot's (1 - cos) / (1 - cos(cone)): sin^2(7.5) / sin^2(15) = 0.254
+    assert_almost_eq(half_hotspot, (1.0 - 0.254) / (1.0 + 0.254), EPSILON)
+    assert_almost_eq(no_hotspot, 1.0, EPSILON)
 
 
 ## Regression: a moving model re-applied its whole lights state once per frame, which wiped the
@@ -142,3 +164,23 @@ func _create_spotlight_submodel(name: String, visible: bool) -> MaszynaE3DSubMod
     submodel.submodel_type = MaszynaE3DSubModel.SUBMODEL_FREE_SPOTLIGHT
     submodel.visible = visible
     return submodel
+
+
+func _declared_spot_angle_attenuation(cos_hotspot: float) -> float:
+    var target_node: MaszynaE3DModelInstance = MaszynaE3DModelInstance.new()
+    var model: MaszynaE3DModel = MaszynaE3DModel.new()
+    var light_on: MaszynaE3DSubModel = _create_transform_submodel("light_on00", true)
+    var spotlight: MaszynaE3DSubModel = _create_spotlight_submodel("spotlight", true)
+    var light_definition: MaszynaE3DModelLightDefinition = MaszynaE3DModelLightDefinition.new()
+
+    spotlight.light_angle = DECLARED_CONE
+    spotlight.cos_hotspot_angle = cos_hotspot
+    light_on.submodels = [spotlight]
+    model.submodels = [light_on]
+    light_definition.on_submodel_path = NodePath("light_on00")
+    model.register_light("00", light_definition)
+    target_node.model = model
+    add_child_autoqfree(target_node)
+
+    var spotlight_node: SpotLight3D = target_node.get_node(NodePath("light_on00/spotlight"))
+    return spotlight_node.spot_angle_attenuation

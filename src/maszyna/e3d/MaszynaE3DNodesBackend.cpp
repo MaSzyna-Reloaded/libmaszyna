@@ -172,9 +172,6 @@ namespace godot {
             if (const HashMap<MaszynaE3DSubModel *, LightRole>::ConstIterator role = p_light_roles.find(submodel.ptr());
                 role != p_light_roles.end()) {
                 MaszynaE3DInstanceData::LightNodes &light_nodes = p_instance.light_nodes[role->value.light_name];
-                if (light_nodes.submodel == nullptr) {
-                    light_nodes.submodel = submodel.ptr();
-                }
                 switch (role->value.part) {
                     case LIGHT_PART_ON:
                         light_nodes.on = ObjectID(child->get_instance_id());
@@ -235,7 +232,9 @@ namespace godot {
                 if (!p_parent_light_name.is_empty()) {
                     MaszynaE3DInstanceData::LightNodes &light_nodes = p_instance.light_nodes[p_parent_light_name];
                     light_nodes.spotlight = ObjectID(spotlight->get_instance_id());
-                    _configure_spotlight(spotlight, p_parent_light_name, light_nodes.submodel);
+                    // the cone, reach and falloff the spotlight itself declares, as the optimized
+                    // instancer's lights take them (MaszynaE3DLightFactory::collect_placements())
+                    _configure_spotlight(spotlight, p_parent_light_name, submodel.ptr());
                     light_nodes.spotlight_energy = static_cast<float>(spotlight->get_param(Light3D::PARAM_ENERGY));
                 }
                 // the point (and the glare) the original draws where the light is
