@@ -448,7 +448,7 @@ func _apply_default_material(
     material.set_shader_parameter("albedo", options.diffuse_color)
     if diffuse_texture:
         var albedo_texture: Texture = MaszynaMaterialManager.load_texture(model_path, diffuse_texture, false, options.max_texture_size)
-        if albedo_texture is Texture2D and _texture_has_alpha(albedo_texture):
+        if albedo_texture is Texture2D and _texture_has_alpha(albedo_texture, model_path, diffuse_texture):
             mmat.transparent = true
         material.set_shader_parameter("texture_albedo", albedo_texture)
         if variant.has_parameter("diffuse"):
@@ -553,7 +553,7 @@ func _apply_parallax(
     var albedo_texture:Texture = MaszynaMaterialManager.UNKNOWN_TEXTURE
     if diffuse_texture_path:
         albedo_texture = MaszynaMaterialManager.load_texture(model_path, diffuse_texture_path, false, options.max_texture_size)
-        if albedo_texture is Texture2D and _texture_has_alpha(albedo_texture):
+        if albedo_texture is Texture2D and _texture_has_alpha(albedo_texture, model_path, diffuse_texture_path):
             mmat.transparent = true
 
     var normal_texture:Texture = MaszynaMaterialManager.UNKNOWN_TEXTURE
@@ -622,7 +622,7 @@ func _apply_water(
     var diffuse_texture: Texture = MaszynaMaterialManager.UNKNOWN_TEXTURE
     if diffuse_texture_path:
         diffuse_texture = MaszynaMaterialManager.load_texture(model_path, diffuse_texture_path, false, options.max_texture_size)
-        if diffuse_texture is Texture2D and _texture_has_alpha(diffuse_texture):
+        if diffuse_texture is Texture2D and _texture_has_alpha(diffuse_texture, model_path, diffuse_texture_path):
             mmat.transparent = true
 
     var normal_texture: Texture = MaszynaMaterialManager.UNKNOWN_TEXTURE
@@ -703,11 +703,14 @@ func _roughness_from_glossiness(glossiness: float) -> float:
 
 ## The original's texture has_alpha: its data has an alpha channel - a .dds is DXT3 or DXT5, never
 ## DXT1 (Texture.cpp:276, 618-621), another image has four channels. Told by the format alone: the
-## image's pixels are on the GPU, and reading them back stalled every frame in flight
-func _texture_has_alpha(texture:Texture2D) -> bool:
+## image's pixels are on the GPU, and reading them back stalled every frame in flight. A streamed
+## .dds (RuntimeStreamedTexture2D) tells a script no format: its file's header does
+func _texture_has_alpha(texture:Texture2D, model_path:String, texture_path:String) -> bool:
     var format:Image.Format = Image.FORMAT_MAX
     if texture is ImageTexture:
         format = (texture as ImageTexture).get_format()
     elif texture is CompressedTexture2D:
         format = (texture as CompressedTexture2D).get_format()
+    else:
+        return MaszynaMaterialManager.texture_file_has_alpha(model_path, texture_path)
     return format in ALPHA_FORMATS
