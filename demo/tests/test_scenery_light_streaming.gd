@@ -66,6 +66,42 @@ func test_declared_spotlight_is_streamed_in_and_follows_the_light_level() -> voi
     assert_eq(MaszynaE3DRenderingServer.light_get_statistics()["lit"], 0, "unlit again in daylight")
 
 
+## The lamp's arm (_load_model()): its cone's reach, and where it stands in the model
+const LAMP_RANGE: float = 40.0
+const LAMP_ARM_ORIGIN: Vector3 = Vector3(-2.0, 8.0, 0.0)
+const LAMP_PLACE: Vector3 = Vector3(5.0, 0.0, 0.0)
+## The name the server is registered by as a backend of ModelRenderingServer (MaszynaE3DRenderingServer::BACKEND_NAME)
+const BACKEND_NAME: String = "maszyna"
+
+
+func test_a_streamed_in_lamp_is_listed_as_its_light_was_built() -> void:
+    MaszynaE3DRenderingServer.environment_set_light_level(NIGHT_LIGHT_LEVEL)
+    _instance = MaszynaE3DRenderingServer.instance_register(
+        "models/test/test_lamp_40_1", [], Transform3D(Basis(), LAMP_PLACE), 0.0, 100.0,
+        _camera.get_world_3d().scenario,
+    )
+    MaszynaE3DRenderingServer.instance_set_lights_modes(_instance, [float(MaszynaE3DRenderingServer.LIGHT_MODE_DARK)])
+    # its light object made as the placement is built, its RenderingServer light as the light streams in
+    var listed: Array[Dictionary] = await _await_listed_lights()
+    assert_eq(listed.size(), 1, "its one spot light")
+    var lamp: Dictionary = listed[0] if listed else {}
+    assert_eq(lamp.get("backend"), BACKEND_NAME, "of the server's backend")
+    assert_eq(lamp.get("model"), "test_lamp_40_1", "of its model")
+    assert_eq(lamp.get("light"), "00", "the model's light 00")
+    assert_eq(lamp.get("type"), RenderingServer.LIGHT_SPOT, "a spot")
+    assert_eq(lamp.get("scenario"), _camera.get_world_3d().scenario, "in the placement's scenario")
+    assert_eq(lamp.get("position"), LAMP_PLACE + LAMP_ARM_ORIGIN, "where its arm stands")
+    assert_true(lamp.get("visible", false), "lit, because it is dark")
+    assert_eq(lamp.get("shadow"), ProjectSettings.get_setting("maszyna/scenery/lights/cast_shadows"),
+            "casting shadows as the scenery's lights do")
+    assert_gt(float(lamp.get("energy", 0.0)), 0.0, "of an energy")
+    assert_almost_eq(float(lamp.get("range", 0.0)), LAMP_RANGE, EPSILON, "reaching as its cone declares")
+
+    MaszynaE3DRenderingServer.environment_set_light_level(DAY_LIGHT_LEVEL)
+    listed = _listed_lights()
+    assert_false(listed[0].get("visible", true) if listed else true, "out in daylight")
+
+
 func test_wide_cone_becomes_an_omni_light() -> void:
     MaszynaE3DRenderingServer.environment_set_light_level(NIGHT_LIGHT_LEVEL)
     # elektryczne/lampa_parkowa01 declares 117 degrees, past Godot's spot limit
@@ -261,6 +297,25 @@ func _register_model(model_filename: String) -> RID:
     return MaszynaE3DRenderingServer.instance_register(
         model_filename, [], Transform3D(), 0.0, 100.0, _camera.get_world_3d().scenario,
     )
+
+
+## Waits for the streaming server to build the registered placement's lights: the test's instance's, as
+## ModelRenderingServer lists them
+func _await_listed_lights() -> Array[Dictionary]:
+    var waited: float = 0.0
+    while waited < STREAM_TIMEOUT and not _listed_lights():
+        await wait_seconds(0.1)
+        waited += 0.1
+    return _listed_lights()
+
+
+## The lights of the test's instance, as ModelRenderingServer lists them
+func _listed_lights() -> Array[Dictionary]:
+    var listed: Array[Dictionary] = []
+    for light: Dictionary in ModelRenderingServer.light_get_list():
+        if light["instance"] == _instance:
+            listed.append(light)
+    return listed
 
 
 ## Waits for the streaming server to build the registered placement

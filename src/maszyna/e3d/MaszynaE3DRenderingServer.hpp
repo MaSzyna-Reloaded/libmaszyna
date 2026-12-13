@@ -175,6 +175,9 @@ namespace godot {
                     RID light_instance;  // its RenderingServer instance
                     RID stream_rid;      // SceneryStreamingServer registration, scenery lights only
                     bool streamed_in = false;
+                    /// Its range [m] and its shadows as its RenderingServer light was built with (_light_build())
+                    float range = 0.0F;
+                    bool shadow = false;
                     /// Where a street lamp's light stands in the world, while it is in lamp_light_cells
                     Vector3 lamp_position;
                     bool in_lamp_cells = false;
@@ -480,6 +483,9 @@ namespace godot {
             void light_disable(const RID &p_light);
             /// total/lit/spot/omni/synthesized, for the scenery streaming debug panel
             Dictionary light_get_statistics() const;
+            /// The lights it has made in the RenderingServer, its spot, omni and area lights streamed in now -
+            /// the ones of the instances built as nodes are those trees' SpotLight3D nodes
+            TypedArray<Dictionary> light_get_list() const override;
 
             /// Spawn rate multiplier of every emitter of the instance, as the engine state drives
             /// it. 1.0 is the template's own rate - what a scenery chimney keeps.

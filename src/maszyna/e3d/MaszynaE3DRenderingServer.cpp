@@ -1166,6 +1166,8 @@ namespace godot {
         }
         rs->light_set_param(light->light, RenderingServer::LIGHT_PARAM_VOLUMETRIC_FOG_ENERGY, fog_energy);
         rs->light_set_shadow(light->light, shadows);
+        light->range = range;
+        light->shadow = shadows;
         if (shadows) {
             rs->light_set_shadow_caster_mask(light->light, ~SCENERY_LIGHT_OWNER_LAYER);
             rs->light_set_param(
@@ -2399,6 +2401,38 @@ namespace godot {
         statistics["area"] = area;
         statistics["synthesized"] = synthesized;
         return statistics;
+    }
+
+    TypedArray<Dictionary> MaszynaE3DRenderingServer::light_get_list() const {
+        TypedArray<Dictionary> list;
+        for (const KeyValue<RID, LightObject> &item: lights) {
+            const LightObject &light = item.value;
+            const MaszynaE3DInstanceData *instance = instances.getptr(light.owner);
+            if (light.kind == LIGHT_KIND_EMISSION || !light.streamed_in || instance == nullptr) {
+                continue;
+            }
+            RenderingServer::LightType type = RenderingServer::LIGHT_SPOT;
+            if (light.kind == LIGHT_KIND_OMNI) {
+                type = RenderingServer::LIGHT_OMNI;
+            } else if (light.kind == LIGHT_KIND_AREA) {
+                type = RenderingServer::LIGHT_AREA;
+            }
+            const bool dimmed = instance->lights_dimmed.get(light.light_name, false);
+            Dictionary entry;
+            entry[ModelRenderingServer::LIGHT_INSTANCE] = light.owner;
+            entry[ModelRenderingServer::LIGHT_MODEL] = instance->model_filename;
+            entry[ModelRenderingServer::LIGHT_NAME] = light.light_name;
+            entry[ModelRenderingServer::LIGHT_TYPE] = static_cast<int>(type);
+            entry[ModelRenderingServer::LIGHT_SCENARIO] = instance->scenario;
+            entry[ModelRenderingServer::LIGHT_POSITION] = (instance->transform * light.params.transform).origin;
+            entry[ModelRenderingServer::LIGHT_VISIBLE] = light.enabled;
+            entry[ModelRenderingServer::LIGHT_SHADOW] = light.shadow;
+            entry[ModelRenderingServer::LIGHT_ENERGY] =
+                    light.energy * (dimmed ? instance->lights_dimmed_multiplier : 1.0F);
+            entry[ModelRenderingServer::LIGHT_RANGE] = light.range;
+            list.push_back(entry);
+        }
+        return list;
     }
 
 
