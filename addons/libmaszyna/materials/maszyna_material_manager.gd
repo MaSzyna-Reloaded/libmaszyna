@@ -500,6 +500,14 @@ func load_texture(
     return UNKNOWN_TEXTURE
 
 
+## Whether the material's texture is a .dds with an alpha channel, told by its file's header
+## (DDSTextureLoader.has_alpha()); false for any other file. What a streamed .dds is asked by:
+## RuntimeStreamedTexture2D binds no format for a script to read
+func texture_file_has_alpha(model_path:String, material_name:String) -> bool:
+    var full_path:String = _get_texture_file(model_path, material_name)
+    return _is_dds(full_path) and DDSTextureLoader.has_alpha(full_path)
+
+
 ## Whether a scenery shape with this material is translucent - the original's legacy "problend":
 ## its diffuse texture has "@" in its name and an alpha channel (scenenode.cpp:221-227). Asked by
 ## MaszynaTrianglesSink to merge the shape as the original does (MASZYNA_ORIGINAL_QUIRKS.md,

@@ -28,14 +28,19 @@ const DXGI_FORMAT_BC5_SNORM:int = 84
 const DXGI_FORMAT_BC7_UNORM:int = 98
 const DXGI_FORMAT_BC7_UNORM_SRGB:int = 99
 
-## Whether the texture has an alpha channel, read from its header alone - the original's
-## data_components: GL_RGB for DXT1, GL_RGBA for DXT3 and DXT5 (Texture.cpp:618-621)
+## Whether the texture has an alpha channel, read from its headers alone - the original's
+## data_components: GL_RGB for DXT1, GL_RGBA for DXT3 and DXT5 (Texture.cpp:618-621); a DX10 one
+## when it is BC7, whose blocks always carry alpha (the original reads no DX10 file)
 static func has_alpha(path:String) -> bool:
     var file:FileAccess = FileAccess.open(path, FileAccess.READ)
     if not file or not file.get_buffer(4).get_string_from_ascii() == "DDS ":
         return false
     file.seek(PIXEL_FORMAT_FOURCC_OFFSET)
     var fourcc:String = file.get_buffer(4).get_string_from_ascii()
+    if fourcc == "DX10":
+        file.seek(4 + 124)  # magic + header: the DX10 header, its DXGI_FORMAT first (read_chain())
+        var dxgi_format:int = file.get_32()
+        return dxgi_format == DXGI_FORMAT_BC7_UNORM or dxgi_format == DXGI_FORMAT_BC7_UNORM_SRGB
     return fourcc == "DXT3" or fourcc == "DXT5"
 
 
