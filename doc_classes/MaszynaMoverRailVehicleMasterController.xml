@@ -16,4 +16,18 @@
 			</description>
 		</method>
 	</methods>
+	<members>
+		<member name="direction_lamps_hidden_speed" type="float" setter="set_direction_lamps_hidden_speed" getter="get_direction_lamps_hidden_speed" default="1.0">
+			[code]Cntrl.HideDirStatusSpeed[/code] [km/h]: the speed above which the direction lamps go out, with [member direction_lamps_hidden_when_moving] on (MOVER.h:1782).
+		</member>
+		<member name="direction_lamps_hidden_when_moving" type="bool" setter="set_direction_lamps_hidden_when_moving" getter="get_direction_lamps_hidden_when_moving" default="false">
+			[code]Cntrl.HideDirStatusWhenMoving[/code]: the direction lamps go out above [member direction_lamps_hidden_speed] (MOVER.h:1781).
+		</member>
+		<member name="distance_counter_double_press" type="bool" setter="set_distance_counter_double_press" getter="get_distance_counter_double_press" default="false">
+			[code]Cntrl.DCMB[/code]: the distance counter starts only on a second press within [member distance_counter_double_press_period] of the first one; off, every press starts it anew (TTrain::OnCommand_distancecounteractivate, Train.cpp:1561; MOVER.h:1783).
+		</member>
+		<member name="distance_counter_double_press_period" type="float" setter="set_distance_counter_double_press_period" getter="get_distance_counter_double_press_period" default="1.0">
+			[code]Cntrl.DCDPP[/code] [s]: how long after the first press the second one starts the distance counter, with [member distance_counter_double_press] on (MOVER.h:1784).
+		</member>
+	</members>
 </class>

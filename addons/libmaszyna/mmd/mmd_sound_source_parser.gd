@@ -38,6 +38,8 @@ const _BARE_SINGLE_LABELS:Dictionary = {
     "buzzershp": true,
     # radiostop: (Train.cpp:10340, sound_type::single)
     "radiostop": true,
+    # distancecounter: (Train.cpp:10730, sound_type::single)
+    "distancecounter": true,
     "brake": true,
     "brakesound": true,
     "unbrake": true,
@@ -163,7 +165,7 @@ static func parse_internal_data(abs_mmd_path:String, context:MmdImportContext) -
         "ignition": true, "shutdown": true, "buzzer": true, "buzzershp": true, "tachoclock": true,
         "brakesound": true, "slipperysound": true, "localbrakesound": true, "localbrakesound2": true,
         "airsound": true, "airsound2": true, "airsound3": true, "airsound4": true, "airsound5": true,
-        "runningnoise": true, "radiostop": true,
+        "runningnoise": true, "radiostop": true, "distancecounter": true,
     })
 
 

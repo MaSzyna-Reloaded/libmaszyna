@@ -2555,6 +2555,15 @@ static func _static_init() -> void:
             "mesh_path_field": "",
             "position_at_submodel": true,
         },
+        # Train.cpp:9485 btLampkaDistanceCounter - lit while the distance counter counts
+        # (m_distancecounter >= 0), dark without the low voltage (Train.cpp:9573), when it is off too
+        "i-distancecounter": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "distance_counter_enabled" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
         # Train.cpp:11935 ggUniversals[0] -> OnCommand_generictoggle0 (Train.cpp:6720), key 0: a
         # control of the cab alone, no vehicle behind it; pushes or toggles by its type (Train.cpp:6733)
         "universal0": {

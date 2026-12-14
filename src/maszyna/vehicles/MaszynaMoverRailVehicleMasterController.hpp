@@ -41,6 +41,15 @@ namespace godot {
             /* TTrain::m_distancecounter (Train.h:904) - metres since activation, -1 while off */
             static constexpr double DISTANCE_COUNTER_OFF = -1.0;
             double distance_counter = DISTANCE_COUNTER_OFF;
+            /* DCMB, DCDPP (MOVER.h:1783-1784): the counter starts on a second press within the period
+             * [s] of the first one - the vendored Mover predates both */
+            static constexpr double DISTANCE_COUNTER_DOUBLE_PRESS_PERIOD_DEFAULT = 1.0;
+            bool distance_counter_double_press = false;
+            double distance_counter_double_press_period = DISTANCE_COUNTER_DOUBLE_PRESS_PERIOD_DEFAULT;
+            /* TTrain::trainLenghtMeasureTimer (Train.h:965) - seconds left for the second press, -1
+             * while none is awaited */
+            static constexpr double DISTANCE_COUNTER_DOUBLE_PRESS_IDLE = -1.0;
+            double distance_counter_double_press_timer = DISTANCE_COUNTER_DOUBLE_PRESS_IDLE;
             /* HideDirStatusWhenMoving, HideDirStatusSpeed (MOVER.h:1781-1782): the direction lamps go
              * out above the speed */
             static constexpr double DIRECTION_LAMPS_HIDDEN_SPEED_DEFAULT = 1.0;
@@ -72,7 +81,8 @@ namespace godot {
             double get_tachometer_clock_speed() const override;
             /* TTrain::m_distancecounter (Train.h:904) */
             double get_distance_counter() const override;
-            /* distancecounter_sw: pressed starts the distance counter anew (Train.cpp:1552) */
+            /* distancecounter_sw: pressed starts the distance counter anew - with DCMB on the second
+             * press within DCDPP (Train.cpp:1561) */
             void distance_counter_activate(bool p_pressed) override;
             /* HideDirStatusWhenMoving (MOVER.h:1781) */
             void set_direction_lamps_hidden_when_moving(bool p_value);
@@ -80,5 +90,11 @@ namespace godot {
             /* HideDirStatusSpeed (MOVER.h:1782), km/h */
             void set_direction_lamps_hidden_speed(double p_value);
             double get_direction_lamps_hidden_speed() const;
+            /* DCMB (MOVER.h:1783) */
+            void set_distance_counter_double_press(bool p_value);
+            bool get_distance_counter_double_press() const;
+            /* DCDPP (MOVER.h:1784), seconds */
+            void set_distance_counter_double_press_period(double p_value);
+            double get_distance_counter_double_press_period() const;
     };
 } // namespace godot

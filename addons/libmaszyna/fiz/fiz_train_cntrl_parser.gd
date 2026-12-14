@@ -46,6 +46,10 @@ func parse(p: MaszynaParser, context: FizImportContext, _prefix: String = "") ->
         master_controller.direction_lamps_hidden_when_moving = FizLineUtil.get_bool(kv, "HideDirStatusWhenMoving")
         master_controller.direction_lamps_hidden_speed = FizLineUtil.get_float(
                 kv, "HideDirStatusSpeed", master_controller.direction_lamps_hidden_speed)
+        # the distance counter started by a double press (Mover.cpp:11628-11629; MOVER.h:1783-1784)
+        master_controller.distance_counter_double_press = FizLineUtil.get_bool(kv, "DCMB")
+        master_controller.distance_counter_double_press_period = FizLineUtil.get_float(
+                kv, "DCDPP", master_controller.distance_counter_double_press_period)
         context.add_part("RailVehicleMasterController", master_controller)
 
     var brake: RailVehicleBrake = context.get_part("RailVehicleBrake")

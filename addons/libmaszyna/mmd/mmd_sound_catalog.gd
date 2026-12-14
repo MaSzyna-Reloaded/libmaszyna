@@ -212,6 +212,15 @@ static func _static_init() -> void:
             "state_property": "cabsignal_beeping",
             "trigger_mode": TriggerMode.TOGGLE,
         },
+        # distancecounter: (m_distancecounterclear, Train.cpp:10730) - played once as the distance
+        # counter goes off after the train's length (Train.cpp:10431-10442), heard as far as the
+        # cab's controls (EU07_SOUND_CABCONTROLSCUTOFFRANGE, sound.h:17)
+        "distancecounter": {
+            "event_name": &"distance_counter_clear",
+            "state_property": "distance_counter_clear",
+            "trigger_mode": TriggerMode.CHANGE,
+            "range": 7.5,
+        },
         # Hasler recorder ticking (Train.cpp:8323-8335, dsbHasler): chunks sound1..soundN are picked
         # by speed in km/h (pitch fTachoVelocity * 0.01, sound.cpp:477 compute_combined_point() * 100),
         # silent below the first chunk (sound.cpp:436). tachometer_clock_speed is 0 while the

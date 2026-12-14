@@ -188,7 +188,7 @@ drivermouseinput.cpp in it is in libreloaded's `TODO.md`.
   count, held by the model layer), lamps beyond the five carried in `lights_front`/`lights_rear`/
   `lights_train_*`.
 * **AI keys**: `velocity_desired`, `velroad`, `vellimitlast`, `velsignallast`,
-  `velsignalnext`, `velnext`, `actualproximitydist`, `train_atpassengerstop`, `train_length`.
+  `velsignalnext`, `velnext`, `actualproximitydist`, `train_atpassengerstop`.
 * **Tests**: `vehicle_get_coupled()` stopping at a coupling without the flags asked for;
   `PythonScreenState.compose()` beyond the EIM row.
 * **Touch input** (`touches`, `screen_touch_list`, Train.cpp:10713) is always empty.
@@ -250,6 +250,8 @@ drivermouseinput.cpp in it is in libreloaded's `TODO.md`.
   over. Not compared by ear with the original.
 * Spring brake (`MmdSoundFormulas`): the original stops the other of its two sounds as one starts
   (`DynObj.cpp:4749-4759`); a gnd-sfx trigger cannot stop another event.
+* `distancecounter:` is not stopped when the low voltage goes (`Train.cpp:10461-10464`): played
+  once on a count (`MmdSoundCatalog`, `CHANGE`), it has no stop.
 
 ## Vehicles
 

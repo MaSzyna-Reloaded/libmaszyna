@@ -106,7 +106,8 @@ static func build_into(
             continue
         if not definition.label in [
                 "buzzer", "buzzershp", "tachoclock", "brakesound", "slipperysound", "airsound", "airsound2",
-                "airsound3", "airsound4", "airsound5", "localbrakesound", "localbrakesound2", "runningnoise"] \
+                "airsound3", "airsound4", "airsound5", "localbrakesound", "localbrakesound2", "runningnoise",
+                "distancecounter"] \
                 and not definition.label in _COUPLER_LABELS:
             continue
         _apply_original_defaults(definition, true)
