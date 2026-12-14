@@ -85,6 +85,48 @@ func test_nodes_instance_builds_tree_and_follows_lights_state() -> void:
     assert_eq(parent.get_child_count(true), 0)
 
 
+## A light of an "_on" submodel alone, held twice side by side (the Vectron's cab backlight
+## "i-podswietlenie_on"): the first is the light, as the original binds it (TButton::Init(),
+## Button.cpp:32-33); the other keeps the default of an "_on" submodel, hidden (Model3d.cpp:2515)
+func test_nodes_instance_lights_first_of_two_on_submodels_of_one_name() -> void:
+    var parent: Node3D = Node3D.new()
+    add_child_autoqfree(parent)
+    var model: MaszynaE3DModel = MaszynaE3DModel.new()
+    var group: MaszynaE3DSubModel = MaszynaE3DSubModel.new()
+    group.resource_name = "group"
+    group.submodel_type = MaszynaE3DSubModel.SUBMODEL_TRANSFORM
+    var copies: Array[MaszynaE3DSubModel] = []
+    for i: int in 2:
+        var copy: MaszynaE3DSubModel = MaszynaE3DSubModel.new()
+        copy.resource_name = "backlight_on"
+        copy.submodel_type = MaszynaE3DSubModel.SUBMODEL_GL_TRIANGLES
+        copy.dynamic_hidden = true
+        var mesh: ArrayMesh = ArrayMesh.new()
+        mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+        copy.mesh = mesh
+        copies.append(copy)
+    group.submodels = copies
+    model.submodels = [group]
+    var light_definition: MaszynaE3DModelLightDefinition = MaszynaE3DModelLightDefinition.new()
+    light_definition.on_submodel_path = NodePath("group/backlight_on")
+    model.register_light("backlight", light_definition)
+
+    var rid: RID = MaszynaE3DRenderingServer.instance_create(model, ModelRenderingServer.INSTANCER_NODES, ModelRenderingServer.INSTANCE_KIND_DYNAMIC)
+    MaszynaE3DRenderingServer.instance_attach_object_instance_id(rid, parent.get_instance_id())
+    MaszynaE3DRenderingServer.instance_set_lights_state(rid, {"backlight": true})
+    MaszynaE3DRenderingServer.instance_build(rid)
+
+    var group_node: Node3D = parent.get_child(0, true)
+    var first: Node3D = group_node.get_child(0, true)
+    var second: Node3D = group_node.get_child(1, true)
+    assert_true(first.visible, "the first copy is the light, lit")
+    assert_false(second.visible, "the other copy stays hidden")
+
+    MaszynaE3DRenderingServer.instance_set_lights_state(rid, {"backlight": false})
+    assert_false(first.visible)
+    MaszynaE3DRenderingServer.instance_free(rid)
+
+
 func test_nodes_instance_rebuilds_on_options_change() -> void:
     var parent: Node3D = Node3D.new()
     add_child_autoqfree(parent)

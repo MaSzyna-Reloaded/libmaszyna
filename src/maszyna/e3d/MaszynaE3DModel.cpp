@@ -146,28 +146,18 @@ namespace godot {
         for (int segment_index = 0; segment_index < p_segments.size(); segment_index++) {
             const String &segment = p_segments[segment_index];
             Ref<MaszynaE3DSubModel> match;
-            bool duplicate_found = false;
 
+            // of siblings of one name the first is found, as the original finds a submodel
+            // (TSubModel::GetFromName(), Model3d.cpp:1151-1179): the Vectron's cabs hold two
+            // "i-podswietlenie_on" side by side and light the first
             for (int child_index = 0; child_index < current_level.size(); child_index++) {
                 const Ref<MaszynaE3DSubModel> child = current_level[child_index];
-                if (!child.is_valid()) {
-                    continue;
-                }
-                if (!(segment == child->get_name())) {
-                    continue;
-                }
-
-                if (match.is_valid()) {
-                    duplicate_found = true;
+                if (child.is_valid() && segment == child->get_name()) {
+                    match = child;
                     break;
                 }
-
-                match = child;
             }
 
-            if (duplicate_found) {
-                return nullptr;
-            }
             if (!match.is_valid()) {
                 return nullptr;
             }
@@ -197,7 +187,7 @@ namespace godot {
 
         const Ref<MaszynaE3DSubModel> node = _get_node_or_null(segments);
         if (!node.is_valid()) {
-            UtilityFunctions::push_error("[MaszynaE3DModel] Node not found or path is ambiguous: " + String(p_path));
+            UtilityFunctions::push_error("[MaszynaE3DModel] Node not found: " + String(p_path));
         }
 
         return node;

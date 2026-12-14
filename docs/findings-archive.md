@@ -4918,3 +4918,25 @@ lighting or the trainset.
   (`MaszynaSceneryProvider.compile()`); `terrain x.sbt` only where `x.scm` is missing
   (`maszyna_terrain_importer.gd`).
 * **Rule:** a region file is read only where what it was made of is missing.
+
+
+## 2026-12-14 The Vectron's backlight held twice
+
+* **Symptom:**
+  - #501: every Vectron cab warned `[CabModel] LightInfo not found for light: i-podswietlenie`
+    and its dashboard backlight never showed, although the cab models have `i-podswietlenie_on`
+    and `MaszynaE3DModelBuilder` registers a light from any `<name>_on`.
+* **What proved it:**
+  - A dump of the submodel tree of `kabina1_niska.e3d`, `kabina1_wysoka.e3d` and `kabina2_*.e3d`
+    (`dynamic/pkp/vectron_v1/cab`): two submodels named `i-podswietlenie_on` stand side by side
+    under the transform `ustawianie`. The builder bound the first and stored its path,
+    `ustawianie/i-podswietlenie_on`; `MaszynaE3DModel::get_node_or_null()` returned null for a
+    path through siblings of one name, so `MaszynaE3DLightFactory::discover()` left the light
+    with no `on` submodel and the instance bound no nodes to it.
+  - The original finds a submodel by its name with `TSubModel::GetFromName()`
+    (Model3d.cpp:1151-1179), the first match; `TButton::Init()` binds that one (Button.cpp:32-33)
+    and the other copy stays hidden as any `_on` submodel (Model3d.cpp:2515).
+* **Fix:** `MaszynaE3DModel::get_node_or_null()` takes the first of siblings of one name, as
+  `GetFromName()` does.
+* **Rule:** a submodel found by its name is the first of that name, as in the original - names
+  repeat in the data; dump the model's tree before calling a light missing.

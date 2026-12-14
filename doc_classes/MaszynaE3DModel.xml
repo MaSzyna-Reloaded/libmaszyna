@@ -34,7 +34,7 @@
 			<return type="MaszynaE3DSubModel" />
 			<param index="0" name="p_path" type="NodePath" />
 			<description>
-				Finds and returns [MaszynaE3DSubModel] by [NodePath]. Returns null without an error, when not found.
+				Finds and returns [MaszynaE3DSubModel] by [NodePath]. Returns null without an error, when not found. Of siblings of one name, the first one is taken.
 			</description>
 		</method>
 		<method name="has_geometry" qualifiers="const">
