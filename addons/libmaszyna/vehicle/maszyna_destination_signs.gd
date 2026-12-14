@@ -119,14 +119,15 @@ func _find_texture(sign:Sign, name:String) -> String:
 
 
 ## The `make:` request of the sign its script draws for the train (DestinationSet(),
-## DynObj.cpp:7895-7926): it names the timetable's vehicle - the one its driver sits in -, the train
-## and the vehicle's instance
+## DynObj.cpp:7895-7926): it names the timetable's vehicle - the one its driver sits in - by its id,
+## which MaszynaMaterialManager finds it by (the original's MoverParameters->Name is both; a vehicle
+## changed in a trainset keeps its id under another name), the train and the vehicle's instance
 func _train_sign_request(sign:Sign, script:String, number:String) -> String:
     var parameters:String = sign.definition.get("parameters", "")
     var instancing:String = sign.definition.get("instancing", "")
     var request:String = "%s%s?%s=%s&_id1=%s" % [
             MaszynaMaterialManager.GENERATED_TEXTURE_SCHEME, script, MaszynaMaterialManager.TIMETABLE_KEY,
-            VehicleServer.vehicle_get_name(_timetable_vehicle(sign.vehicle)), number]
+            VehicleServer.vehicle_get_id(_timetable_vehicle(sign.vehicle)), number]
     if instancing:
         request += "&_id2=" + (
                 VehicleServer.vehicle_get_name(sign.vehicle) if instancing == "name"
