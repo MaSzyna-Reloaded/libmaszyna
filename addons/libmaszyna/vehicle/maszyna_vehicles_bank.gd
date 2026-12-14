@@ -74,6 +74,9 @@ class Vehicle:
     ## The vehicle's directory as a `dynamic` names it ("/dynamic/pkp/en57_v1")
     var data_path: String
     var file_name: String
+    ## Its name as the first skin line of the index writes it ("P160DC"), its case kept - the model
+    ## the manufacturer designates it as
+    var model_name: String = ""
     ## In the order of the index
     var skins: Array[SkinSet] = []
     var category: Category = Category.UNKNOWN
@@ -159,6 +162,7 @@ static func scan(game_dir: String) -> Array[Vehicle]:
                 var key: String = data_path.path_join(entry[0].to_lower())
                 if not by_path.has(key):
                     by_path[key] = Vehicle.new(data_path, entry[0].to_lower())
+                    by_path[key].model_name = entry[0]
                     by_path[key].category = category_of(category_code)
                     by_path[key].category_code = category_code
                 if not by_path[key].skins.any(func(skin: SkinSet) -> bool: return skin.name == entry[1]):
