@@ -1493,6 +1493,30 @@ static func _static_init() -> void:
         # which are also real light sources). Plain passthroughs of already-exposed state:
         # the radio's lamps of a message heard and of the Radio-Stop (btLampkaRadioMessage,
         # btLampkaRadioStop, Train.cpp:9129-9130, 11618-11619) - the cab radio's own state (CabinRadio3D)
+        # btLampkaForward: the reverser's direction, dark above HideDirStatusSpeed (Train.cpp:9440-9454)
+        "i-forward": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": MaszynaCabinDirectionLamps.FORWARD_LAMP },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaNeutral: the reverser's direction, dark above HideDirStatusSpeed (Train.cpp:9440-9454)
+        "i-neutral": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": MaszynaCabinDirectionLamps.NEUTRAL_LAMP },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaBackward: the reverser's direction, dark above HideDirStatusSpeed (Train.cpp:9440-9454)
+        "i-backward": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": MaszynaCabinDirectionLamps.BACKWARD_LAMP },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
         # m_doors: a door of the trainset open (autolights, Train.cpp:11753)
         "i-doors": {
             "widget_class": CabinIndicator3D,

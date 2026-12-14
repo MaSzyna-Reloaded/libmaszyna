@@ -41,6 +41,11 @@ namespace godot {
             /* TTrain::m_distancecounter (Train.h:904) - metres since activation, -1 while off */
             static constexpr double DISTANCE_COUNTER_OFF = -1.0;
             double distance_counter = DISTANCE_COUNTER_OFF;
+            /* HideDirStatusWhenMoving, HideDirStatusSpeed (MOVER.h:1781-1782): the direction lamps go
+             * out above the speed */
+            static constexpr double DIRECTION_LAMPS_HIDDEN_SPEED_DEFAULT = 1.0;
+            bool direction_lamps_hidden_when_moving = false;
+            double direction_lamps_hidden_speed = DIRECTION_LAMPS_HIDDEN_SPEED_DEFAULT;
 
         protected:
             void _apply_configuration() override;
@@ -69,5 +74,11 @@ namespace godot {
             double get_distance_counter() const override;
             /* distancecounter_sw: pressed starts the distance counter anew (Train.cpp:1552) */
             void distance_counter_activate(bool p_pressed) override;
+            /* HideDirStatusWhenMoving (MOVER.h:1781) */
+            void set_direction_lamps_hidden_when_moving(bool p_value);
+            bool get_direction_lamps_hidden_when_moving() const;
+            /* HideDirStatusSpeed (MOVER.h:1782), km/h */
+            void set_direction_lamps_hidden_speed(double p_value);
+            double get_direction_lamps_hidden_speed() const;
     };
 } // namespace godot
