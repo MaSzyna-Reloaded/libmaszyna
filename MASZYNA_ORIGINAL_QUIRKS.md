@@ -416,7 +416,10 @@ interface.
   gives every pantograph the dimensions of its type (`PantType=`, AKP_4E by default,
   `DynObj.cpp:90-194`) and then overrides them with what it measures off the model's lower arm, upper
   arm and slider (`DynObj.cpp:5404-5480`); `pantfactors:` of the MMD places a slider the model cannot
-  be measured by (`DynObj.cpp:5577-5633`). No FIZ of the game data names `PantType=`.
+  be measured by (`DynObj.cpp:5577-5633`). A `PantType=` the FIZ names gives the arms only where
+  the model cannot be measured - two FIZ of the data name `WBL85` since 2026-11-09
+  (`pkp/vectron_v1/vectron.fiz.inc`, `pkp/ep09_v2/104e-mod-dod-zal.fiz`); taken first, it left the
+  Vectron's raised pantograph halfway to the wire (#493).
 
 ## Cab definitions (MMD data)
 
