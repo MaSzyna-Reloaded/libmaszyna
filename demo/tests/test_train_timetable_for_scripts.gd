@@ -99,3 +99,19 @@ func test_a_make_texture_with_a_lua_script_gets_the_vehicle_and_the_request() ->
     assert_true(texture is DrawingTexture, "drawn by Lua")
     assert_signal_not_emitted(ScenarioScriptServer, "script_error", "the script got what it asserts")
     assert_eq(MaszynaMaterialManager.load_texture("", REQUEST), texture, "drawn once, then found by its name")
+
+
+func test_a_sign_finds_its_timetable_vehicle_renamed_in_its_trainset() -> void:
+    # a vehicle changed in a trainset keeps its id under its new livery's name (the game's
+    # trainset editor): the sign's request names it by the id it is found by
+    VehicleServer.vehicle_set_name(_loco, "Renamed")
+    var sign := MaszynaDestinationSigns.Sign.new()
+    sign.vehicle = _loco
+    sign.definition = {"parameters": "kod_e=IC"}
+    watch_signals(ScenarioScriptServer)
+
+    var request:String = MaszynaDestinationSigns.new()._train_sign_request(sign, "lua/timetable_sign", TRAIN)
+    MaszynaMaterialManager.load_texture("", request)
+
+    assert_eq(request, REQUEST)
+    assert_signal_not_emitted(ScenarioScriptServer, "script_error", "the script got the vehicle")
