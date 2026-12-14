@@ -198,14 +198,33 @@ func test_a_pantograph_without_arms_in_the_model_has_no_geometry() -> void:
     assert_false(measured.has_geometry, "a model that carries no pantograph gives nothing to measure")
 
 
-## The FIZ comes first: a type it names gives the arms' dimensions, and the model only what the FIZ
-## does not give - where the pantograph stands
-func test_the_fizs_type_gives_the_arms_and_the_model_only_their_place() -> void:
+## The model's arms come first, whatever type the FIZ names: the original gives a pantograph its
+## type's dimensions (TAnim::TypeSet(), DynObj.cpp:5382) and then measures the model over them
+## (animpantrd1prefix:, DynObj.cpp:5525-5600). reports#109: the Vectron's PantType=WBL85 took the
+## type's arms, and its raised pantograph stopped halfway to the wire.
+func test_the_models_arms_come_before_the_fizs_type() -> void:
     var alongs:Array[float] = [FRONT_ALONG]
-    var measured:Array[RailVehiclePantograph] = _measured(alongs, RailVehicleEnginePowerSource.PANTOGRAPH_TYPE_AKP_4E)
-    assert_almost_eq(measured[0].lower_length, AKP_4E_LOWER_LENGTH, TOLERANCE, "the type's lower arm")
-    assert_almost_eq(measured[0].upper_length, AKP_4E_UPPER_LENGTH, TOLERANCE, "the type's upper arm")
-    assert_almost_eq(measured[0].position.y, LOWER_HEIGHT, TOLERANCE, "where the model's lower arm stands")
+    var arm_length:float = Vector2(UPPER_HEIGHT - LOWER_HEIGHT, UPPER_LEAN).length()
+    for type:RailVehicleEnginePowerSource.PantographType in [
+            RailVehicleEnginePowerSource.PANTOGRAPH_TYPE_NONE, RailVehicleEnginePowerSource.PANTOGRAPH_TYPE_AKP_4E,
+            RailVehicleEnginePowerSource.PANTOGRAPH_TYPE_WBL85]:
+        var measured:Array[RailVehiclePantograph] = _measured(alongs, type)
+        assert_almost_eq(measured[0].lower_length, arm_length, TOLERANCE, "the model's lower arm, type %d" % type)
+        assert_almost_eq(measured[0].upper_length, arm_length, TOLERANCE, "the model's upper arm, type %d" % type)
+        assert_almost_eq(measured[0].position.y, LOWER_HEIGHT, TOLERANCE, "where the model's lower arm stands")
+
+
+## A model without the upper arm cannot be measured: the type's dimensions stand (DynObj.cpp:90-100)
+func test_the_fizs_type_gives_the_arms_a_model_cannot_be_measured_by() -> void:
+    var alongs:Array[float] = [FRONT_ALONG]
+    var data:MaszynaE3DModel = _model_data(alongs)
+    var arms:PackedStringArray = _arm_names(0)
+    arms[2] = ""
+    var measured:RailVehiclePantograph = MaszynaPantographGeometryReader.read(
+            data, "", arms, Transform3D(), RailVehicleEnginePowerSource.PANTOGRAPH_TYPE_AKP_4E, PackedFloat64Array(), 0,
+            0.0, RailVehicleEnginePowerSource.PANTOGRAPH_FIRST)
+    assert_almost_eq(measured.lower_length, AKP_4E_LOWER_LENGTH, TOLERANCE, "the type's lower arm")
+    assert_almost_eq(measured.upper_length, AKP_4E_UPPER_LENGTH, TOLERANCE, "the type's upper arm")
 
 
 ## A vehicle with one pantograph, standing under a powered wire on its track, with the pantograph

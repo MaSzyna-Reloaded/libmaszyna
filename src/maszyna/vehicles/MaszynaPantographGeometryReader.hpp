@@ -9,8 +9,8 @@
 
 namespace godot {
     /* A pantograph of a MaSzyna vehicle as TAnimPant builds it (DynObj.cpp:5404-5480, 5577-5633), out of
-     * the data the original gives it: the arms' dimensions of the type the FIZ names (PantType=,
-     * DynObj.cpp:90-194) or - with no type named, every FIZ of the game data - measured from the model:
+     * the data the original gives it: measured from the model over the arms' dimensions of the type
+     * the FIZ names (PantType=, DynObj.cpp:90-194), which stand only where the model cannot be:
      * the lower arm's place, the arms' lengths and rest angles from the lower arm to the upper one and
      * the slider, the slider's height over its pivot and its place along the vehicle. A slider the
      * model cannot be measured by takes its place and height from the MMD's pantfactors:, and with it

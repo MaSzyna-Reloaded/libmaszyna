@@ -106,8 +106,6 @@ namespace godot {
         double lower_rest_angle = Math::deg_to_rad(LOWER_REST_ANGLE_DEGREES);
         double upper_rest_angle =
                 Math::acos(((lower_length * Math::cos(lower_rest_angle)) + horizontal) / upper_length);
-        // the FIZ's type comes first; the model is measured only for what it does not give
-        const bool measured = p_type == RailVehicleEnginePowerSource::PANTOGRAPH_TYPE_NONE;
         const Part &lower = arms[LOWER_ARM];
         const Part &upper = arms[UPPER_ARM];
         const Part &slider = arms[SLIDER];
@@ -117,7 +115,10 @@ namespace godot {
         } else {
             position.x = lower.rest.origin.x;
             position.y = lower.rest.origin.y;
-            if (measured && upper.found) {
+            // the type's dimensions stand only where the model cannot be measured: the original
+            // sets them at animations: (TAnim::TypeSet(), DynObj.cpp:5382) and measures the model
+            // over them at animpantrd1prefix: (DynObj.cpp:5525-5600), whatever PantType= says
+            if (upper.found) {
                 const Vector3 lower_to_upper = lower.rest.basis.inverse().xform(upper.rest.origin - lower.rest.origin);
                 const Vector3 upper_to_slider =
                         upper.rest.basis.inverse().xform(slider.rest.origin - upper.rest.origin);
