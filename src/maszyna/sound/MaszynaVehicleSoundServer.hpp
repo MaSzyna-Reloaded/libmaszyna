@@ -150,6 +150,7 @@ namespace godot {
                 QUANTITY_PANTOGRAPH_UP,
                 QUANTITY_PANTOGRAPH_DOWN,
                 QUANTITY_DERAILED,
+                QUANTITY_DISTANCE_COUNTER_CLEAR,
                 QUANTITY_MAX,
             };
 
@@ -366,6 +367,7 @@ namespace godot {
             void _on_pantograph_up(int64_t p_selector, const RID &p_vehicle);
             void _on_pantograph_down(int64_t p_selector, const RID &p_vehicle);
             void _on_accelerator_activated(const RID &p_vehicle);
+            void _on_distance_counter_cleared(const RID &p_vehicle);
             void _on_bank_exiting(uint64_t p_player);
             void _on_runtime_paused_changed();
             void _on_simulation_current_speed_changed();

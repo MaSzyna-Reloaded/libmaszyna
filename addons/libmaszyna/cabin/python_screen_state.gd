@@ -190,6 +190,10 @@ static func compose(vehicle:RID, parameters:Dictionary) -> Dictionary:
             if cabin_kind == RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR else RailVehicleController.COUPLER_END_FRONT)
     # Train.cpp:727-745 - the lamps at the outer ends of the train, its front the way the cab faces
     var trainset:Array = RailVehicleServer.vehicle_get_coupled(vehicle, cab_end, RailVehicleController.COUPLING_FLAG_COUPLER)
+    # Train.cpp:930 - the driver's fLength, its trainset's vehicles end to end (Driver.cpp:2771)
+    var vehicle_trainset:RID = RailVehicleServer.vehicle_get_trainset(vehicle)
+    if vehicle_trainset.is_valid():
+        result["train_length"] = RailVehicleServer.trainset_get_length(vehicle_trainset)
     result["lights_train_front"] = _outer_light_bits(trainset.front())
     result["lights_train_rear"] = _outer_light_bits(trainset.back())
     var cars:Array = RailVehicleServer.vehicle_get_coupled(vehicle, cab_end, RailVehicleController.COUPLING_FLAG_CONTROL)

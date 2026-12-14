@@ -431,6 +431,10 @@ interface.
 * The SM42 6D cab has no `mainctrl` - its master controller is `jointctrl`. Anything that
   commands "the master controller" by name must fall back to it
   (`MaszynaDriverHints.master_controller()`).
+* **The distance counter goes off after the train's length only in a cab with its sound.** The
+  check stands inside `if (m_distancecounterclear)` (`Train.cpp:10431-10442`): a cab without
+  `distancecounter:` counts on until the low voltage goes. Wrapper: off after the train's length
+  in every cab (`MaszynaMoverRailVehicleMasterController`), the sound played where there is one.
 * **What a cab command does depends on the gauge's `type:` in the MMD.** `Train.cpp` handlers branch
   on `ggX.type()` (`rg -o 'gg\w+\.type\(\)' vehicle/Train.cpp` lists them): the same key flips a
   two-state `main_sw`, but an impulse one acts only on release; a push pump runs while held, a

@@ -1,5 +1,6 @@
 #include "MaszynaMoverRailVehicleMasterController.hpp"
 #include "maszyna/vehicles/MaszynaMoverBackend.hpp"
+#include "vehicles/rail/RailVehicleServer.hpp"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -25,6 +26,24 @@ namespace godot {
         ADD_PROPERTY(
                 PropertyInfo(Variant::FLOAT, "direction_lamps_hidden_speed"), "set_direction_lamps_hidden_speed",
                 "get_direction_lamps_hidden_speed");
+        ClassDB::bind_method(
+                D_METHOD("set_distance_counter_double_press", "value"),
+                &MaszynaMoverRailVehicleMasterController::set_distance_counter_double_press);
+        ClassDB::bind_method(
+                D_METHOD("get_distance_counter_double_press"),
+                &MaszynaMoverRailVehicleMasterController::get_distance_counter_double_press);
+        ClassDB::bind_method(
+                D_METHOD("set_distance_counter_double_press_period", "value"),
+                &MaszynaMoverRailVehicleMasterController::set_distance_counter_double_press_period);
+        ClassDB::bind_method(
+                D_METHOD("get_distance_counter_double_press_period"),
+                &MaszynaMoverRailVehicleMasterController::get_distance_counter_double_press_period);
+        ADD_PROPERTY(
+                PropertyInfo(Variant::BOOL, "distance_counter_double_press"), "set_distance_counter_double_press",
+                "get_distance_counter_double_press");
+        ADD_PROPERTY(
+                PropertyInfo(Variant::FLOAT, "distance_counter_double_press_period"),
+                "set_distance_counter_double_press_period", "get_distance_counter_double_press_period");
     }
 
     void MaszynaMoverRailVehicleMasterController::_apply_configuration() {
@@ -162,12 +181,32 @@ namespace godot {
             tachometer_clock_active = false;
         }
 
+        // the second press of DCMB awaited (Train.cpp:8774-8778)
+        if (distance_counter_double_press_timer >= 0.0) {
+            distance_counter_double_press_timer -= p_delta;
+            if (distance_counter_double_press_timer < 0.0) {
+                distance_counter_double_press_timer = DISTANCE_COUNTER_DOUBLE_PRESS_IDLE;
+            }
+        }
+
         // TTrain::add_distance (Train.cpp:10309) - counted towards the occupied cab, and switched
         // off for good whenever the low voltage goes
         if (distance_counter >= 0.0 && (mover->Power24vIsAvailable || mover->Power110vIsAvailable)) {
             distance_counter += controller->get_velocity() * p_delta * mover->CabOccupied;
         } else {
             distance_counter = DISTANCE_COUNTER_OFF;
+        }
+
+        // off once the train has run its own length (Train.cpp:10431-10442); the original does it
+        // only in a cab with the distancecounter: sound (MASZYNA_ORIGINAL_QUIRKS.md)
+        const RailVehicleServer *rail = RailVehicleServer::get_instance();
+        if (distance_counter <= 0.0 || rail == nullptr) {
+            return;
+        }
+        const RID trainset = rail->vehicle_get_trainset(controller->get_rid());
+        if (trainset.is_valid() && distance_counter > rail->trainset_get_length(trainset)) {
+            distance_counter = DISTANCE_COUNTER_OFF;
+            emit_signal(distance_counter_cleared_signal);
         }
     }
 
@@ -187,11 +226,17 @@ namespace godot {
         return distance_counter;
     }
 
-    // Original engine: TTrain::OnCommand_distancecounteractivate (Train.cpp:1552), single-press form
+    // Original engine: TTrain::OnCommand_distancecounteractivate (Train.cpp:1561) - with DCMB the first
+    // press only waits DCDPP for the second one
     void MaszynaMoverRailVehicleMasterController::distance_counter_activate(const bool p_pressed) {
-        if (p_pressed) {
-            distance_counter = 0.0;
+        if (!p_pressed) {
+            return;
         }
+        if (!distance_counter_double_press || distance_counter_double_press_timer >= 0.0) {
+            distance_counter = 0.0;
+            return;
+        }
+        distance_counter_double_press_timer = distance_counter_double_press_period;
     }
 
     void MaszynaMoverRailVehicleMasterController::set_direction_lamps_hidden_when_moving(const bool p_value) {
@@ -208,5 +253,21 @@ namespace godot {
 
     double MaszynaMoverRailVehicleMasterController::get_direction_lamps_hidden_speed() const {
         return direction_lamps_hidden_speed;
+    }
+
+    void MaszynaMoverRailVehicleMasterController::set_distance_counter_double_press(const bool p_value) {
+        distance_counter_double_press = p_value;
+    }
+
+    bool MaszynaMoverRailVehicleMasterController::get_distance_counter_double_press() const {
+        return distance_counter_double_press;
+    }
+
+    void MaszynaMoverRailVehicleMasterController::set_distance_counter_double_press_period(const double p_value) {
+        distance_counter_double_press_period = p_value;
+    }
+
+    double MaszynaMoverRailVehicleMasterController::get_distance_counter_double_press_period() const {
+        return distance_counter_double_press_period;
     }
 } // namespace godot

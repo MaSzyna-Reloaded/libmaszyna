@@ -123,6 +123,7 @@ namespace godot {
                 "pantograph_up",
                 "pantograph_down",
                 "derailed",
+                "distance_counter_clear",
         };
         /* The parameter of an axle of the wheel clatter is this followed by its index */
         constexpr const char *AXLE_CLICKS_PREFIX = "axle_clicks_";
@@ -251,6 +252,7 @@ namespace godot {
         BIND_ENUM_CONSTANT(QUANTITY_PANTOGRAPH_UP);
         BIND_ENUM_CONSTANT(QUANTITY_PANTOGRAPH_DOWN);
         BIND_ENUM_CONSTANT(QUANTITY_DERAILED);
+        BIND_ENUM_CONSTANT(QUANTITY_DISTANCE_COUNTER_CLEAR);
         BIND_ENUM_CONSTANT(QUANTITY_MAX);
         BIND_ENUM_CONSTANT(ANNOUNCEMENT_APPROACHING);
         BIND_ENUM_CONSTANT(ANNOUNCEMENT_CURRENT);
@@ -628,6 +630,11 @@ namespace godot {
                     RailVehicleBrake::accelerator_activated_signal,
                     callable_mp(this, &MaszynaVehicleSoundServer::_on_accelerator_activated));
         }
+        if (p_entry.master_controller.is_valid()) {
+            p_entry.master_controller->disconnect(
+                    RailVehicleMasterController::distance_counter_cleared_signal,
+                    callable_mp(this, &MaszynaVehicleSoundServer::_on_distance_counter_cleared));
+        }
         p_entry.controller.unref();
         p_entry.road.unref();
         p_entry.brake.unref();
@@ -672,6 +679,11 @@ namespace godot {
             p_entry.brake->connect(
                     RailVehicleBrake::accelerator_activated_signal,
                     callable_mp(this, &MaszynaVehicleSoundServer::_on_accelerator_activated).bind(p_vehicle));
+        }
+        if (p_entry.master_controller.is_valid()) {
+            p_entry.master_controller->connect(
+                    RailVehicleMasterController::distance_counter_cleared_signal,
+                    callable_mp(this, &MaszynaVehicleSoundServer::_on_distance_counter_cleared).bind(p_vehicle));
         }
     }
 
@@ -733,6 +745,10 @@ namespace godot {
 
     void MaszynaVehicleSoundServer::_on_derailed(const RID &p_vehicle, const int64_t /*p_cause*/) {
         _count_event(p_vehicle, QUANTITY_DERAILED);
+    }
+
+    void MaszynaVehicleSoundServer::_on_distance_counter_cleared(const RID &p_vehicle) {
+        _count_event(p_vehicle, QUANTITY_DISTANCE_COUNTER_CLEAR);
     }
 
     /* Both pantographs count as one event: the vehicle has one sound for them (sPantUp, DynObj.cpp:3881) */

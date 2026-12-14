@@ -274,7 +274,10 @@
 		<constant name="QUANTITY_DERAILED" value="70" enum="Quantity">
 			Fed as [code]derailed[/code].
 		</constant>
-		<constant name="QUANTITY_MAX" value="71" enum="Quantity">
+		<constant name="QUANTITY_DISTANCE_COUNTER_CLEAR" value="71" enum="Quantity">
+			Fed as [code]distance_counter_clear[/code]: counts the times the cab's distance counter went off after the train's length ([signal RailVehicleMasterController.distance_counter_cleared]) - the [code]distancecounter:[/code] sound (Train.cpp:10431-10442).
+		</constant>
+		<constant name="QUANTITY_MAX" value="72" enum="Quantity">
 			The number of quantities.
 		</constant>
 		<constant name="ANNOUNCEMENT_APPROACHING" value="0" enum="Announcement">
