@@ -111,6 +111,41 @@ namespace godot {
                                  : Ref<RailVehiclePantographs>();
     }
 
+    /* How far a pantograph's second lower arm, second upper arm and slider turn against the angle
+     * of their own, by the pantograph's type (TAnimPant::rd2rf, rg2rf, slizgrf: 1 but for the types
+     * of DynObj.cpp:111-160; rd1rf and rg1rf are set there and never read) */
+    namespace {
+        struct PantographArmFactors {
+                double lower_pair = 1.0;
+                double upper_pair = 1.0;
+                double slider = 1.0;
+        };
+        constexpr PantographArmFactors PANTOGRAPH_ARMS_WBL85{1.2, 1.0, 1.0};
+        constexpr PantographArmFactors PANTOGRAPH_ARMS_EC160_200{0.85, 1.0, 1.0};
+        constexpr PantographArmFactors PANTOGRAPH_ARMS_DSAX{1.025, 1.0, 1.0};
+    } // namespace
+
+    static PantographArmFactors pantograph_arm_factors(const RID &p_vehicle) {
+        const RailVehicleServer *server = RailVehicleServer::get_instance();
+        const Ref<RailVehicleEnginePowerSource> power_source =
+                server != nullptr ? Ref<RailVehicleEnginePowerSource>(server->vehicle_component_get(
+                                            p_vehicle, RailVehicleComponentType::COMPONENT_ENGINE_POWER_SOURCE))
+                                  : Ref<RailVehicleEnginePowerSource>();
+        if (power_source.is_null()) {
+            return {};
+        }
+        switch (power_source->get_current_collector_pantograph_type()) {
+            case RailVehicleEnginePowerSource::PANTOGRAPH_TYPE_WBL85:
+                return PANTOGRAPH_ARMS_WBL85;
+            case RailVehicleEnginePowerSource::PANTOGRAPH_TYPE_EC160_200:
+                return PANTOGRAPH_ARMS_EC160_200;
+            case RailVehicleEnginePowerSource::PANTOGRAPH_TYPE_DSAX:
+                return PANTOGRAPH_ARMS_DSAX;
+            default:
+                return {};
+        }
+    }
+
     template<typename T>
     static Ref<T> component(const RID &p_vehicle, const VehicleComponentType::Type p_type) {
         const VehicleServer *server = VehicleServer::get_instance();
@@ -642,11 +677,13 @@ namespace godot {
 
     /* The arms drawn as far as the vehicle's pantographs are raised (RailVehiclePantographs), each
      * of the model's by the pantograph of its index: lower arm, its pair, upper arm, its pair,
-     * slider. One the vehicle has not got stays lowered. */
+     * slider, the pairs and the slider by the type's factors (TDynamicObject::UpdatePant(),
+     * DynObj.cpp:704-719). One the vehicle has not got stays lowered. */
     void MaszynaE3DRailVehicleRenderingServer::_pose_pantographs(
             const RID &p_vehicle, Visual &p_visual, const MaszynaVisual &p_maszyna) {
         const Ref<RailVehiclePantographs> raised = pantographs(p_vehicle);
         const int count = raised.is_valid() ? raised->get_pantograph_count() : 0;
+        const PantographArmFactors factors = count > 0 ? pantograph_arm_factors(p_vehicle) : PantographArmFactors();
         for (int pantograph = 0; pantograph < p_maszyna.pantograph_arms.size() && pantograph < count; ++pantograph) {
             const Vector<Part> &arms = p_maszyna.pantograph_arms[pantograph];
             if (arms.size() != MaszynaPantographGeometryReader::ELEMENTS) {
@@ -655,7 +692,8 @@ namespace godot {
             const double lower = raised->get_pantograph_lower_raise(pantograph);
             const double upper = raised->get_pantograph_upper_raise(pantograph);
             const double angles[MaszynaPantographGeometryReader::ELEMENTS] = {
-                    -lower, lower, lower + upper, -(lower + upper), -upper};
+                    -lower, lower * factors.lower_pair, lower + upper, -(lower + upper) * factors.upper_pair,
+                    -upper * factors.slider};
             for (int index = 0; index < MaszynaPantographGeometryReader::ELEMENTS; ++index) {
                 _pose(p_visual, arms[index], Basis(Vector3(1.0, 0.0, 0.0), static_cast<real_t>(angles[index])));
             }
