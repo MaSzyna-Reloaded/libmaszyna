@@ -1,8 +1,9 @@
 extends MaszynaGutTest
 
 ## MaszynaVehicleCatalogProvider: the vehicles of MaSzyna's index for the catalogue, of the kind
-## their category code says (a carriage by its series letter), a livery for each skin; and the
-## MaSzyna data of a vehicle derived from the catalogue's name and livery
+## their category code says (a carriage by its series letter), a livery for each skin, a type of
+## vehicle for each model and texture group with a vehicle in each of its skins, the launcher's
+## search; and the MaSzyna data of a vehicle derived from the catalogue's name and livery
 
 const GAME_DIR:String = "res://tests/fixtures/vehicles_bank"
 
@@ -70,3 +71,57 @@ func test_the_maszyna_data_of_a_vehicle_is_its_name_and_livery() -> void:
     assert_eq(vehicle.vehicle, "dynamic/pkp/e186_v1/p160dc")
     assert_eq(vehicle.data_path, "dynamic/pkp/e186_v1")
     assert_eq(vehicle.livery, "480_002-9")
+
+
+## The index's types of vehicle of [param category] as "<model> <groups>: <vehicle names>"
+func _classes(category:VehicleInfo.VehicleCategory) -> Array[String]:
+    var classes:Array[String] = []
+    for vehicle_class:VehicleClass in VehicleCatalogServer.class_list(category):
+        if not vehicle_class.vehicle_provider == MaszynaVehicleData.VEHICLE_PROVIDER:
+            continue
+        var names:PackedStringArray = []
+        for vehicle:VehicleData in vehicle_class.vehicles:
+            names.append(vehicle.name)
+        classes.append("%s %s: %s" % [
+                vehicle_class.manufacturer_designation, ",".join(vehicle_class.designations), ",".join(names)])
+    return classes
+
+
+func test_a_type_for_each_model_and_texture_group_named_as_its_first_line_writes_them() -> void:
+    # p160dc's first line writes it "P160DC", its second "p160dc"; a skin of a description is named
+    # after it
+    assert_eq(_classes(VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE), [
+            "f140ms E186: E186_240",
+            "f140ms E186B: Siemens ą",
+            "P160DC E186: 146-226,480_002-9",
+    ] as Array[String])
+
+
+func test_a_types_vehicle_is_maszynas_vehicle_in_its_skin() -> void:
+    var p160dc:VehicleClass = VehicleCatalogServer.class_list(VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE).filter(
+            func(vehicle_class:VehicleClass) -> bool: return vehicle_class.manufacturer_designation == "P160DC")[0]
+    var vehicle:MaszynaVehicleData = p160dc.vehicles[1] as MaszynaVehicleData
+
+    assert_not_null(vehicle)
+    assert_eq([vehicle.data_path, vehicle.file_name, vehicle.skin], ["dynamic/pkp/e186_v1", "p160dc", "480_002-9"])
+
+
+func test_the_search_is_the_launchers_on_the_vehicles_skins() -> void:
+    var vehicles:Array[VehicleData] = []
+    for vehicle_class:VehicleClass in VehicleCatalogServer.class_list(VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE):
+        vehicles.append_array(vehicle_class.vehicles)
+    var unlisted:MaszynaVehicleData = MaszynaVehicleData.new()
+    unlisted.vehicle = "dynamic/pkp/e186_v1/p160dc"
+    unlisted.skin = "no_such_skin"
+    vehicles.append(unlisted)
+    var skins:Callable = func(found:Array[VehicleData]) -> Array[String]:
+        var names:Array[String] = []
+        for vehicle:VehicleData in found:
+            names.append(vehicle.livery)
+        return names
+
+    assert_eq(skins.call(VehicleCatalogServer.vehicle_search(vehicles, "")),
+            ["E186_240", "E186_241", "146_226-6", "480_002-9"] as Array[String], "none of a skin not listed")
+    assert_eq(skins.call(VehicleCatalogServer.vehicle_search(vehicles, ">2010")), ["E186_241"] as Array[String])
+    assert_eq(skins.call(VehicleCatalogServer.vehicle_search(vehicles, "146 |db |rail_polska")),
+            ["146_226-6"] as Array[String])

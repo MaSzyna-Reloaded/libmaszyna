@@ -9,6 +9,12 @@ class_name MaszynaVehicleCatalogProvider
 ## (MaszynaVehicleProfileManager), and a vehicle built by MaszynaVehicleSystem. A vehicle is named by
 ## its data path and file name (VehicleData.vehicle, "dynamic/pkp/4e_v1/4e-0001").
 ##
+## A type of vehicle (VehicleClass) is what a skin line says of its skin: the model it is of, as the
+## vehicle's first line writes it (the manufacturer's designation, "6D"), and the line's texture group
+## (the carriers' designation, "SM42"; none for a line of no group). The skins of one model and one
+## group, of whatever directory, are of one type; the player's search is the launcher's
+## (MaszynaVehiclesBank.parse_search()).
+##
 ## A vehicle's kind is its index's category code (MaszynaVehiclesBank) - operator, 2026-10-19: a
 ## carriage, which the launcher does not tell apart, by its series letter; any other code is OTHER.
 ## People and animals are no rolling stock and are not listed.
@@ -87,6 +93,50 @@ func vehicle_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleInfo]:
         info.category = category
         vehicles.append(info)
     return vehicles
+
+
+## The types of vehicle of [param category]: a type for each model and texture group of the index's
+## skin lines, in the order of the vehicles and their skins, with a vehicle in each of its skins,
+## named after the skin's description - or the skin, without one
+func class_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
+    var classes:Dictionary[String, VehicleClass] = {}
+    for vehicle_name:String in _vehicles:
+        var indexed:MaszynaVehiclesBank.Vehicle = _vehicles[vehicle_name]
+        if not category_of(indexed) == category:
+            continue
+        for skin:MaszynaVehiclesBank.SkinSet in indexed.skins:
+            # a skin line's separator, which neither the model nor the group holds
+            var key:String = indexed.model_name + "," + skin.group
+            if not classes.has(key):
+                var vehicle_class:VehicleClass = VehicleClass.new()
+                vehicle_class.vehicle_provider = MaszynaVehicleData.VEHICLE_PROVIDER
+                vehicle_class.manufacturer_designation = indexed.model_name
+                if skin.group:
+                    vehicle_class.designations = [skin.group]
+                vehicle_class.category = category
+                classes[key] = vehicle_class
+            var vehicle:MaszynaVehicleData = MaszynaVehicleData.new()
+            vehicle.vehicle = vehicle_name
+            vehicle.skin = skin.name
+            vehicle.name = skin.title if skin.title else skin.name
+            classes[key].vehicles.append(vehicle)
+    var listed:Array[VehicleClass] = []
+    listed.assign(classes.values())
+    return listed
+
+
+## The vehicles whose skin the launcher's search keeps (MaszynaVehiclesBank.parse_search(),
+## skin_matches()); none of a vehicle or a skin the index does not list
+func vehicle_search(vehicles:Array[VehicleData], query:String) -> Array[VehicleData]:
+    var terms:Array[MaszynaVehiclesBank.SearchTerm] = MaszynaVehiclesBank.parse_search(query)
+    return vehicles.filter(func(vehicle:VehicleData) -> bool:
+        var indexed:MaszynaVehiclesBank.Vehicle = _vehicles.get(vehicle.vehicle)
+        if not indexed:
+            return false
+        for skin:MaszynaVehiclesBank.SkinSet in indexed.skins:
+            if skin.name == vehicle.livery:
+                return MaszynaVehiclesBank.skin_matches(skin, terms)
+        return false)
 
 
 ## A livery for each skin of the vehicle's index, named after the skin
