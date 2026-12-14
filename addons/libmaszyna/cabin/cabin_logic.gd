@@ -161,6 +161,7 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
     _behaviours.append(MaszynaCabinOccupiedCouplerDisconnect.new())
     _behaviours.append(MaszynaCabinSpringBrakeShutOff.new())
     _behaviours.append(MaszynaCabinDoorPermitRevoke.new())
+    _behaviours.append(MaszynaCabinDirectionLamps.new())
     for behaviour:RefCounted in _behaviours:
         behaviour.register(vehicle_rid, cabin)
     # last: whatever is registered by now is taken care of

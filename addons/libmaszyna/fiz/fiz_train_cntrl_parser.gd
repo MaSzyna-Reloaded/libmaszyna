@@ -42,6 +42,10 @@ func parse(p: MaszynaParser, context: FizImportContext, _prefix: String = "") ->
         # without SCDDelay stepping down is as slow as up (Mover.cpp:10868)
         master_controller.step_down_delay = FizLineUtil.get_float(kv, "SCDDelay", master_controller.step_delay)
         master_controller.tachometer_max_speed = FizLineUtil.get_float(kv, "MaxTachoSpeed")
+        # the direction lamps dark above a speed (Mover.cpp:11626-11627; MOVER.h:1781-1782)
+        master_controller.direction_lamps_hidden_when_moving = FizLineUtil.get_bool(kv, "HideDirStatusWhenMoving")
+        master_controller.direction_lamps_hidden_speed = FizLineUtil.get_float(
+                kv, "HideDirStatusSpeed", master_controller.direction_lamps_hidden_speed)
         context.add_part("RailVehicleMasterController", master_controller)
 
     var brake: RailVehicleBrake = context.get_part("RailVehicleBrake")

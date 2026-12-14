@@ -7,6 +7,24 @@
 namespace godot {
     void MaszynaMoverRailVehicleMasterController::_bind_methods() {
         ClassDB::bind_method(D_METHOD("get_main_delayed"), &MaszynaMoverRailVehicleMasterController::get_main_delayed);
+        ClassDB::bind_method(
+                D_METHOD("set_direction_lamps_hidden_when_moving", "value"),
+                &MaszynaMoverRailVehicleMasterController::set_direction_lamps_hidden_when_moving);
+        ClassDB::bind_method(
+                D_METHOD("get_direction_lamps_hidden_when_moving"),
+                &MaszynaMoverRailVehicleMasterController::get_direction_lamps_hidden_when_moving);
+        ClassDB::bind_method(
+                D_METHOD("set_direction_lamps_hidden_speed", "value"),
+                &MaszynaMoverRailVehicleMasterController::set_direction_lamps_hidden_speed);
+        ClassDB::bind_method(
+                D_METHOD("get_direction_lamps_hidden_speed"),
+                &MaszynaMoverRailVehicleMasterController::get_direction_lamps_hidden_speed);
+        ADD_PROPERTY(
+                PropertyInfo(Variant::BOOL, "direction_lamps_hidden_when_moving"),
+                "set_direction_lamps_hidden_when_moving", "get_direction_lamps_hidden_when_moving");
+        ADD_PROPERTY(
+                PropertyInfo(Variant::FLOAT, "direction_lamps_hidden_speed"), "set_direction_lamps_hidden_speed",
+                "get_direction_lamps_hidden_speed");
     }
 
     void MaszynaMoverRailVehicleMasterController::_apply_configuration() {
@@ -174,5 +192,21 @@ namespace godot {
         if (p_pressed) {
             distance_counter = 0.0;
         }
+    }
+
+    void MaszynaMoverRailVehicleMasterController::set_direction_lamps_hidden_when_moving(const bool p_value) {
+        direction_lamps_hidden_when_moving = p_value;
+    }
+
+    bool MaszynaMoverRailVehicleMasterController::get_direction_lamps_hidden_when_moving() const {
+        return direction_lamps_hidden_when_moving;
+    }
+
+    void MaszynaMoverRailVehicleMasterController::set_direction_lamps_hidden_speed(const double p_value) {
+        direction_lamps_hidden_speed = p_value;
+    }
+
+    double MaszynaMoverRailVehicleMasterController::get_direction_lamps_hidden_speed() const {
+        return direction_lamps_hidden_speed;
     }
 } // namespace godot
