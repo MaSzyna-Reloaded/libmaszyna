@@ -36,6 +36,11 @@ enum IslandLights { GLOW, WIDGET_LIGHT }
 ## gauge for it (TTrain::OnCommand_*: `ggX.SubModel == nullptr`) - such a cab takes no key for it
 ## (MaszynaCabinUnmodelledControls).
 
+## The cab's generic controls, universal0..29 (std::array<TGauge, 30> ggUniversals, Train.h:677)
+const UNIVERSAL_COUNT:int = 30
+## The first of them with no key of its own (driverkeyboardinput.cpp:280-289 binds 0..9)
+const UNIVERSAL_FIRST_MOUSE_ONLY:int = 10
+
 static var _catalog:Dictionary = {}
 
 
@@ -2671,6 +2676,19 @@ static func _static_init() -> void:
             "mesh_path_field": "mesh_path",
         },
     }
+    # ggUniversals[10..29] (Train.h:677, Train.cpp:12370) -> OnCommand_generictoggle (Train.cpp:520-539):
+    # as universal0..9, but taken by the mouse alone - the original binds no key to them
+    # (driverkeyboardinput.cpp:280-289, drivermouseinput.cpp:957)
+    for index:int in range(UNIVERSAL_FIRST_MOUSE_ONLY, UNIVERSAL_COUNT):
+        _catalog["universal%d" % index] = {
+            "widget_class": CabinButton,
+            "shape_from_button_type": true,
+            "fixed_fields": {
+                "monostable": false,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        }
 
 
 static func get_labels() -> Array:

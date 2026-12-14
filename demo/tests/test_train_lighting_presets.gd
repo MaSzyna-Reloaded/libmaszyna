@@ -65,3 +65,19 @@ func test_the_single_light_switches_do_nothing_with_a_selector():
     assert_true(train.get_state()["lights_front_headlight_upper_enabled"])
     train.send_command("light_switch", "leftlight", true)
     assert_false(train.get_state()["lights_front_headlight_left_enabled"])
+
+
+# Train.cpp:5522 - lightsset lights the custom position, past the list, with the Mover's light bits
+func test_lights_set_lights_the_custom_position():
+    # enum light, MOVER.h:192: headlight_left | headlight_right, redmarker_left | redmarker_right
+    const FRONT_LIGHTS:int = 1 | 16
+    const REAR_LIGHTS:int = 2 | 32
+    # LightsPos = 18, "nasza custom pozycja"
+    const CUSTOM_POSITION:int = 18
+    train.send_command("lights_set", FRONT_LIGHTS, REAR_LIGHTS)
+    assert_eq(train.get_state()["light_position"], CUSTOM_POSITION)
+    assert_true(train.get_state()["lights_front_headlight_left_enabled"])
+    assert_true(train.get_state()["lights_front_headlight_right_enabled"])
+    assert_false(train.get_state()["lights_front_headlight_upper_enabled"])
+    assert_true(train.get_state()["lights_rear_redmarker_left_enabled"])
+    assert_true(train.get_state()["lights_rear_redmarker_right_enabled"])

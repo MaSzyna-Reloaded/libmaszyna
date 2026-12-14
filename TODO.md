@@ -187,13 +187,10 @@ drivermouseinput.cpp in it is in libreloaded's `TODO.md`.
   `lights_compartments` (`compartmentlights_sw` not ported), `doors_no_N` (MMD `animations:`
   count, held by the model layer), lamps beyond the five carried in `lights_front`/`lights_rear`/
   `lights_train_*`.
-* **Cab keys**: `universal10`..`29` are read, but only `universal0`..`9` have a catalog entry.
 * **AI keys**: `velocity_desired`, `velroad`, `vellimitlast`, `velsignallast`,
   `velsignalnext`, `velnext`, `actualproximitydist`, `train_atpassengerstop`, `train_length`.
 * **Tests**: `vehicle_get_coupled()` stopping at a coupling without the flags asked for;
   `PythonScreenState.compose()` beyond the EIM row.
-* **Commands a script returns are not executed** (two scripts send `lightsset`); map
-  `simulation::commandMap` names onto vehicle commands (PyInt.cpp:138-194).
 * **Touch input** (`touches`, `screen_touch_list`, Train.cpp:10713) is always empty.
 * `pyrylandia` is referenced by an MMD and exists nowhere under `dynamic/`.
 
