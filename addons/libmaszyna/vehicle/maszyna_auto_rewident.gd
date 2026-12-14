@@ -162,6 +162,7 @@ static func set_brake_delays(vehicle:RID, trainset:Array[RID], in_control:bool) 
     var mass:float = 0.0
     for member:RID in trainset:
         var controller:VehicleController = VehicleServer.vehicle_get_controller(member)
+        # TODO(#506): read RailVehicleServer.trainset_get_length() instead of summing it here
         length += controller.dimensions_length
         mass += controller.get_mass_total()
         if controller.power >= LOCOMOTIVE_POWER:

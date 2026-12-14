@@ -190,6 +190,7 @@ func update(vehicle:RID, driver_direction:int, diesel_driven:bool) -> void:
         brake_pressure_max = maxf(brake_pressure, brake_pressure_max)
         var vehicle_mass:float = controller.get_mass_total()
         mass += vehicle_mass
+        # TODO(#506): read RailVehicleServer.trainset_get_length() instead of summing it here
         length += controller.dimensions_length
         velocity_max = MaszynaDriverSpeed.min_speed(velocity_max, controller.max_velocity)
         # the vehicle's front along the way the driver drives: its slope and its acceleration count
