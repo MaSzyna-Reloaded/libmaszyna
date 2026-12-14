@@ -182,6 +182,8 @@ drivermouseinput.cpp in it is in libreloaded's `TODO.md`.
   it UTF-8 (`maszyna/python/home` set to an absolute path, the game directory and the scripts'
   paths). The default home is relative, so only a game directory outside the code page breaks.
 * **Keys with no source yet**: `off_from_dimmer` (no dimmer positions in the vendored Mover),
+  `dynamicbrake_pos` (no separate ED brake controller, `SplitEDPneumaticBrake=`), `radio_fuse`
+  (no `RadioFuse`, always whole), `odometer_total` (no odometer kept between the sessions),
   `lights_compartments` (`compartmentlights_sw` not ported), `doors_no_N` (MMD `animations:`
   count, held by the model layer), lamps beyond the five carried in `lights_front`/`lights_rear`/
   `lights_train_*`.
