@@ -29,6 +29,11 @@ const NOT_OFFERED_MARK:String = "-"
 ## The driver types a vehicle's `dynamic` names; any other is nobody
 ## The importer of a `dynamic`, whose reading of its couplingdata the list takes
 const DynamicImporter = preload("res://addons/libmaszyna/scenery/maszyna_node_dynamic_importer.gd")
+## The importer of a "time" section, whose reading of its clock the start time takes
+const TimeImporter = preload("res://addons/libmaszyna/scenery/maszyna_time_importer.gd")
+## The sections of the scenario's start (SceneryInfo.start_time, start_date) by the token ending
+## them; a section may go on over several lines
+const START_SECTION_ENDS:Dictionary[String, String] = {"time": "endtime", "config": "endconfig"}
 ## The tokens of a trainset's `dynamic` line: node <range_max> <range_min> <name> dynamic <datafolder>
 ## <skinfile> <mmdfile> <offset> <drivertype> <couplingdata> ... (simulationstateserializer.cpp:960-988)
 const OFFSET_TOKEN:int = 8
@@ -153,6 +158,9 @@ static func read(filename:String) -> MaszynaSceneryInfo:
     var mission_lines:PackedStringArray = []
     var in_header:bool = true
     var trainset:TrainsetData = null
+    # the end of the start's section the lines are in, empty outside one, and its tokens so far
+    var section_end:String = ""
+    var section_tokens:PackedStringArray = []
     var start:int = 0
     while start < bytes.size():
         var end:int = bytes.find(10, start)  # "\n"
@@ -183,6 +191,27 @@ static func read(filename:String) -> MaszynaSceneryInfo:
 
         var tokens:PackedStringArray = line.get_slice("//", 0).split(" ", false)
         if not tokens:
+            continue
+        if not section_end and START_SECTION_ENDS.has(tokens[0].to_lower()):
+            section_end = START_SECTION_ENDS[tokens[0].to_lower()]
+            section_tokens.clear()
+            tokens.remove_at(0)
+        if section_end:
+            var end_at:int = Array(tokens).map(func(token:String) -> String: return token.to_lower()).find(section_end)
+            section_tokens.append_array(tokens.slice(0, end_at) if end_at >= 0 else tokens)
+            if end_at < 0:
+                continue
+            # as the scenery's importers read them (maszyna_time_importer.gd, maszyna_config_importer.gd)
+            if section_end == START_SECTION_ENDS["time"] and section_tokens:
+                var start_time:float = TimeImporter.new().parse_hhmm_to_float(section_tokens[0])
+                if not is_nan(start_time):
+                    info.start_time = start_time
+            elif section_end == START_SECTION_ENDS["config"]:
+                for index:int in range(section_tokens.size() - 1):
+                    if section_tokens[index].to_lower() == MaszynaConfigNode.KEY_DAY_OF_YEAR:
+                        info.start_date = SceneryContentNode.date_from_day_of_year(
+                            section_tokens[index + 1].to_int(), Time.get_date_dict_from_system()["year"])
+            section_end = ""
             continue
         match tokens[0].to_lower():
             "trainset":
