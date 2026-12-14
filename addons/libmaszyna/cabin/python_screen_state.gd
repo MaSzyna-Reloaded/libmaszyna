@@ -335,15 +335,21 @@ static func _static_init() -> void:
         "lights_train_front": 0, "lights_train_rear": 0,
         "direction": 0, "mainctrl_pos": 0, "mainctrl_pos_count": 0, "main_ctrl_actual_pos": 0,
         "scndctrl_pos": 0, "scnd_ctrl_actual_pos": 0, "brakectrl_pos": 0.0, "localbrake_pos": 0.0,
+        # Train.cpp:768 DynamicBrakeCtrlPos - the separate ED brake controller, none ported
+        "dynamicbrake_pos": 0.0,
         "new_speed": 0.0, "speedctrl": 0.0, "speedctrlpower": 0.0, "speedctrlactive": false,
         "speedctrlstandby": false,
         "manual_brake": false, "dir_brake": false, "indir_brake": false, "emergency_brake": false,
         "brake_delay_flag": 0, "brake_op_mode_flag": 0, "pipelock": false,
         "ca": false, "shp": false, "distance_counter": 0.0, "pantpress": 0.0,
         "radio": false, "radio_channel": 0, "radio_volume": 0.0,
+        # Train.cpp:808 RadioFuse - whole, as the original starts it (MOVER.h:1652)
+        "radio_fuse": true,
         "door_lock": false, "door_step": false, "door_permit_left": false, "door_permit_right": false,
         "velocity": 0.0, "tractionforce": 0.0, "slipping_wheels": false, "sanding": false,
         "odometer": 0.0,
+        # Train.cpp:821 Odometer.km - the distance kept between the sessions
+        "odometer_total": 0.0,
         "traction_voltage": 0.0, "voltage": 0.0, "im": 0.0, "fuse": false, "epfuse": false,
         "power_drawn": 0.0, "power_returned": 0.0,
         "compressors_no": 0, "car_no": 0, "power_no": 0, "unit_no": 0,
