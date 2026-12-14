@@ -1,0 +1,7 @@
+// A scenery whose "config" section, over three lines, moves its date to the 32nd day of the year -
+// the 1st of February - and whose "time" section sets its clock to 05:20
+time 05:20 06:30 19:00 endtime
+config
+  movelight 32
+endconfig
+node -1 0 start_date_cell memcell 0 0 0 none 0 0 none endmemcell
