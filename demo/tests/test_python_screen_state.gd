@@ -18,3 +18,17 @@ func test_the_keys_of_what_the_train_may_have_are_present() -> void:
     assert_eq(screen["train_station1_name"], "nowhere")
     assert_eq(screen["train_station100_ah"], -1)
     assert_eq(screen["train_station1_tracks"], 1)
+
+
+## The keys the original added to TTrain::GetTrainState() after the port, with the value it starts
+## them at - a script reading one stops the whole screen without it (reports#108: the Vectron's
+## vectron_renderer_d.py and dynamicbrake_pos)
+func test_the_keys_added_by_the_original_since_the_port_are_present() -> void:
+    var screen: Dictionary = PythonScreenState.compose(RID(), {})
+
+    # Train.cpp:768, 763a76d48 - DynamicBrakeCtrlPos
+    assert_eq(screen.get("dynamicbrake_pos"), 0.0)
+    # Train.cpp:808, 30bdc3da6 - RadioFuse, whole (MOVER.h:1652)
+    assert_eq(screen.get("radio_fuse"), true)
+    # Train.cpp:821, 6dc42e976 - Odometer.km
+    assert_eq(screen.get("odometer_total"), 0.0)
