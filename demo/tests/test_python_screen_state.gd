@@ -32,3 +32,34 @@ func test_the_keys_added_by_the_original_since_the_port_are_present() -> void:
     assert_eq(screen.get("radio_fuse"), true)
     # Train.cpp:821, 6dc42e976 - Odometer.km
     assert_eq(screen.get("odometer_total"), 0.0)
+
+
+## The Vectron's screen opens its light menu on the computer's "0" key, universal10
+## (vectron_renderer_d.py:623): a cab control of the catalog, clicked, reaches the script
+func test_a_clicked_universal10_reaches_the_screen() -> void:
+    const UNIVERSAL10:StringName = &"universal10"
+    var sm42:VehicleController = load("res://tests/fixtures/sm42_vehicle.tres")
+    var physics_node:VehiclePhysicsNode = build_vehicle_node(
+            "PythonScreenUniversal", sm42, 0.0, MaszynaVehicleData.DriverType.DRIVER_HEAD)
+    var vehicle_node:RailVehicle3D = RailVehicle3D.new()
+    add_child(vehicle_node)
+    vehicle_node.controller_path = vehicle_node.get_path_to(physics_node)
+    await wait_idle_frames(2)
+    var vehicle:RID = vehicle_node.get_rid()
+    var entry:Dictionary = MmdSemanticCatalog.get_entry(UNIVERSAL10)
+    var controls:MaszynaCabinControls = MaszynaCabinControls.new()
+    controls.add_control(UNIVERSAL10, entry["widget_class"], entry["fixed_fields"])
+    CabinSystem.vehicle_attach_cab_logic(
+            vehicle, MaszynaCabinLogic.new(func(_cabin:RID) -> MaszynaCabinControls: return controls))
+    var button:CabinButton = CabinButton.new()
+    button.control_id = UNIVERSAL10
+    add_child_autofree(button)
+    button.set_vehicle_rid(vehicle)
+    await wait_idle_frames(2)
+
+    assert_false(PythonScreenState.compose(vehicle, {})["universal10"])
+    button.press()
+    assert_true(PythonScreenState.compose(vehicle, {})["universal10"], "the click reaches the screen")
+    CabinSystem.vehicle_attach_cab_logic(vehicle, null)
+    remove_child(vehicle_node)
+    vehicle_node.queue_free()

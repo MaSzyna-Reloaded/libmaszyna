@@ -18,6 +18,11 @@ const SCREEN_GLOW_RANGE_SETTING:StringName = &"maszyna/cabin/screen_glow_range"
 const SCREEN_GLOW_RANGE_DEFAULT:float = 1.0
 ## How far in front of the screen the glow stands, so it is not inside the panel
 const SCREEN_GLOW_OFFSET:float = 0.05
+## The original's command names a script sends (simulation::commandMap, PyInt.cpp:168-205) and the
+## vehicle commands they are
+const VEHICLE_COMMANDS:Dictionary[String, StringName] = {
+    "lightsset": &"lights_set",
+}
 
 var vehicle_rid:RID
 ## Absolute path of the script, without ".py"
@@ -33,7 +38,7 @@ var _screen:RID = RID()
 ## Lit in the average colour of each frame the script draws, while SCREEN_GLOW_ENABLED_SETTING is
 ## on - the glow follows it itself; null without a shining mesh
 var _glow:CabinGlow = null
-## Script commands with no wrapper equivalent yet, reported once each
+## Script commands not in VEHICLE_COMMANDS, reported once each
 var _unsupported_commands:Dictionary[String, bool] = {}
 
 
@@ -94,11 +99,14 @@ func _render() -> void:
     PythonScreenServer.screen_request_render(_screen, PythonScreenState.compose(vehicle_rid, parameters))
 
 
-## "command;param1;param2" (PyInt.cpp:151) - the original's command names are not mapped to the
-## wrapper's commands yet (TODO.md)
+## "command;param1;param2", both parameters whole numbers, 0 when left out - sent to the screen's
+## vehicle (PyInt.cpp:168-205)
 func _on_commands_received(commands:PackedStringArray) -> void:
     for command:String in commands:
         var command_name:String = command.get_slice(";", 0)
-        if not command_name in _unsupported_commands:
+        if command_name in VEHICLE_COMMANDS:
+            VehicleServer.vehicle_send_command(vehicle_rid, VEHICLE_COMMANDS[command_name],
+                    command.get_slice(";", 1).to_int(), command.get_slice(";", 2).to_int())
+        elif not command_name in _unsupported_commands:
             _unsupported_commands[command_name] = true
             push_warning("CabinPythonScreen: %s sends '%s', which is not supported" % [script_path, command_name])

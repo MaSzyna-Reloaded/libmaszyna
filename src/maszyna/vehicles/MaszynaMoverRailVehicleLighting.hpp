@@ -50,6 +50,11 @@ namespace godot {
             static constexpr int LIGHTS_LIST_CAPACITY = 17;
             /* the preset that lights both ends of every vehicle (DynObj.cpp:7337) */
             static constexpr int LIGHTS_POSITION_ALL_ENDS = 18;
+            static constexpr const char *LIGHTS_SET_COMMAND = "lights_set";
+            /* The custom preset lightsset writes, the original's Lights[front][17] and Lights[rear][17]
+             * (Train.cpp:5522) - the vendored Mover's table holds 17 rows only (MOVER.h:1233) */
+            int custom_front_lights = 0;
+            int custom_rear_lights = 0;
             TypedArray<RailVehicleLightListItem> light_position_list;
             const std::unordered_map<LightEnd, Maszyna::end> light_end_map = {
                     {LIGHT_END_FRONT, Maszyna::end::front},
@@ -69,11 +74,16 @@ namespace godot {
         protected:
             void _apply_configuration() override;
             void _fill_config_dictionary(Dictionary &p_config) const override;
+            void _register_commands() override;
+            void _unregister_commands() override;
 
         public:
             /* The occupied cab's light preset lit along the vehicles joined to it by control
              * (TDynamicObject::SetLights(), DynObj.cpp:7322) */
             void apply_light_preset() const;
+            /* Lights both ends with a preset that is not in the list, in the Mover's light bits (enum
+             * light, MOVER.h:192) - TTrain::OnCommand_lightsset (Train.cpp:5522) */
+            void lights_set(int p_front_lights, int p_rear_lights);
             TypedArray<RailVehicleLightListItem> get_lights_list() override {
                 return light_position_list;
             };

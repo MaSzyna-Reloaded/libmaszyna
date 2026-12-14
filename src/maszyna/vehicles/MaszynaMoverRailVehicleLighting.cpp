@@ -250,6 +250,26 @@ namespace godot {
         p_config["light_position_max"] = std::max(0, mover->LightsPosNo - 1);
     }
 
+    void MaszynaMoverRailVehicleLighting::_register_commands() {
+        RailVehicleLighting::_register_commands();
+        register_command(LIGHTS_SET_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleLighting::lights_set));
+    }
+
+    void MaszynaMoverRailVehicleLighting::_unregister_commands() {
+        RailVehicleLighting::_unregister_commands();
+        unregister_command(LIGHTS_SET_COMMAND);
+    }
+
+    // Original engine: TTrain::OnCommand_lightsset (Train.cpp:5522) - the custom position
+    void MaszynaMoverRailVehicleLighting::lights_set(const int p_front_lights, const int p_rear_lights) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        custom_front_lights = p_front_lights;
+        custom_rear_lights = p_rear_lights;
+        mover->LightsPos = LIGHTS_POSITION_ALL_ENDS;
+        apply_light_preset();
+    }
+
     // Original engine: TTrain::OnCommand_lightspresetactivatenext (Train.cpp:5193) - LightsPos runs
     // 1..LightsPosNo, and wraps around only with LightsWrap
     void MaszynaMoverRailVehicleLighting::increase_light_selector_position() {
@@ -288,6 +308,8 @@ namespace godot {
         ASSERT_MOVER(p_mover);
         const int lead_end = p_mover->CabOccupied >= 0 ? Maszyna::end::front : Maszyna::end::rear;
         const int preset = p_mover->LightsPos - 1;
+        // the custom position lightsset writes lies past the Mover's table
+        const bool custom_preset = p_mover->LightsPos == LIGHTS_POSITION_ALL_ENDS;
         const int automatic_markers =
                 p_mover->CabActive == 0 && (p_mover->InactiveCabFlag & Maszyna::activation::redmarkers) != 0
                         ? Maszyna::light::redmarker_left + Maszyna::light::redmarker_right
@@ -296,9 +318,11 @@ namespace godot {
         // occupied cab's end's column as the head of the trainset and RaLightsSet() puts it on the
         // vehicle's end by its direction (DynObj.cpp:7326-7330, 7380) - from a rear cab the two
         // swaps cancel out. Taken by the cab's end alone, the B car of an SA132 lit red ahead
-        const int head_lights =
-                automatic_markers > 0 ? automatic_markers : p_mover->Lights[Maszyna::end::front][preset];
-        const int rear_lights = automatic_markers > 0 ? automatic_markers : p_mover->Lights[Maszyna::end::rear][preset];
+        const int preset_head_lights =
+                custom_preset ? custom_front_lights : p_mover->Lights[Maszyna::end::front][preset];
+        const int preset_rear_lights = custom_preset ? custom_rear_lights : p_mover->Lights[Maszyna::end::rear][preset];
+        const int head_lights = automatic_markers > 0 ? automatic_markers : preset_head_lights;
+        const int rear_lights = automatic_markers > 0 ? automatic_markers : preset_rear_lights;
         const int end_of_train =
                 Maszyna::light::redmarker_left | Maszyna::light::redmarker_right | Maszyna::light::rearendsignals;
 
