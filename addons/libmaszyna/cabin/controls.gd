@@ -99,11 +99,13 @@ func button_type(control_id:StringName) -> CabinButton.ButtonType:
     return _button_types.get(control_id, CabinButton.ButtonType.TOGGLE)
 
 
-## The vehicle command the control is wired to (MaszynaCabinForwardCommands.wiring())
+## The vehicle command the control is wired to (MaszynaCabinForwardCommands.wiring()), shaped by its
+## button type (resolved_fields()) so a push button's push_controller_mode takes effect in real cabs
 func wiring(control_id:StringName) -> Dictionary:
     if not has_control(control_id):
         return {}
-    return MaszynaCabinForwardCommands.wiring(_classes[control_id], _fields[control_id], _targets[control_id])
+    return MaszynaCabinForwardCommands.wiring(
+            _classes[control_id], resolved_fields(control_id, {}), _targets[control_id])
 
 
 ## The fields of the control as this cab has it (MmdSemanticCatalog.resolve_fields()); one with no

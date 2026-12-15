@@ -127,6 +127,14 @@ func run_braking(scenery:String, vehicle:String, kind:Kind, brake_kind:Brake,
             occupied, RailVehicleController.COUPLER_END_FRONT, RailVehicleController.COUPLING_FLAG_COUPLER)
     # the local brake acts on its own car, an induction motor's on the trainset its blending drives
     var braking:Array = trainset if not brake_kind == Brake.LOCAL or blended else [occupied]
+    # Mover starts a GP freight locomotive in goods mode (bdelay_G, 35 s fill, Mover.cpp:8988):
+    # running light from 40 km/h it stops at 64-75% of MaxBP before the distributor finishes
+    # filling, never reaching the full pressure _ideal_distance() checks against. Set a light engine
+    # to P, as AutoRewident does (Driver.cpp:2166-2186)
+    if not brake_kind == Brake.LOCAL and trainset.size() == 1 \
+            and brake.get_delay_setting() == RailVehicleBrake.BRAKE_DELAY_G \
+            and brake.cntrl_brake_delays & RailVehicleBrake.BRAKE_DELAY_P:
+        VehicleServer.vehicle_send_command(occupied, "auto_rewident", RailVehicleBrake.BRAKE_DELAY_P)
     if brake_kind == Brake.TRAIN:
         # a press at a time: held, a handle that moves while the key is (FV4a) runs on to emergency
         var full:float = brake.get_handle_position(RailVehicleBrake.HANDLE_POSITION_FULL)
@@ -177,13 +185,24 @@ func run_braking(scenery:String, vehicle:String, kind:Kind, brake_kind:Brake,
     gut.p("%s: the cylinders at %.0f%% of %.2f bar after %.1f s, at %.1f m, %.1f km/h" % [
             vehicle, APPLIED_PRESSURE_SHARE * 100.0, most, applied * TICK, distances[applied], speeds[applied]])
     # an induction motor brakes electrodynamically first, its cylinders filling only as the ED
-    # brake fades at low speed (eimc Vh0..Vh1): its brakes are applied once either has
-    if blended and _most(ed_forces) > 0.0:
+    # brake fades at low speed (eimc Vh0..Vh1): its brakes count as applied from ED once ED
+    # actually reached APPLIED_PRESSURE_SHARE of the trainset's available ED force (a slow G-mode
+    # EStED with abed=1, like E6ACT, can have its rising ED force clipped by Vh1 well below full
+    # ED while the distributor is still filling)
+    var ed_available:float = 0.0
+    for car:RID in braking:
+        var car_engine:MaszynaMoverRailVehicleElectricInductionEngine = _engine(car) \
+                as MaszynaMoverRailVehicleElectricInductionEngine
+        if car_engine:
+            ed_available += car_engine.get_ed_brake_force_available()
+    var ed_most:float = _most(ed_forces)
+    if blended and ed_most > 0.0:
         var ed_applied:int = _applied(ed_forces)
         gut.p("%s: the ED brake at %.0f%% of %.0f kN after %.1f s, at %.1f m, %.1f km/h" % [
-                vehicle, APPLIED_PRESSURE_SHARE * 100.0, _most(ed_forces) / NEWTONS_PER_KILONEWTON,
+                vehicle, APPLIED_PRESSURE_SHARE * 100.0, ed_most / NEWTONS_PER_KILONEWTON,
                 ed_applied * TICK, distances[ed_applied], speeds[ed_applied]])
-        applied = mini(applied, ed_applied)
+        if ed_available <= 0.0 or ed_most >= ed_available * APPLIED_PRESSURE_SHARE:
+            applied = mini(applied, ed_applied)
     var ideal:float = _ideal_distance(trainset, braking, speeds[applied])
     var allowed:float = distances[applied] + ideal * DISTANCE_MARGIN
     gut.p("%s stopped from %.1f km/h in %.1f m, the data allows %.1f m (%.1f m braked in full from there)" % [
