@@ -1484,7 +1484,7 @@ static func _cabin_direction(driver:RID) -> int:
 ## controller's position with a target above none (UniCtrlList[].SetCtrlVal), any other past its
 ## positions of no power
 static func _asks_for_power(situation:MaszynaDriverTraction.Situation) -> bool:
-    if MaszynaDriverTraction.eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+    if MaszynaDriverTraction.eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
         return false
     var master:RailVehicleMasterController = MaszynaDriverTraction.master_controller(situation.controlling)
     if master == null:

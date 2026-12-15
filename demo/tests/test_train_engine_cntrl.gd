@@ -21,7 +21,7 @@ func test_defaults():
 func test_round_trip_and_update_without_crashing():
     engine.engine_configuration.cntrl_eim_control_additional_zeros = true
     engine.engine_configuration.cntrl_eim_control_emergency = true
-    engine.engine_configuration.cntrl_eim_control_type = MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_2
+    engine.engine_configuration.cntrl_eim_control_type = MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP_DELAYED
     engine.cntrl_auto_relay_mode = RailVehicleEngine.AUTO_RELAY_YES
     engine.cntrl_has_camshaft = true
     engine.engine_configuration.cntrl_series_shunt_on_series_position = true

@@ -1232,7 +1232,7 @@ static func is_done(situation:MaszynaDriverTraction.Situation, hint:Hint, parame
             var engine_configuration:MaszynaMoverEngineConfiguration = MaszynaDriverTraction.engine_configuration(diesel)
             var diesel_configuration:MaszynaMoverDieselConfiguration = MaszynaDriverTraction.diesel_configuration(diesel)
             if diesel and diesel.get_type() == RailVehicleEngine.DIESEL and engine_configuration and diesel_configuration \
-                    and engine_configuration.cntrl_eim_control_type == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0 \
+                    and engine_configuration.cntrl_eim_control_type == MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT \
                     and position < diesel_configuration.throttle_table_positions.size():
                 return (diesel_configuration.throttle_table_positions[position] as MaszynaMoverThrottlePositionItem).clutch_behavior \
                         == MaszynaMoverThrottlePositionItem.CLUTCH_BEHAVIOR_NONE and second_off
@@ -1329,7 +1329,7 @@ static func is_done(situation:MaszynaDriverTraction.Situation, hint:Hint, parame
             var acceleration_desired:float = situation.speed.acceleration_desired
             var master:RailVehicleMasterController = MaszynaDriverTraction.master_controller(controlling)
             var full_power:bool
-            if not MaszynaDriverTraction.eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+            if not MaszynaDriverTraction.eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
                 var engine:RailVehicleEngine = _engine(controlling)
                 full_power = engine != null and _eimic_real(engine) >= EIM_FULL_POWER
             else:
