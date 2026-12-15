@@ -41,6 +41,16 @@ namespace godot {
             void set_engine_configuration(const Ref<MaszynaMoverEngineConfiguration> &p_value);
             /* The Mover's model of the engine, read by the sounds and the AI (#316) */
             double get_circuit_nmax_rpm() const;
+            /* How fast the motor blowers at the end turn [1/s] (MotorBlowers[].revolutions) */
+            double get_motor_blowers_revolutions(RailVehicleController::CouplerEnd p_end) const;
+            /* The radiator fans' revolutions [rpm] of the main and auxiliary circuits */
+            double get_radiator_fan_rpm() const;
+            double get_auxiliary_radiator_fan_rpm() const;
+            /* How much faster one disc of the clutch turns than the other [rad/s] */
+            double get_clutch_slip() const;
+            /* The hydrodynamic retarder's revolutions and whether it is driven */
+            double get_retarder_rpm() const;
+            bool get_retarder_driven() const;
             double get_eimic_real() const;
             double get_clutch_desired() const;
             Ref<MaszynaMoverDieselConfiguration> get_diesel_configuration() const;

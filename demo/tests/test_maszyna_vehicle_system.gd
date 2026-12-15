@@ -11,8 +11,9 @@ const WAGON_FILE_NAME:String = "test_wagon"
 const PLAYER_SCENE:PackedScene = preload("res://addons/libreloaded/player/player.tscn")
 ## Long enough for MaszynaVehicleSoundServer's sweep to find the vehicle within earshot and build its sound
 const SOUND_TIMEOUT:float = 5.0
-## Exterior and cabin - the fixture has no running sounds
-const PLAYERS_PER_VEHICLE:int = 2
+## Exterior, cabin and running - the fixture has no running sounds of its own, but a train always has
+## the default flat spot sound (DynObj.cpp:7200-7202)
+const PLAYERS_PER_VEHICLE:int = 3
 
 var _previous_game_dir:String
 var _vehicles:Array[RID] = []
@@ -136,7 +137,7 @@ func test_vehicles_of_one_type_have_their_own_sound_built_within_earshot() -> vo
             func() -> bool: return _sound_players().size() == 2 * PLAYERS_PER_VEHICLE, SOUND_TIMEOUT)
 
     var players:Array[Node] = _sound_players()
-    assert_eq(players.size(), 2 * PLAYERS_PER_VEHICLE, "each vehicle has its exterior and its cabin player")
+    assert_eq(players.size(), 2 * PLAYERS_PER_VEHICLE, "each vehicle has its exterior, its cabin and its running player")
     var banks:Array[SfxBank] = []
     for sound_player:Node in players:
         var bank:SfxBank = (sound_player as SfxPlayer3D).bank

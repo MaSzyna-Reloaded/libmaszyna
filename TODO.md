@@ -244,14 +244,9 @@ drivermouseinput.cpp in it is in libreloaded's `TODO.md`.
 * MMD offsets of non-running sounds are used raw - not turned 180 degrees like the model
   (`MASZYNA_VEHICLE_FRAME`), so horns, compressor, brakes etc. sit mirrored (x, z). Running sounds
   convert (`MmdSoundBankInstancer._build_running_events()`).
-* Missing running sounds (#507): `motorblower:` (`DynObj.cpp:5745-5800`,
-  `8012-8080`), `wheelflat:` (`4722`), `transmission:` (`5822`), cab `huntingnoise:`
-  (`Train.cpp:8284`).
 * Wiper sounds (`wiperfrompark:`, `wipertopark:`, `DynObj.cpp:4082-4099`) not played; the arm
   swing direction not checked in game.
 * Wheel clatter bump (`AccVert`, `DynObj.cpp:3533`, cab shake only).
-* Open cab window (`Global.CabWindowOpen`, `DynObj.cpp:4638`, `Train.cpp:8274`); no cab window
-  state yet.
 * `pitchvariation:` (`sound.cpp:375`) is parsed, never applied.
 * `pantographup:`/`pantographdown:` play at the bank's position; the original places them at the
   pantograph that moved (`DynObj.cpp:3881-3934`, `4007-4036`). Dump the E186 bank.

@@ -16,6 +16,12 @@
 				The force of the brake with its cylinders at their full service pressure ([code]MaxBrakePress[0][/code]) at [param velocity] [km/h], in N - what the trainset's ED/EP blending shares out.
 			</description>
 		</method>
+		<method name="get_compressor_governor_lock" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the compressor's governor holds it idle at its upper pressure ([code]CompressorGovernorLock[/code]).
+			</description>
+		</method>
 		<method name="get_delay_setting" qualifiers="const">
 			<return type="int" />
 			<description>

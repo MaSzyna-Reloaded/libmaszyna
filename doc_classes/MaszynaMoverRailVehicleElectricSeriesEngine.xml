@@ -21,6 +21,13 @@
 				The traction an EIM controller actually asks for, -1-1 ([code]eimic_real[/code]).
 			</description>
 		</method>
+		<method name="get_motor_blowers_revolutions" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
+			<description>
+				How fast the motor blowers at [param end] turn, in revolutions a second ([code]MotorBlowers[].revolutions[/code]).
+			</description>
+		</method>
 	</methods>
 	<members>
 		<member name="dynamic_brake_resistance" type="float" setter="set_dynamic_brake_resistance" getter="get_dynamic_brake_resistance" default="5.8">

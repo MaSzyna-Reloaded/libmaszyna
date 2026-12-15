@@ -67,6 +67,16 @@ namespace godot {
             bool get_right_operating() const override;
             double get_right_step_position() const override;
             bool get_right_step_operating() const override;
+            /* Which way a side's door and its step move (is_opening, is_closing, step_unfolding,
+             * step_folding of Doors.instances[]) */
+            bool get_left_opening() const;
+            bool get_left_closing() const;
+            bool get_left_step_unfolding() const;
+            bool get_left_step_folding() const;
+            bool get_right_opening() const;
+            bool get_right_closing() const;
+            bool get_right_step_unfolding() const;
+            bool get_right_step_folding() const;
             void permit_step(bool p_state) override;
             void permit_doors(bool p_state, RailVehicleController::Side p_side) override;
             void operate_doors(bool p_state, RailVehicleController::Side p_side) override;

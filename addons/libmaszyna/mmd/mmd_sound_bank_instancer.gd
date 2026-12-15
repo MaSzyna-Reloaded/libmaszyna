@@ -16,12 +16,17 @@ const _COUPLER_LABELS:Array[String] = [
     "couplerdetach", "brakehosedetach", "mainhosedetach", "controldetach", "gangwaydetach", "heatingdetach",
     "coupleradapterattach", "coupleradapterremove",
 ]
-## Used when the vehicle defines none (DynObj.cpp:6693-6700, 7059-7062)
+## Used when the vehicle defines none (DynObj.cpp:6693-6700, 7059-7062, 7200-7202)
 const _DEFAULT_SOUNDS:Dictionary = {
     "couplerattach": "couplerattach_default",
     "couplerdetach": "couplerdetach_default",
     "unbrake": "[1007]estluz",
+    "wheelflat": "lomotpodkucia",
 }
+## The default flat spot's frequency factor ("lomotpodkucia 0.23 0.0", DynObj.cpp:7201); a road
+## vehicle has no flat spot sound (DynObj.cpp:5051)
+const _DEFAULT_WHEEL_FLAT_FREQUENCY_FACTOR:float = 0.23
+const _DEFAULT_WHEEL_FLAT_FREQUENCY_OFFSET:float = 0.0
 ## A cab without its own local brake hiss plays a copy of the main valve's (Train.cpp:9082-9089)
 const _LOCAL_BRAKE_FALLBACKS:Dictionary = {
     "localbrakesound": "airsound",
@@ -37,16 +42,32 @@ const _RUNNING_PLACEMENTS:Dictionary = {
     "curve": &"external",
     "outernoise": &"external",
     "wheel_clatter": &"external",
+    "wheelflat": &"external",
+    "transmission": &"engine",
+    "heater": &"engine",
+    "fakeengine": &"engine",
+    "radiatorfan1": &"engine",
+    "radiatorfan2": &"engine",
+    "motorblower": &"engine",
 }
 ## How high a door speaker stands over the rail [m] (DynObj.cpp:6636)
 const DOOR_SPEAKER_HEIGHT:float = 3.0
 ## A PA announcement's range is half its vehicle's length, under 0: on the listener
 ## (m_pasystem.announcement.range(), DynObj.cpp:4797)
 const PUBLIC_ADDRESS_RANGE_SHARE:float = 0.5
+## The load exchange's range is half its vehicle's length, under 0: on the listener (DynObj.cpp:6527, 6533)
+const LOAD_EXCHANGE_RANGE_SHARE:float = 0.5
 const _RUNNING_RANGES:Dictionary = {
     "curve": 200.0,
     "outernoise": 200.0,
     "runningnoise": -1.0,
+    "wheelflat": 200.0,
+    # Train.cpp:10729, 10742-10745: EU07_SOUND_CABCONTROLSCUTOFFRANGE and EU07_SOUND_GLOBALRANGE
+    "slipalarm": 7.5,
+    "fadesound": 7.5,
+    "resonancenoise": -1.0,
+    "windsound": -1.0,
+    "huntingnoise": -1.0,
 }
 ## Cab instruments, as unit_size/max_distance rather than a range: the generic mapping
 ## (MmdSoundEventBuilder._build_spatial_config, range/16 and range*7.5) ties the two together in
@@ -94,6 +115,7 @@ static func build_into(
     var internal_data:Array[MmdSoundSourceDefinition] = MmdSoundSourceParser.parse_internal_data(abs_mmd_path, context)
     var soundproofing:Array[PackedFloat32Array] = MmdSoundSourceParser.parse_vehicle_soundproofing(abs_mmd_path, context)
     var locations:Dictionary = MmdSoundSourceParser.parse_locations(abs_mmd_path, context)
+    var hunting_spring:PackedFloat32Array = MmdSoundSourceParser.parse_hunting_spring(abs_mmd_path, context)
     _merge_ignition_and_shutdown_into_engine(exterior_definitions, internal_data)
     # outernoise: takes the vehicle's Vmax for its Chunkrange (DynObj.cpp:6389)
     var controller:VehicleController = VehicleServer.vehicle_get_controller(vehicle_rid)
@@ -101,6 +123,11 @@ static func build_into(
     for definition:MmdSoundSourceDefinition in exterior_definitions:
         if definition.label == "outernoise" and controller:
             definition.chunk_range = int(controller.max_velocity)
+        # heard on the listener as far as half the vehicle's length, unless the MMD says
+        # (DynObj.cpp:6526-6535)
+        elif MmdSoundCatalog.get_entry(definition.label).get("around_vehicle", false) and controller \
+                and not definition.range_defined:
+            definition.range = -LOAD_EXCHANGE_RANGE_SHARE * controller.get_dimensions_length()
 
     var cabin_definitions:Array[MmdSoundSourceDefinition] = []
     for definition:MmdSoundSourceDefinition in internal_data:
@@ -109,7 +136,9 @@ static func build_into(
         if not definition.label in [
                 "buzzer", "buzzershp", "tachoclock", "brakesound", "slipperysound", "airsound", "airsound2",
                 "airsound3", "airsound4", "airsound5", "localbrakesound", "localbrakesound2", "runningnoise",
-                "distancecounter"] \
+                "distancecounter", "slipalarm", "fadesound", "resonancenoise", "windsound", "huntingnoise",
+                "linebreakerclose", "linebreakeropen", "engageslippery", "retarder", "startjolt"] \
+                and not MmdSoundCatalog.get_entry(definition.label).get("controller", &"") == &"event" \
                 and not definition.label in _COUPLER_LABELS:
             continue
         _apply_original_defaults(definition, true)
@@ -118,7 +147,7 @@ static func build_into(
         else:
             exterior_definitions.append(definition)
 
-    _add_default_sounds(exterior_definitions)
+    _add_default_sounds(exterior_definitions, road)
 
     var routed_exterior:Array[MmdSoundSourceDefinition] = []
     var running_exterior:Array[MmdSoundSourceDefinition] = []
@@ -132,13 +161,16 @@ static func build_into(
             routed_exterior.append(definition)
 
     var players:Array[Node] = [
-        _build_player(parent, vehicle_rid, "ExteriorSfxPlayer3D", routed_exterior, soundproofing, context, abs_mmd_path, false, locations),
-        _build_player(parent, vehicle_rid, "CabinSfxPlayer3D", cabin_definitions, soundproofing, context, abs_mmd_path, true, locations),
+        _build_player(parent, vehicle_rid, "ExteriorSfxPlayer3D", routed_exterior, soundproofing, context, abs_mmd_path,
+                false, locations, hunting_spring),
+        _build_player(parent, vehicle_rid, "CabinSfxPlayer3D", cabin_definitions, soundproofing, context, abs_mmd_path,
+                true, locations, hunting_spring),
     ]
     # own voice pool, so the looping running sounds never steal from (or lose to) the others
     if running_exterior:
         players.append(_build_player(
-                parent, vehicle_rid, "RunningSfxPlayer3D", running_exterior, soundproofing, context, abs_mmd_path, false, locations))
+                parent, vehicle_rid, "RunningSfxPlayer3D", running_exterior, soundproofing, context, abs_mmd_path, false,
+                locations, hunting_spring))
     # the PA system: its speakers are the doors' (m_doorspeakers, DynObj.cpp:7967), its announcements
     # what the MMD gives
     var announcements:Dictionary = MmdSoundSourceParser.parse_announcements(abs_mmd_path, context)
@@ -200,9 +232,13 @@ static func _build_announcement_event(event_name:String, file:String, vehicle_di
 static func _build_player(
         parent:Node3D, vehicle_rid:RID, player_name:String, definitions:Array[MmdSoundSourceDefinition],
         soundproofing:Array[PackedFloat32Array], context:MmdImportContext,
-        abs_mmd_path:String, cabin_only:bool, locations:Dictionary) -> SfxPlayer3D:
+        abs_mmd_path:String, cabin_only:bool, locations:Dictionary, hunting_spring:PackedFloat32Array) -> SfxPlayer3D:
     var events:Array[SfxEvent] = []
     var formulas := MmdSoundFormulas.new(vehicle_rid)
+    formulas.hunting_spring = hunting_spring
+    for definition:MmdSoundSourceDefinition in definitions:
+        formulas.sounds[definition.label] = definition
+    var revving:Array[MmdSoundSourceDefinition] = []
     var brake_definitions:Dictionary[String, MmdSoundSourceDefinition] = {}
     # a player of running sounds alone has a voice pool of its own size
     var only_running:bool = true
@@ -222,6 +258,23 @@ static func _build_player(
             continue
         if entry.get("controller", &"") == &"running":
             formulas.running_sound(definition, entry["event_name"], locations, events)
+            continue
+        if entry.get("controller", &"") == &"event":
+            formulas.event_sound(definition, entry, events)
+            only_running = false
+            continue
+        if entry.get("controller", &"") == &"door":
+            formulas.door_sound(definition, entry["event_name"], locations, events)
+            only_running = false
+            continue
+        if entry.get("controller", &"") == &"mirror":
+            formulas.mirror_sound(definition, entry["event_name"], locations, events)
+            only_running = false
+            continue
+        # after the engine, whose gain it reads
+        if entry.get("controller", &"") == &"revving":
+            revving.append(definition)
+            only_running = false
             continue
         only_running = false
         # one copy at every door speaker, at its offset in place of the sound's own (DynObj.cpp:6362),
@@ -250,6 +303,8 @@ static func _build_player(
             brake_definitions[label] = fallback.copy_as(label)
     for definition:MmdSoundSourceDefinition in brake_definitions.values():
         formulas.brake_sound(definition, MmdSoundCatalog.get_entry(definition.label)["event_name"], events)
+    for definition:MmdSoundSourceDefinition in revving:
+        formulas.revving_sound(definition, MmdSoundCatalog.get_entry(definition.label)["event_name"], events)
 
     var bank := SfxBank.new()
     bank.events = events
@@ -283,7 +338,9 @@ static func _apply_original_defaults(definition:MmdSoundSourceDefinition, from_i
         definition.range = MmdSoundCatalog.get_entry(definition.label)["range"]
     if definition.placement_defined:
         return
-    if from_internal_data:
+    if MmdSoundCatalog.get_entry(definition.label).has("placement"):
+        definition.placement = MmdSoundCatalog.get_entry(definition.label)["placement"]
+    elif from_internal_data:
         definition.placement = (
                 &"external" if definition.label == "slipperysound" or definition.label in _COUPLER_LABELS
                 else &"internal")
@@ -358,13 +415,17 @@ static func _merge_ignition_and_shutdown_into_engine(
             engine.sound_end = definition.sound_main
 
 
-static func _add_default_sounds(definitions:Array[MmdSoundSourceDefinition]) -> void:
+static func _add_default_sounds(definitions:Array[MmdSoundSourceDefinition], road:bool) -> void:
     for label:String in _DEFAULT_SOUNDS:
-        if definitions.any(func(definition:MmdSoundSourceDefinition) -> bool: return definition.label == label):
+        if (road and label == "wheelflat") \
+                or definitions.any(func(definition:MmdSoundSourceDefinition) -> bool: return definition.label == label):
             continue
         var definition := MmdSoundSourceDefinition.new()
         definition.label = label
         definition.sound_main = _DEFAULT_SOUNDS[label]
         definition.placement = &"external"
         definition.placement_defined = true
+        if label == "wheelflat":
+            definition.frequency_factor = _DEFAULT_WHEEL_FLAT_FREQUENCY_FACTOR
+            definition.frequency_offset = _DEFAULT_WHEEL_FLAT_FREQUENCY_OFFSET
         definitions.append(definition)

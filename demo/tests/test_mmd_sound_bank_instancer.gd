@@ -188,3 +188,34 @@ func test_a_door_location_is_its_offset_whatever_its_sides() -> void:
 
     assert_eq(locations["doors"], PackedFloat32Array(EN57_CAR_DOORS))
     assert_eq(locations["bogies"], PackedFloat32Array([-7.59, 7.27]), "the next list read as before")
+
+
+## DynObj.cpp:7200-7202 - a train without its own wheelflat: plays "lomotpodkucia 0.23 0.0"; a road
+## vehicle has no flat spot sound (DynObj.cpp:5051)
+func test_a_train_without_its_own_flat_spot_sound_gets_the_default_one() -> void:
+    var definitions:Array[MmdSoundSourceDefinition] = []
+    MmdSoundBankInstancer._add_default_sounds(definitions, false)
+    var flat:MmdSoundSourceDefinition = null
+    for definition:MmdSoundSourceDefinition in definitions:
+        if definition.label == "wheelflat":
+            flat = definition
+    assert_not_null(flat)
+    if not flat:
+        return
+    assert_eq(flat.sound_main, "lomotpodkucia")
+    assert_almost_eq(flat.frequency_factor, 0.23, 0.0001)
+    assert_almost_eq(flat.frequency_offset, 0.0, 0.0001)
+
+    var road:Array[MmdSoundSourceDefinition] = []
+    MmdSoundBankInstancer._add_default_sounds(road, true)
+    assert_false(road.any(func(definition:MmdSoundSourceDefinition) -> bool: return definition.label == "wheelflat"))
+
+
+## The line breaker's sounds are read from internaldata:, and sound at the engine (DynObj.h:453-454)
+func test_internal_data_sounds_outside_the_cab_keep_their_placement() -> void:
+    for label:String in ["linebreakerclose", "linebreakeropen", "engageslippery", "retarder"]:
+        var definition:MmdSoundSourceDefinition = MmdSoundSourceDefinition.new()
+        definition.label = label
+        MmdSoundBankInstancer._apply_original_defaults(definition, true)
+
+        assert_eq(definition.placement, &"engine", label)

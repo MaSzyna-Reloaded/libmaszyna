@@ -3,6 +3,18 @@
 namespace godot {
     void MaszynaMoverRailVehicleDieselEngine::_bind_methods() {
         ClassDB::bind_method(
+                D_METHOD("get_motor_blowers_revolutions", "end"),
+                &MaszynaMoverRailVehicleDieselEngine::get_motor_blowers_revolutions);
+        ClassDB::bind_method(
+                D_METHOD("get_radiator_fan_rpm"), &MaszynaMoverRailVehicleDieselEngine::get_radiator_fan_rpm);
+        ClassDB::bind_method(
+                D_METHOD("get_auxiliary_radiator_fan_rpm"),
+                &MaszynaMoverRailVehicleDieselEngine::get_auxiliary_radiator_fan_rpm);
+        ClassDB::bind_method(D_METHOD("get_clutch_slip"), &MaszynaMoverRailVehicleDieselEngine::get_clutch_slip);
+        ClassDB::bind_method(D_METHOD("get_retarder_rpm"), &MaszynaMoverRailVehicleDieselEngine::get_retarder_rpm);
+        ClassDB::bind_method(
+                D_METHOD("get_retarder_driven"), &MaszynaMoverRailVehicleDieselEngine::get_retarder_driven);
+        ClassDB::bind_method(
                 D_METHOD("get_circuit_nmax_rpm"), &MaszynaMoverRailVehicleDieselEngine::get_circuit_nmax_rpm);
         ClassDB::bind_method(D_METHOD("get_eimic_real"), &MaszynaMoverRailVehicleDieselEngine::get_eimic_real);
         ClassDB::bind_method(D_METHOD("get_clutch_desired"), &MaszynaMoverRailVehicleDieselEngine::get_clutch_desired);
@@ -56,5 +68,30 @@ namespace godot {
 
     double MaszynaMoverRailVehicleDieselEngine::get_clutch_desired() const {
         return diesel_engine_unit_impl.get_clutch_desired();
+    }
+
+    double MaszynaMoverRailVehicleDieselEngine::get_motor_blowers_revolutions(
+            const RailVehicleController::CouplerEnd p_end) const {
+        return drive_unit_impl.get_motor_blowers_revolutions(p_end);
+    }
+
+    double MaszynaMoverRailVehicleDieselEngine::get_radiator_fan_rpm() const {
+        return diesel_engine_unit_impl.get_radiator_fan_rpm();
+    }
+
+    double MaszynaMoverRailVehicleDieselEngine::get_auxiliary_radiator_fan_rpm() const {
+        return diesel_engine_unit_impl.get_auxiliary_radiator_fan_rpm();
+    }
+
+    double MaszynaMoverRailVehicleDieselEngine::get_clutch_slip() const {
+        return diesel_engine_unit_impl.get_clutch_slip();
+    }
+
+    double MaszynaMoverRailVehicleDieselEngine::get_retarder_rpm() const {
+        return diesel_engine_unit_impl.get_retarder_rpm();
+    }
+
+    bool MaszynaMoverRailVehicleDieselEngine::get_retarder_driven() const {
+        return diesel_engine_unit_impl.get_retarder_driven();
     }
 } // namespace godot

@@ -8,4 +8,54 @@
 	</description>
 	<tutorials>
 	</tutorials>
+	<methods>
+		<method name="get_left_closing" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the left door closes ([code]Doors.instances[].is_closing[/code]).
+			</description>
+		</method>
+		<method name="get_left_opening" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the left door opens ([code]Doors.instances[].is_opening[/code]).
+			</description>
+		</method>
+		<method name="get_left_step_folding" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the left door's step folds ([code]Doors.instances[].step_folding[/code]).
+			</description>
+		</method>
+		<method name="get_left_step_unfolding" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the left door's step unfolds ([code]Doors.instances[].step_unfolding[/code]).
+			</description>
+		</method>
+		<method name="get_right_closing" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the right door closes ([code]Doors.instances[].is_closing[/code]).
+			</description>
+		</method>
+		<method name="get_right_opening" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the right door opens ([code]Doors.instances[].is_opening[/code]).
+			</description>
+		</method>
+		<method name="get_right_step_folding" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the right door's step folds ([code]Doors.instances[].step_folding[/code]).
+			</description>
+		</method>
+		<method name="get_right_step_unfolding" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the right door's step unfolds ([code]Doors.instances[].step_unfolding[/code]).
+			</description>
+		</method>
+	</methods>
 </class>

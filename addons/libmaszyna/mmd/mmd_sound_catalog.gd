@@ -23,9 +23,9 @@ class_name MmdSoundCatalog
 ## discipline as the cabin catalog.
 
 ## How a regular sound follows its value: plays while it is non-zero within the thresholds (TOGGLE),
-## plays while within them with the value as its parameter (CONTINUOUS), or plays once whenever it
-## changes (CHANGE, an event count)
-enum TriggerMode { TOGGLE, CONTINUOUS, CHANGE }
+## plays while within them with the value as its parameter (CONTINUOUS), plays once whenever it
+## changes (CHANGE, an event count), or plays once as it turns on (RISE) or off (FALL)
+enum TriggerMode { TOGGLE, CONTINUOUS, CHANGE, RISE, FALL }
 
 static var _catalog:Dictionary = {}
 
@@ -48,6 +48,55 @@ static func _static_init() -> void:
             "event_name": &"battery",
             "state_property": "battery_enabled",
             "trigger_mode": TriggerMode.TOGGLE,
+        },
+        # water_pump/water_heater loop while active (DynObj.cpp:8413-8432)
+        "waterpump": {
+            "event_name": &"water_pump",
+            "state_property": "water_pump_active",
+            "trigger_mode": TriggerMode.TOGGLE,
+            "placement": &"engine",
+        },
+        "waterheater": {
+            "event_name": &"water_heater",
+            "state_property": "water_heater_active",
+            "trigger_mode": TriggerMode.TOGGLE,
+            "placement": &"engine",
+        },
+        # the load taken off and put on, played over again while it lasts (DynObj.cpp:4790-4801) - on
+        # the listener as far as half the vehicle's length (DynObj.cpp:6526-6535, MmdSoundBankInstancer)
+        "unloading": {
+            "event_name": &"unloading",
+            "state_property": "unloading",
+            "trigger_mode": TriggerMode.TOGGLE,
+            "placement": &"general",
+            "around_vehicle": true,
+        },
+        "loading": {
+            "event_name": &"loading",
+            "state_property": "loading",
+            "trigger_mode": TriggerMode.TOGGLE,
+            "placement": &"general",
+            "around_vehicle": true,
+        },
+        # sSand loops while the sander doses (DynObj.cpp:4719-4725)
+        "sand": {
+            "event_name": &"sand",
+            "state_property": "sand_active",
+            "trigger_mode": TriggerMode.TOGGLE,
+            "placement": &"external",
+        },
+        # the main circuit closing and opening (DynObj.cpp:8434-8464)
+        "linebreakerclose": {
+            "event_name": &"line_breaker_close",
+            "state_property": "main_switch_enabled",
+            "trigger_mode": TriggerMode.RISE,
+            "placement": &"engine",
+        },
+        "linebreakeropen": {
+            "event_name": &"line_breaker_open",
+            "state_property": "main_switch_enabled",
+            "trigger_mode": TriggerMode.FALL,
+            "placement": &"engine",
         },
         # Coupler attach/detach one-shots per coupling type (DynObj.cpp:6409-6520, played at
         # DynObj.cpp:4855-4905). The vehicle reports each attach and each detach once
@@ -147,6 +196,14 @@ static func _static_init() -> void:
             "event_name": &"compressor",
             "state_property": "compressor_enabled",
             "trigger_mode": TriggerMode.TOGGLE,
+        },
+        # the compressor idling while its governor holds it (DynObj.cpp:4520-4533) - with it the
+        # compressor itself is heard only while the governor lets it pump (MmdSoundFormulas)
+        "compressoridle": {
+            "event_name": &"compressor_idle",
+            "state_property": "compressor_enabled",
+            "trigger_mode": TriggerMode.TOGGLE,
+            "placement": &"engine",
         },
         # sConverter runs while ConverterFlag is set (DynObj.cpp:4433-4450)
         "converter": {
@@ -290,6 +347,78 @@ static func _static_init() -> void:
         "wheel_clatter": {"event_name": &"wheel_clatter", "controller": &"running"},
         # Cab running noise (Train.cpp:8272, update_sounds_runningnoise())
         "runningnoise": {"event_name": &"running_noise", "controller": &"running"},
+        # The cab's resonance and wind on the windows (Train.cpp:10296-10316, update_sounds_resonancenoise())
+        "resonancenoise": {"event_name": &"resonance_noise", "controller": &"running"},
+        "windsound": {"event_name": &"wind", "controller": &"running"},
+        # The cab's ambient sound, always on (Train.cpp:10277-10282), and its slip alarm (Train.cpp:10284-10294)
+        "fadesound": {"event_name": &"cabin_ambient", "controller": &"running"},
+        "slipalarm": {"event_name": &"slip_alarm", "controller": &"running"},
+        # The gearbox (DynObj.cpp:6228-6236, 8882-8890)
+        "transmission": {"event_name": &"transmission", "controller": &"running"},
+        # A wheel's flat spot (DynObj.cpp:5050-5062)
+        "wheelflat": {"event_name": &"wheel_flat", "controller": &"running"},
+        # The train heating (DynObj.cpp:4548-4565)
+        "heater": {"event_name": &"heater", "controller": &"running"},
+        # An induction motor vehicle's engine sound by its force share (DynObj.cpp:8567-8578)
+        "fakeengine": {"event_name": &"fake_engine", "controller": &"running"},
+        # A diesel's main and auxiliary circuit radiator fans (DynObj.cpp:8806-8835); the original never
+        # reads radiatorfan2: - it compares the label without its colon (DynObj.cpp:6222) - read here
+        # as it was meant
+        "radiatorfan1": {"event_name": &"radiator_fan", "controller": &"running"},
+        "radiatorfan2": {"event_name": &"auxiliary_radiator_fan", "controller": &"running"},
+        # A diesel's revving as its revolutions rise (DynObj.cpp:6090-6094, 8519-8561)
+        "dieselinc": {"event_name": &"engine_revving", "controller": &"revving", "placement": &"engine"},
+        # A diesel's clutch slipping and its hydrodynamic retarder (DynObj.cpp:8612-8645)
+        "engageslippery": {"event_name": &"clutch_slip", "controller": &"running", "placement": &"engine"},
+        "retarder": {"event_name": &"retarder", "controller": &"running", "placement": &"engine"},
+        # The motor blowers, one per `tractionmotors:` location (DynObj.cpp:6170-6200, 8759-8780)
+        "motorblower": {"event_name": &"motor_blower", "controller": &"running"},
+        # The jolt as the vehicle starts moving (DynObj.cpp:5095-5104)
+        "startjolt": {"event_name": &"start_jolt", "controller": &"running", "placement": &"general"},
+        # Played once on an event the Mover reports (MaszynaVehicleSoundServer's counts of
+        # MaszynaMoverRailVehicleController's signals), its loud form - where it has one - from a
+        # count of its own (MmdSoundFormulas.event_sound()): the relays (DynObj.cpp:8836-8880), the
+        # pneumatic relay (DynObj.cpp:5105-5114), the buffers and couplers (DynObj.cpp:5128-5190)
+        "relay": {"event_name": &"relay", "controller": &"event", "placement": &"engine",
+            "count": "relay", "loud_count": "relay_loud"},
+        "shuntfield": {"event_name": &"shunt_field_relay", "controller": &"event", "placement": &"engine",
+            "count": "shunt_field_relay", "loud_count": "shunt_field_relay_loud"},
+        "wejscie_na_bezoporow": {"event_name": &"parallel_relay_loud", "controller": &"event",
+            "placement": &"engine", "count": "parallel_relay_loud"},
+        "wejscie_na_drugi_uklad": {"event_name": &"parallel_relay", "controller": &"event",
+            "placement": &"engine", "count": "parallel_relay"},
+        "pneumaticrelay": {"event_name": &"pneumatic_relay", "controller": &"event", "placement": &"external",
+            "count": "pneumatic_relay", "loud_count": "pneumatic_relay_loud"},
+        "bufferclamp": {"event_name": &"buffer_clash", "controller": &"event", "placement": &"external",
+            "count": "buffer_clash", "fallback_count": "buffer_clash_loud", "fallback_for": "bufferclamp_loud"},
+        "bufferclamp_loud": {"event_name": &"buffer_clash_loud", "controller": &"event", "placement": &"external",
+            "count": "buffer_clash_loud"},
+        "couplerstretch": {"event_name": &"coupler_stretch", "controller": &"event", "placement": &"external",
+            "count": "coupler_stretch", "fallback_count": "coupler_stretch_loud", "fallback_for": "couplerstretch_loud"},
+        "couplerstretch_loud": {"event_name": &"coupler_stretch_loud", "controller": &"event",
+            "placement": &"external", "count": "coupler_stretch_loud"},
+        # At every door of `doors:`, on each of its sides (DynObj.cpp:6662-6706): its door and step
+        # moving, the doors locking and unlocking, their permit (DynObj.cpp:4850-4916, 5116-5124)
+        "dooropen": {"event_name": &"door_open", "controller": &"door", "placement": &"general"},
+        "doorclose": {"event_name": &"door_close", "controller": &"door", "placement": &"general"},
+        "doorstepopen": {"event_name": &"door_step_open", "controller": &"door", "placement": &"general"},
+        "doorstepclose": {"event_name": &"door_step_close", "controller": &"door", "placement": &"general"},
+        "doorlock": {"event_name": &"door_lock", "controller": &"door", "placement": &"general"},
+        "doorunlock": {"event_name": &"door_unlock", "controller": &"door", "placement": &"general"},
+        "doorpermit": {"event_name": &"door_permit", "controller": &"door", "placement": &"general"},
+        # At every mirror of `mirrors:`, on each side, as it sets off unfolding or folding at the cab in
+        # use (DynObj.cpp:4274-4275, 6714-6733, 7958-7972)
+        "mirroropen": {"event_name": &"mirror_unfold", "controller": &"mirror", "placement": &"general"},
+        "mirrorclose": {"event_name": &"mirror_fold", "controller": &"mirror", "placement": &"general"},
+        # the player's vehicle's direction relays (Train.cpp:10054-10090)
+        "directionrelay_d": {"event_name": &"direction_relay_forward", "controller": &"event",
+            "placement": &"engine", "count": "direction_relay_forward"},
+        "directionrelay_n": {"event_name": &"direction_relay_neutral", "controller": &"event",
+            "placement": &"engine", "count": "direction_relay_neutral"},
+        "directionrelay_r": {"event_name": &"direction_relay_backward", "controller": &"event",
+            "placement": &"engine", "count": "direction_relay_backward"},
+        # The cab's running noise while the bogies hunt (Train.cpp:10331-10350)
+        "huntingnoise": {"event_name": &"hunting_noise", "controller": &"running"},
     }
 
 

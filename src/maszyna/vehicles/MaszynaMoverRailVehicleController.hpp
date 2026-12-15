@@ -52,6 +52,8 @@ namespace godot {
             /* The coupled vehicle as this end's neighbour; false when the end is not coupled */
             bool _neighbour_from_coupler(CouplerEnd p_end);
             void _consume_coupler_events();
+            /* The Mover's sound flags consumed: what they report announced, each case a signal of its own */
+            void _consume_sound_events();
             /* The Mover's event flag consumed: a derailment announced (derailed_signal) */
             void _consume_events();
             /* The cab switched on and the one in command as last announced (active_cabin_changed):
@@ -88,6 +90,21 @@ namespace godot {
             bool get_coupler_stretched() const override;
 
         public:
+            /* What the Mover reports for its sounds (SoundFlag, TCoupling::sounds), once each as it
+             * happens (DynObj.cpp:5105-5126, 5128-5190, 8836-8880) */
+            static const char *relay_switched_signal;
+            static const char *relay_switched_loud_signal;
+            static const char *shunt_field_relay_switched_signal;
+            static const char *shunt_field_relay_switched_loud_signal;
+            static const char *parallel_relay_switched_signal;
+            static const char *parallel_relay_switched_loud_signal;
+            static const char *pneumatic_relay_switched_signal;
+            static const char *pneumatic_relay_switched_loud_signal;
+            static const char *door_permit_granted_signal;
+            static const char *buffers_clashed_signal;
+            static const char *buffers_clashed_loud_signal;
+            static const char *coupler_stretched_signal;
+            static const char *coupler_stretched_loud_signal;
             /* Type= : bitmask identifying a vehicle's special-cased behavior family (TrainType,
              * MOVER.h) */
             enum TrainType {
@@ -156,6 +173,8 @@ namespace godot {
             double get_velocity() const override;
             double get_speed() const override;
             double get_acceleration() const override;
+            /* The acceleration along the track from the change of the velocity [m/s^2] (AccSVBased) */
+            double get_velocity_acceleration() const;
             double get_mass_total() const override;
             double get_total_distance() const override;
             Direction get_direction() const override;

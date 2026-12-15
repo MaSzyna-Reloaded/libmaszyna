@@ -93,6 +93,46 @@ const RGB_MAX:float = 255.0
 ## How far a control's click carries (EU07_SOUND_CABCONTROLSCUTOFFRANGE, sound.h:17; Gauge.h:109,
 ## Button.h:57-58)
 const CONTROL_SOUND_MAX_DISTANCE:float = 7.5
+## The cab's sounds a control plays when it has none of its own for the way it moves (internaldata:'s
+## ctrl:, ctrlscnd:, reverserkey:, switch:, pneumaticswitch:; TGauge::UpdateValue()'s fallback,
+## Gauge.cpp:344-351), by the label of the control the original hands each of them to (Train.cpp's
+## UpdateValue(..., dsb*) calls): the controllers and the reverser key their own both ways
+const CONTROL_FALLBACK_SOUNDS:Dictionary[String, String] = {
+    "mainctrl": "ctrl",
+    "jointctrl": "ctrl",
+    "scndctrl": "ctrlscnd",
+    "dirkey": "reverserkey",
+}
+## the anti-slip button pressed: the pneumatic switch on an electro-pneumatic brake (Train.cpp:2236-2262)
+const ANTISLIP_LABEL:String = "antislip_bt"
+## internaldata:'s labels of those sounds
+const CONTROL_FALLBACK_SOUND_LABELS:Array[String] = ["ctrl", "ctrlscnd", "reverserkey", "switch", "pneumaticswitch"]
+## switch: both ways
+const SWITCH_FALLBACK_LABELS:Array[String] = [
+    "autosandallow_sw", "battery_sw", "batteryoff_sw", "batteryon_sw", "brakeprofile_sw", "brakeprofileg_sw",
+    "brakeprofiler_sw", "cabactivation_sw", "cablightdim_sw", "compartmentlights_sw", "compartmentlightsoff_sw",
+    "compartmentlightson_sw", "compressor_sw", "compressorlist_sw", "compressorlocal_sw", "converter_sw",
+    "converterfuse_bt", "converterlocal_sw", "converteroff_sw", "dashboardlight_sw", "departure_signal_bt",
+    "dimheadlights_sw", "dirbackward_bt", "dirforward_bt", "dirneutral_bt", "distancecounter_sw", "door_left_sw",
+    "door_right_sw", "door_signalling_sw", "doorleftoff_sw", "doorlefton_sw", "doorleftpermit_sw",
+    "doorpermitpreset_sw", "doorrightoff_sw", "doorrighton_sw", "doorrightpermit_sw", "epbrake_bt", "fuelpump_sw",
+    "fuse_bt", "instrumentlight_sw", "leftend_sw", "leftlight_sw", "lights_sw", "main_off_bt", "main_on_bt",
+    "main_sw", "maxcurrent_sw", "moderndimmer_sw", "motorblowersalloff_sw", "motorblowersfront_sw",
+    "motorblowersrear_sw", "nextcurrent_sw", "oilfuelpump_sw", "oilpump_sw", "pantalloff_sw", "pantselected_sw",
+    "pantselectedoff_sw", "pantvalves_sw", "pantvalvesoff_bt", "pantvalvesupdate_bt", "radiofuseoff_sw",
+    "radiofuseon_sw", "radiooff_sw", "radioon_sw", "rearleftend_sw", "rearleftlight_sw", "rearrightend_sw",
+    "rearrightlight_sw", "rearupperlight_sw", "releaser_bt", "rightend_sw", "rightlight_sw", "signalling_sw",
+    "speedbutton0", "speedbutton1", "speedbutton2", "speedbutton3", "speedbutton4", "speedbutton5", "speedbutton6",
+    "speedbutton7", "speedbutton8", "speedbutton9", "speedctrlpowerdec_bt", "speedctrlpowerinc_bt", "speeddec_bt",
+    "speedinc_bt", "springbrakeoff_bt", "springbrakeon_bt", "stlinoff_bt", "tempomat_sw", "tempomatoff_sw",
+    "timetablelight_sw", "trainheating_sw", "universalbrake1_bt", "universalbrake2_bt", "universalbrake3_bt",
+    "upperlight_sw", "watercircuitslink_sw", "waterheater_sw", "waterheaterbreaker_sw", "waterpump_sw",
+    "waterpumpbreaker_sw", "wipers_sw"
+]
+## switch: only as it is switched on
+const SWITCH_ON_FALLBACK_LABELS:Array[String] = [
+    "dooralloff_sw", "doorallon_sw", "sand_bt", "security_reset_bt", "shp_reset_bt"
+]
 ## Voices of the cab's control sounds together, so clicks of several controls overlap
 const CONTROL_SOUND_VOICE_COUNT:int = 16
 
@@ -312,6 +352,8 @@ static func parse(
     for sound:MmdSoundSourceDefinition in MmdSoundSourceParser.parse_internal_data(abs_mmd_path, context):
         if sound.label == RADIO_STOP_SOUND_LABEL:
             definition.radio_stop_sound = sound
+        elif sound.label in CONTROL_FALLBACK_SOUND_LABELS:
+            definition.control_fallback_sounds[sound.label] = sound.sound_main
     definition.diagnostics = context.diagnostics
     return definition
 
@@ -745,6 +787,10 @@ static func build_into(
     sound_player.bank = sound_bank
     generated_root.add_child(sound_player)
     var sound_events:Array[SfxEvent] = []
+    var brake:RailVehicleBrake = RailVehicleServer.vehicle_component_get(
+            vehicle_rid, RailVehicleComponentType.COMPONENT_BRAKES) as RailVehicleBrake
+    var electro_pneumatic:bool = brake != null \
+            and brake.cntrl_brake_system == RailVehicleBrake.BRAKE_SYSTEM_ELECTRO_PNEUMATIC
 
     for descriptor:MmdInstrumentDescriptor in definition.instruments:
         if not MmdSemanticCatalog.has_label(descriptor.label):
@@ -776,7 +822,9 @@ static func build_into(
         var sound_position:Vector3 = (
                 generated_root.to_local((widget.get_node(mesh_path) as Node3D).global_position) if mesh_path
                 else Vector3.ZERO)
-        _apply_sound(widget, descriptor, sound_player, sound_position, sound_events, vehicle_dir)
+        var fallbacks:PackedStringArray = _control_fallback_sounds(descriptor.label, definition, electro_pneumatic)
+        _apply_sound(widget, descriptor, sound_player, sound_position, sound_events, vehicle_dir, fallbacks[0],
+                fallbacks[1])
         widget.set_vehicle_rid(vehicle_rid)
         # A gauge's own lamp: TGauge takes "<name>_on" as the lit state of the control, shown
         # instead of the control while the flag its entry names is set (Gauge.cpp:204-210, 386-392)
@@ -1264,14 +1312,15 @@ static func _build_widget(
 ## the override lists. CabinGauge has no sound, so this is a no-op for it.
 static func _apply_sound(
         widget:Node, descriptor:MmdInstrumentDescriptor, sound_player:SfxPlayer3D,
-        sound_position:Vector3, events:Array[SfxEvent], vehicle_dir:String) -> void:
+        sound_position:Vector3, events:Array[SfxEvent], vehicle_dir:String, fallback_increase:String = "",
+        fallback_decrease:String = "") -> void:
     if not "sound_player" in widget:
         return
     widget.set("sound_player", sound_player)
-    var increase:StringName = _add_control_sound(
-            events, widget, "increase", descriptor.sound_increase, sound_position, vehicle_dir)
-    var decrease:StringName = _add_control_sound(
-            events, widget, "decrease", descriptor.sound_decrease, sound_position, vehicle_dir)
+    var increase:StringName = _add_control_sound(events, widget, "increase",
+            descriptor.sound_increase if descriptor.sound_increase else fallback_increase, sound_position, vehicle_dir)
+    var decrease:StringName = _add_control_sound(events, widget, "decrease",
+            descriptor.sound_decrease if descriptor.sound_decrease else fallback_decrease, sound_position, vehicle_dir)
     if "sound_on_event" in widget:
         widget.set("sound_on_event", increase)
         widget.set("sound_off_event", decrease)
@@ -1304,6 +1353,23 @@ static func _apply_sound(
                 vehicle_dir)
     widget.set("sound_override_events", positive)
     widget.set("sound_override_negative_events", negative)
+
+
+## The files of the cab's sounds the control `label` plays going up and down when it has none of its
+## own (CONTROL_FALLBACK_SOUNDS); empty where the original hands it none
+static func _control_fallback_sounds(
+        label:String, definition:MmdCabinDefinition, electro_pneumatic:bool) -> PackedStringArray:
+    var sounds:Dictionary[String, String] = definition.control_fallback_sounds
+    if CONTROL_FALLBACK_SOUNDS.has(label):
+        var both:String = sounds.get(CONTROL_FALLBACK_SOUNDS[label], "")
+        return PackedStringArray([both, both])
+    if label == ANTISLIP_LABEL:
+        return PackedStringArray([sounds.get("pneumaticswitch" if electro_pneumatic else "switch", ""), ""])
+    if label in SWITCH_FALLBACK_LABELS:
+        return PackedStringArray([sounds.get("switch", ""), sounds.get("switch", "")])
+    if label in SWITCH_ON_FALLBACK_LABELS:
+        return PackedStringArray([sounds.get("switch", ""), ""])
+    return PackedStringArray(["", ""])
 
 
 ## One event of the cab's bank - a control's one-shot, sounding at `sound_position`. Returns its

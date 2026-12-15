@@ -27,8 +27,11 @@ namespace godot {
     class RailVehicleElectricSeriesEngine;
     class RailVehicleEngine;
     class RailVehicleEnginePowerSource;
+    class RailVehicleHeating;
     class RailVehicleMasterController;
     class RailVehicleSpringBrake;
+    class RailVehicleSwitches;
+    class MaszynaMoverRailVehicleLoad;
     class RailVehicleWheels;
     class RoadVehicleController;
     class TrainSoundListener3D;
@@ -100,6 +103,10 @@ namespace godot {
                 QUANTITY_SPRING_BRAKE_ACTIVE,
                 QUANTITY_WHEELS_SLIPPING,
                 QUANTITY_WHEELS_ROTATION,
+                /* The wheels' flat spot [mm] (WheelFlat) */
+                QUANTITY_WHEELS_FLAT,
+                /* The bogies hunt at speed (TruckHunting) */
+                QUANTITY_TRUCK_HUNTING,
                 QUANTITY_ENGINE_POWER,
                 QUANTITY_ENGINE_REVOLUTIONS,
                 QUANTITY_ENGINE_RPM,
@@ -113,6 +120,9 @@ namespace godot {
                 QUANTITY_ENGINE_INVERTER_FORCE_SHARE,
                 QUANTITY_MOTOR_MOMENTUM,
                 QUANTITY_MASTER_CONTROLLER_POSITION,
+                /* The positions the master and secondary controllers have actually reached */
+                QUANTITY_MAIN_ACTUAL_POSITION,
+                QUANTITY_SECOND_ACTUAL_POSITION,
                 QUANTITY_CAR_ENGINE_RUNNING,
                 QUANTITY_CAR_ENGINE_REVOLUTIONS,
                 QUANTITY_CAR_THROTTLE,
@@ -122,6 +132,8 @@ namespace godot {
                 QUANTITY_CURVE_RADIUS,
                 QUANTITY_CURVE_CANT,
                 QUANTITY_OUTER_NOISE_AUDIBLE,
+                /* The listener's cab has its window open (Global.CabWindowOpen) */
+                QUANTITY_CAB_WINDOW_OPEN,
                 /* What the MMD's regular sounds follow (MmdSoundCatalog's state names) */
                 QUANTITY_OIL_PUMP_ACTIVE,
                 QUANTITY_FUEL_PUMP_ACTIVE,
@@ -136,6 +148,50 @@ namespace godot {
                 QUANTITY_CABSIGNAL_BEEPING,
                 QUANTITY_DEPARTURE_SIGNAL_SOUNDING,
                 QUANTITY_TACHOMETER_CLOCK_SPEED,
+                QUANTITY_MAIN_SWITCH_ENABLED,
+                QUANTITY_HEATING_ACTIVE,
+                QUANTITY_SAND_ACTIVE,
+                QUANTITY_WATER_PUMP_ACTIVE,
+                QUANTITY_WATER_HEATER_ACTIVE,
+                QUANTITY_COMPRESSOR_GOVERNOR_LOCK,
+                /* A diesel's radiator fans [rpm], its clutch's engagement and slip [rad/s], its
+                 * retarder's revolutions, fill and drive */
+                QUANTITY_RADIATOR_FAN_RPM,
+                QUANTITY_AUXILIARY_RADIATOR_FAN_RPM,
+                QUANTITY_CLUTCH_ENGAGEMENT,
+                QUANTITY_CLUTCH_SLIP,
+                QUANTITY_RETARDER_RPM,
+                QUANTITY_RETARDER_FILL,
+                QUANTITY_RETARDER_DRIVEN,
+                /* The motor blowers' revolutions at each end [1/s] */
+                QUANTITY_MOTOR_BLOWERS_FRONT_REVOLUTIONS,
+                QUANTITY_MOTOR_BLOWERS_REAR_REVOLUTIONS,
+                /* The acceleration from the change of the velocity [m/s^2] (AccSVBased) */
+                QUANTITY_VELOCITY_ACCELERATION,
+                /* The load being taken off and put on (LoadStatus) */
+                QUANTITY_UNLOADING,
+                QUANTITY_LOADING,
+                /* How far the listener is from the vehicle [m], for the sounds heard around it (a
+                 * negative range: on the listener, as far as the range) */
+                QUANTITY_LISTENER_DISTANCE,
+                /* The doors: locked, and each side's door and step moving and where they are; the
+                 * mirrors' unfolding 0..1, and the cab in use: 1 front, -1 rear, 0 none */
+                QUANTITY_DOORS_LOCKED,
+                QUANTITY_DOORS_LEFT_OPENING,
+                QUANTITY_DOORS_LEFT_CLOSING,
+                QUANTITY_DOORS_LEFT_POSITION,
+                QUANTITY_DOORS_LEFT_STEP_UNFOLDING,
+                QUANTITY_DOORS_LEFT_STEP_FOLDING,
+                QUANTITY_DOORS_LEFT_STEP_POSITION,
+                QUANTITY_DOORS_RIGHT_OPENING,
+                QUANTITY_DOORS_RIGHT_CLOSING,
+                QUANTITY_DOORS_RIGHT_POSITION,
+                QUANTITY_DOORS_RIGHT_STEP_UNFOLDING,
+                QUANTITY_DOORS_RIGHT_STEP_FOLDING,
+                QUANTITY_DOORS_RIGHT_STEP_POSITION,
+                QUANTITY_MIRROR_LEFT_POSITION,
+                QUANTITY_MIRROR_RIGHT_POSITION,
+                QUANTITY_ACTIVE_CABIN,
                 /* The vehicle's events, each a count that only goes up */
                 QUANTITY_COUPLER_ATTACH_COUPLER,
                 QUANTITY_COUPLER_ATTACH_BRAKEHOSE,
@@ -155,6 +211,24 @@ namespace godot {
                 QUANTITY_PANTOGRAPH_DOWN,
                 QUANTITY_DERAILED,
                 QUANTITY_DISTANCE_COUNTER_CLEAR,
+                /* The Mover's sound flags (MaszynaMoverRailVehicleController's signals) */
+                QUANTITY_RELAY,
+                QUANTITY_RELAY_LOUD,
+                QUANTITY_SHUNT_FIELD_RELAY,
+                QUANTITY_SHUNT_FIELD_RELAY_LOUD,
+                QUANTITY_PARALLEL_RELAY,
+                QUANTITY_PARALLEL_RELAY_LOUD,
+                QUANTITY_PNEUMATIC_RELAY,
+                QUANTITY_PNEUMATIC_RELAY_LOUD,
+                QUANTITY_DOOR_PERMIT,
+                QUANTITY_BUFFER_CLASH,
+                QUANTITY_BUFFER_CLASH_LOUD,
+                QUANTITY_COUPLER_STRETCH,
+                QUANTITY_COUPLER_STRETCH_LOUD,
+                /* The player's vehicle's direction relays (TTrain::UpdateDirectionRelays(), Train.cpp:10054-10090) */
+                QUANTITY_DIRECTION_RELAY_FORWARD,
+                QUANTITY_DIRECTION_RELAY_NEUTRAL,
+                QUANTITY_DIRECTION_RELAY_BACKWARD,
                 QUANTITY_MAX,
             };
 
@@ -278,6 +352,9 @@ namespace godot {
                     Ref<RailVehicleHorns> horns;
                     Ref<RailVehicleSecuritySystem> security_system;
                     Ref<RailVehicleDoors> doors;
+                    Ref<RailVehicleHeating> heating;
+                    Ref<RailVehicleSwitches> switches;
+                    Ref<MaszynaMoverRailVehicleLoad> load;
                     /* The counts of its events, by Quantity from QUANTITY_COUPLER_ATTACH_COUPLER */
                     LocalVector<int64_t> events;
                     int64_t accelerator_count = 0;
@@ -290,6 +367,11 @@ namespace godot {
                     double ep_increase_pitch = 0.0;
                     int64_t ep_decrease_count = 0;
                     double ep_decrease_pitch = 0.0;
+                    /* The direction and the low voltage as the direction relays last heard them
+                     * (prevDirection, prevBatState, Train.h); unknown until it is the player's */
+                    int64_t relay_direction = 0;
+                    bool relay_power = false;
+                    bool relay_state_known = false;
                     /* Its soundproofing profile (the MMD's), five rows of six */
                     LocalVector<PackedFloat32Array> soundproofing;
                     /* Within the culling distance: fed every update_interval of simulated time */
@@ -343,6 +425,10 @@ namespace godot {
             HashMap<RID, Callable> bank_builders;
             LocalVector<RID> bank_build_queue;
             ObjectID listener;
+            /* The vehicle the player drives, as PlayerServer last announced it */
+            RID player_vehicle;
+            /* The listener's cab has its window open, as its context last said */
+            bool cab_window_open = false;
             double culling_distance = CULLING_DISTANCE_DEFAULT;
             double sweep_elapsed = 0.0;
             bool wired = false;
@@ -383,6 +469,8 @@ namespace godot {
             void _feed_bank(const RID &p_vehicle, Vehicle &p_entry, Bank &p_bank, double p_elapsed);
             double _quantity(const RID &p_vehicle, Vehicle &p_entry, Quantity p_quantity) const;
             void _advance_integrals(const RID &p_vehicle, Vehicle &p_entry, double p_elapsed);
+            void _advance_direction_relays(const RID &p_vehicle, Vehicle &p_entry);
+            void _on_player_vehicle_changed(const RID &p_vehicle, const RID &p_previous);
             void _feed_axles(const RID &p_vehicle, Bank &p_bank, double p_elapsed);
             void _refresh_context();
             void _refresh_bank_context(Bank &p_bank);

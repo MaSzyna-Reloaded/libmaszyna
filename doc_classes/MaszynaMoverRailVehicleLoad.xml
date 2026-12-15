@@ -8,4 +8,18 @@
 	</description>
 	<tutorials>
 	</tutorials>
+	<methods>
+		<method name="get_loading" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the load is being put on ([code]LoadStatus[/code]).
+			</description>
+		</method>
+		<method name="get_unloading" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the load is being taken off ([code]LoadStatus[/code]).
+			</description>
+		</method>
+	</methods>
 </class>

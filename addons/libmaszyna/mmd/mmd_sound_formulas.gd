@@ -28,6 +28,10 @@ const ONE_SHOT_LABELS:Array[String] = [
     "brakeacc", "brakecylinderinc", "brakecylinderdec", "epbrakeinc", "epbrakedec",
     "springbrake", "springbrakeoff",
 ]
+## The trigger modes of a regular sound played once rather than looped
+const ONE_SHOT_MODES:Array[MmdSoundCatalog.TriggerMode] = [
+    MmdSoundCatalog.TriggerMode.CHANGE, MmdSoundCatalog.TriggerMode.RISE, MmdSoundCatalog.TriggerMode.FALL,
+]
 ## MaszynaMoverRailVehicleBrake: an auxiliary pressure below this is not given, and MaxBrakePress[0]
 ## is the cylinders' (Mover.cpp, LoadFIZ_Brake)
 const AUX_PRESSURE_MIN:float = 0.01
@@ -54,6 +58,69 @@ const TURBO_MIN_ENGINE_SPEED:float = 0.1
 const TURBO_PITCH_BASE:float = 0.4
 const TURBO_PITCH_SCALE:float = 0.4
 const GRAVITY:float = 9.81
+## huntingspring:'s fade-in speeds, and the hunting amount from which the bogies hunt (DynObj.cpp:8274-8287)
+const HUNTING_FADE_IN_BEGIN:int = 2
+const HUNTING_FADE_IN_END:int = 3
+const HUNTING_MIN_AMOUNT:float = 0.025
+## A relay heard quietly or loud (sound::loud, DynObj.cpp:5108-5112, 8849-8854)
+const QUIET_RELAY_GAIN:float = 0.8
+const LOUD_RELAY_GAIN:float = 1.0
+## Relays heard by the controllers' positions, a combined one picking its chunk by it (DynObj.cpp:8845, 8871)
+const RELAY_POSITIONS:Dictionary[String, MaszynaVehicleSoundServer.Quantity] = {
+    "relay": MaszynaVehicleSoundServer.QUANTITY_MAIN_ACTUAL_POSITION,
+    "shuntfield": MaszynaVehicleSoundServer.QUANTITY_SECOND_ACTUAL_POSITION,
+}
+## Sounds not started again while they play (sound_flags::exclusive, DynObj.cpp:5141-5185)
+const EXCLUSIVE_EVENT_LABELS:Array[String] = ["bufferclamp", "bufferclamp_loud", "couplerstretch", "couplerstretch_loud"]
+## A diesel's revving (DynObj.cpp:8519-8561): heard once its revolutions rise past this share of the
+## idling ones faster than this [rpm/s], growing and falling by these [1/s] up to its most, as loud
+## as this share of it and quieter than this not at all
+const REVVING_IDLE_SHARE:float = 1.01
+const REVVING_MIN_RATE:float = 1.0
+const REVVING_RISE:float = 5.0
+const REVVING_FALL:float = 2.5
+const REVVING_MAX:float = 1.25
+const REVVING_VOLUME_SHARE:float = 0.8
+const REVVING_MIN_VOLUME:float = 0.02
+## A side's door quantities (door_sound())
+const DOOR_QUANTITIES:Dictionary = {
+    "left": {
+        "opening": MaszynaVehicleSoundServer.QUANTITY_DOORS_LEFT_OPENING,
+        "closing": MaszynaVehicleSoundServer.QUANTITY_DOORS_LEFT_CLOSING,
+        "position": MaszynaVehicleSoundServer.QUANTITY_DOORS_LEFT_POSITION,
+        "step_unfolding": MaszynaVehicleSoundServer.QUANTITY_DOORS_LEFT_STEP_UNFOLDING,
+        "step_folding": MaszynaVehicleSoundServer.QUANTITY_DOORS_LEFT_STEP_FOLDING,
+        "step_position": MaszynaVehicleSoundServer.QUANTITY_DOORS_LEFT_STEP_POSITION,
+    },
+    "right": {
+        "opening": MaszynaVehicleSoundServer.QUANTITY_DOORS_RIGHT_OPENING,
+        "closing": MaszynaVehicleSoundServer.QUANTITY_DOORS_RIGHT_CLOSING,
+        "position": MaszynaVehicleSoundServer.QUANTITY_DOORS_RIGHT_POSITION,
+        "step_unfolding": MaszynaVehicleSoundServer.QUANTITY_DOORS_RIGHT_STEP_UNFOLDING,
+        "step_folding": MaszynaVehicleSoundServer.QUANTITY_DOORS_RIGHT_STEP_FOLDING,
+        "step_position": MaszynaVehicleSoundServer.QUANTITY_DOORS_RIGHT_STEP_POSITION,
+    },
+}
+## The right doors' sounds stand this high, wherever the left ones do (DynObj.cpp:6695)
+const RIGHT_DOOR_SOUND_HEIGHT:float = 2.0
+const MIRROR_QUANTITIES:Dictionary = {
+    "left": MaszynaVehicleSoundServer.QUANTITY_MIRROR_LEFT_POSITION,
+    "right": MaszynaVehicleSoundServer.QUANTITY_MIRROR_RIGHT_POSITION,
+}
+## The start jolt: played between these speeds [km/h] as the vehicle accelerates past this
+## [m/s^2], and armed again once it stands or stops accelerating (DynObj.cpp:4457-4462, 5095-5104)
+const START_JOLT_MIN_SPEED:float = 1.0
+const START_JOLT_MAX_SPEED:float = 15.0
+const START_JOLT_ACCELERATION:float = 0.1
+const START_JOLT_REARM:float = 0.01
+## A motor blower is heard above this many revolutions a second (DynObj.cpp:8765)
+const MOTOR_BLOWER_MIN_REVOLUTIONS:float = 1.0
+## A radiator fan is heard above this rpm, from half its pitch and gain up (DynObj.cpp:8806-8822)
+const RADIATOR_FAN_MIN_RPM:float = 0.1
+const RADIATOR_FAN_BASE:float = 0.5
+## A flat spot is heard above 5 mm, at its loudest from 60 mm (DynObj.cpp:5054-5057)
+const WHEEL_FLAT_MIN:float = 5.0
+const WHEEL_FLAT_FULL:float = 60.0
 ## Where an outernoise bogie copy starts in its sample, as a fraction of it: an even copy in the
 ## later range, an odd one in the earlier, so two neighbours never start close (DynObj.cpp:6505-6514)
 const BOGIE_NOISE_EVEN_START_MIN:float = 0.5
@@ -79,6 +146,11 @@ var axles:PackedFloat32Array = PackedFloat32Array()
 var brake_valve_events:PackedStringArray = PackedStringArray()
 var local_brake_events:PackedStringArray = PackedStringArray()
 var tachometer_events:PackedStringArray = PackedStringArray()
+## The vehicle's huntingspring: (MmdSoundSourceParser.parse_hunting_spring()), empty without one
+var hunting_spring:PackedFloat32Array = PackedFloat32Array()
+## The bank's sounds by their labels: what one sound leaves to another (compressoridle:, the loud
+## buffer and coupler sounds, a combined dieselinc:)
+var sounds:Dictionary[String, MmdSoundSourceDefinition] = {}
 
 var _declared:Dictionary[StringName, bool] = {}
 var _controller:VehicleController
@@ -86,6 +158,7 @@ var _road:RoadVehicleController
 var _brake:MaszynaMoverRailVehicleBrake
 var _engine:RailVehicleEngine
 var _wheels:RailVehicleWheels
+var _doors:RailVehicleDoors
 ## The controller's Vmax and power, none for a bank built before its vehicle has a controller
 var _max_velocity:float = 0.0
 var _power:float = 0.0
@@ -100,6 +173,8 @@ func _init(vehicle_rid:RID) -> void:
             vehicle_rid, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine
     _wheels = VehicleServer.vehicle_component_get(
             vehicle_rid, VehicleComponentType.COMPONENT_WHEELS) as RailVehicleWheels
+    _doors = VehicleServer.vehicle_component_get(
+            vehicle_rid, VehicleComponentType.COMPONENT_DOORS) as RailVehicleDoors
     if _controller:
         _max_velocity = _controller.max_velocity
         _power = _controller.power
@@ -256,19 +331,21 @@ func running_sound(
         definition:MmdSoundSourceDefinition, key:StringName, locations:Dictionary, events:Array[SfxEvent]) -> void:
     var offsets:Array[Vector3] = [definition.offset]
     var location_key:String = {"tractionmotor": "tractionmotors", "tractionacmotor": "tractionmotors",
-            "outernoise": "bogies"}.get(definition.label, "")
+            "motorblower": "tractionmotors", "outernoise": "bogies"}.get(definition.label, "")
     if location_key and locations[location_key]:
         offsets.clear()
         for location:float in locations[location_key]:
             offsets.append(Vector3(definition.offset.x, definition.offset.y, -location))
-    var one_shot:bool = definition.label == "wheel_clatter"
+    var one_shot:bool = definition.label in ["wheel_clatter", "startjolt"]
     for index:int in range(offsets.size()):
         var event_id:StringName = key
-        if one_shot:
+        if definition.label == "wheel_clatter":
             event_id = StringName("%s_%d" % [key, axles.size()])
         elif offsets.size() > 1:
             event_id = StringName("%s_%d" % [key, index])
-        var event:SfxEvent = _event(definition, event_id, key, one_shot)
+        # a motor blower follows the blowers at its own end: its formula is its own
+        var formula_key:StringName = event_id if definition.label == "motorblower" else key
+        var event:SfxEvent = _event(definition, event_id, formula_key, one_shot)
         event.spatial_config.position = Vector3(-offsets[index].x, offsets[index].y, -offsets[index].z)
         # every copy its own start, as the original sets it when it reads the MMD: bogies
         # alternate between two ranges (DynObj.cpp:6505-6514), located motors start anywhere
@@ -277,25 +354,228 @@ func running_sound(
         if definition.label == "outernoise":
             start_fraction = (randf_range(BOGIE_NOISE_ODD_START_MIN, BOGIE_NOISE_ODD_START_MAX) if index % 2
                     else randf_range(BOGIE_NOISE_EVEN_START_MIN, BOGIE_NOISE_EVEN_START_MAX))
-        elif definition.label in ["tractionmotor", "tractionacmotor"] and location_key and locations[location_key]:
+        elif definition.label in ["tractionmotor", "tractionacmotor", "motorblower"] and location_key \
+                and locations[location_key]:
             start_fraction = randf()
         var emitter:Array[SfxEvent] = [event]
         MmdSoundEventBuilder.shape_emitter(emitter, definition, start_fraction)
         events.append(event)
-        _running_formula(definition, event, key)
+        _running_formula(definition, event, formula_key)
+
+
+## DynObj.cpp:8519-8561 - a diesel's engine revving while its revolutions rise, heard only while the
+## engine is (its gain past STOP_GAIN); a combined one picks its chunk by the engine's revolutions as
+## the engine does and takes its own share off the engine's gain. Built after the bank's engine,
+## whose gain it reads.
+func revving_sound(definition:MmdSoundSourceDefinition, key:StringName, events:Array[SfxEvent]) -> void:
+    var diesel:RailVehicleDieselEngine = _engine as RailVehicleDieselEngine
+    var engine:SfxEvent = null
+    for candidate:SfxEvent in events:
+        if candidate.event_name == &"engine":
+            engine = candidate
+    if not diesel or not engine or not _declared.has(&"engine_gain"):
+        return
+    var rpm:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_ENGINE_RPM)
+    var rate:StringName = _derive(&"engine_rpm_rate", rpm, [rpm], SfxDerivedParameter.DERIVATIVE)
+    var audible:String = "%s >= %s" % [&"engine_gain", _n(STOP_GAIN)]
+    var rising:String = "%s > %s and %s > %s" % [rpm,
+            _n(REVVING_IDLE_SHARE * diesel.get_idle_rpm_count() * Units.SECONDS_PER_MINUTE), rate, _n(REVVING_MIN_RATE)]
+    var falling:String = "max(0.0, previous - %s * delta)" % _n(REVVING_FALL)
+    var change:StringName = _derive(&"engine_revving_change", _pick(audible, _pick(rising,
+            "clamp(%s + %s * delta, 0.0, %s)" % [falling, _n(REVVING_RISE), _n(REVVING_MAX)], falling), "previous"),
+            [rpm, rate, &"engine_gain"])
+    var volume:StringName = _derive(&"engine_revving_volume",
+            _pick(audible, "%s * %s" % [_n(REVVING_VOLUME_SHARE), change], "0.0"), [change, &"engine_gain"])
+    var event:SfxEvent = MmdSoundEventBuilder.build(
+            definition, key, MaszynaVehicleSoundServer.quantity_get_name(
+            MaszynaVehicleSoundServer.QUANTITY_ENGINE_RPM) if definition.chunks else &"")
+    _proof(event, definition, key)
+    var emitter:Array[SfxEvent] = [event]
+    MmdSoundEventBuilder.shape_emitter(emitter, definition, definition.start_offset)
+    _gate(event, _derive(StringName("%s_active" % key), "float(%s > %s)" % [volume, _n(REVVING_MIN_VOLUME)], [volume]))
+    _modulate(event, volume, SfxParameterModulation.Target.GAIN)
+    if not definition.chunks:
+        _modulate(event, _derive(StringName("%s_pitch" % key),
+                _n(definition.frequency_offset + definition.frequency_factor), []), SfxParameterModulation.Target.PITCH)
+        events.append(event)
+        return
+    events.append(event)
+    # the combined revving replaces its share of the engine's sound (DynObj.cpp:8551-8556)
+    var played:StringName = _derive(&"engine_played_gain", _pick("%s > %s" % [volume, _n(REVVING_MIN_VOLUME)],
+            "max(0.0, %s - %s)" % [&"engine_gain", volume], "%s" % &"engine_gain"), [&"engine_gain", volume])
+    var modulations:Array[SfxParameterModulation] = engine.parameter_modulations
+    for modulation:SfxParameterModulation in modulations:
+        if modulation.parameter_name == &"engine_gain":
+            modulation.parameter_name = played
+    engine.parameter_modulations = modulations
+
+
+## A door's sound at every door of `doors:` on each of its sides - the left one at half the vehicle's
+## width and height, the right one 2 m high as the original has it (DynObj.cpp:6662-6706) - played
+## once as its door or step starts moving the way it sounds, the doors lock or unlock, or their
+## permit is given (DynObj.cpp:4850-4916, 5116-5124)
+func door_sound(
+        definition:MmdSoundSourceDefinition, key:StringName, locations:Dictionary, events:Array[SfxEvent]) -> void:
+    var offsets:PackedFloat32Array = locations["doors"]
+    var sides:PackedStringArray = locations["door_sides"]
+    var width:float = _controller.get_dimensions_width() if _controller else 0.0
+    var height:float = _controller.get_dimensions_height() if _controller else 0.0
+    var rotating_step:bool = _doors != null and _doors.platform_type == RailVehicleDoors.PLATFORM_TYPE_ROTATE
+    for index:int in range(offsets.size()):
+        for side:String in ["left", "right"]:
+            if not sides[index] in [side, "both"]:
+                continue
+            var event_name:StringName = StringName("%s_%d_%s" % [key, index, side])
+            var event:SfxEvent = MmdSoundEventBuilder.build(definition, event_name, &"", false)
+            _proof(event, definition, event_name)
+            event.spatial_config.position = (Vector3(-0.5 * width, 0.5 * height, offsets[index]) if side == "left"
+                    else Vector3(0.5 * width, RIGHT_DOOR_SOUND_HEIGHT, offsets[index]))
+            var emitter:Array[SfxEvent] = [event]
+            MmdSoundEventBuilder.shape_emitter(emitter, definition, definition.start_offset)
+            _add_trigger(event, _door_trigger(definition.label, side, rotating_step))
+            events.append(event)
+
+
+func _door_trigger(label:String, side:String, rotating_step:bool) -> SfxParameterTrigger:
+    var quantities:Dictionary = DOOR_QUANTITIES[side]
+    var opening:StringName = _quantity(quantities["opening"])
+    var closing:StringName = _quantity(quantities["closing"])
+    var position:StringName = _quantity(quantities["position"])
+    var unfolding:StringName = _quantity(quantities["step_unfolding"])
+    var folding:StringName = _quantity(quantities["step_folding"])
+    var step_position:StringName = _quantity(quantities["step_position"])
+    var trigger := SfxParameterTrigger.new()
+    trigger.mode = SfxParameterTrigger.CROSS
+    trigger.on_threshold = GATE_THRESHOLD
+    trigger.direction = SfxParameterTrigger.UP
+    trigger.exclusive = true
+    match label:
+        # DynObj.cpp:4856-4868 - opening, its step out first unless it rotates; not again past halfway
+        "dooropen":
+            trigger.parameter = _derive(StringName("doors_%s_opening_heard" % side), "float(%s > 0.5 and %s and %s < 0.5)"
+                    % [opening, "true" if rotating_step else "%s < 0.5" % unfolding, position], [opening, unfolding, position])
+        # DynObj.cpp:4870-4881 - closing while not shut yet
+        "doorclose":
+            trigger.parameter = _derive(StringName("doors_%s_closing_heard" % side), "float(%s > 0.5 and %s > 0.0)"
+                    % [closing, position], [closing, position])
+        # DynObj.cpp:4883-4901 - the step unfolding, folding while not folded yet
+        "doorstepopen":
+            trigger.parameter = unfolding
+        "doorstepclose":
+            trigger.parameter = _derive(StringName("doors_%s_step_folding_heard" % side), "float(%s > 0.5 and %s < 1.0)"
+                    % [folding, step_position], [folding, step_position])
+        # DynObj.cpp:4903-4916 - every door as the doors lock and unlock
+        "doorlock", "doorunlock":
+            trigger.parameter = _quantity(MaszynaVehicleSoundServer.QUANTITY_DOORS_LOCKED)
+            trigger.direction = SfxParameterTrigger.UP if label == "doorlock" else SfxParameterTrigger.DOWN
+        # DynObj.cpp:5116-5124 - every door as their permit is given
+        "doorpermit":
+            trigger.parameter = _quantity(MaszynaVehicleSoundServer.QUANTITY_DOOR_PERMIT)
+            trigger.mode = SfxParameterTrigger.STEP
+    return trigger
+
+
+## A mirror's sound at every mirror pair of `mirrors:` on each side, at half the vehicle's width and
+## height (DynObj.cpp:6714-6733): once as the mirror sets off unfolding or folding, only the mirrors
+## at the cab in use (mirror_moves::motion, play_mirror_sounds(), DynObj.cpp:7958-7972)
+func mirror_sound(
+        definition:MmdSoundSourceDefinition, key:StringName, locations:Dictionary, events:Array[SfxEvent]) -> void:
+    var offsets:PackedFloat32Array = locations["mirrors"]
+    var width:float = _controller.get_dimensions_width() if _controller else 0.0
+    var height:float = _controller.get_dimensions_height() if _controller else 0.0
+    var cabin:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_ACTIVE_CABIN)
+    var unfolding:bool = definition.label == "mirroropen"
+    for index:int in range(offsets.size()):
+        # a negative MMD offset is ahead of the centre: the front cab's mirrors
+        var end:int = 1 if offsets[index] <= 0.0 else -1
+        for side:String in ["left", "right"]:
+            var mirror:StringName = _quantity(MIRROR_QUANTITIES[side])
+            var rate:StringName = _derive(StringName("mirror_%s_rate" % side), mirror, [mirror], SfxDerivedParameter.DERIVATIVE)
+            var motion:StringName = _derive(StringName("mirror_%s_%d_motion" % [side, end]),
+                    _pick("%s == %d" % [cabin, end], "sign(%s)" % rate, "0.0"), [rate, cabin])
+            var event_name:StringName = StringName("%s_%d_%s" % [key, index, side])
+            var event:SfxEvent = MmdSoundEventBuilder.build(definition, event_name, &"", false)
+            _proof(event, definition, event_name)
+            event.spatial_config.position = Vector3(-0.5 * width if side == "left" else 0.5 * width, 0.5 * height,
+                    offsets[index])
+            var emitter:Array[SfxEvent] = [event]
+            MmdSoundEventBuilder.shape_emitter(emitter, definition, definition.start_offset)
+            var trigger := SfxParameterTrigger.new()
+            trigger.parameter = motion
+            trigger.mode = SfxParameterTrigger.CROSS
+            trigger.on_threshold = GATE_THRESHOLD if unfolding else -GATE_THRESHOLD
+            trigger.direction = SfxParameterTrigger.UP if unfolding else SfxParameterTrigger.DOWN
+            trigger.exclusive = true
+            _add_trigger(event, trigger)
+            events.append(event)
+
+
+## A sound played once on each event the Mover reports, counted by MaszynaVehicleSoundServer
+## (MmdSoundCatalog's "count"): a relay's quiet and loud forms as two events, a buffer clash or a
+## coupler stretch also on its loud count when the vehicle has no loud sound of its own
+## (DynObj.cpp:5105-5114, 5141-5185, 8836-8880)
+func event_sound(definition:MmdSoundSourceDefinition, entry:Dictionary, events:Array[SfxEvent]) -> void:
+    var event_name:StringName = entry["event_name"]
+    var counts:Array[StringName] = [StringName(entry["count"])]
+    if entry.has("fallback_count") and not sounds.has(entry["fallback_for"]):
+        counts.append(StringName(entry["fallback_count"]))
+    var loud:bool = entry.has("loud_count")
+    events.append(_counted_event(definition, event_name, counts, QUIET_RELAY_GAIN if loud else LOUD_RELAY_GAIN))
+    if loud:
+        var loud_counts:Array[StringName] = [StringName(entry["loud_count"])]
+        events.append(_counted_event(definition, StringName("%s_loud" % event_name), loud_counts, LOUD_RELAY_GAIN))
+
+
+func _counted_event(
+        definition:MmdSoundSourceDefinition, event_name:StringName, counts:Array[StringName], loudness:float) -> SfxEvent:
+    var event:SfxEvent = _event(definition, event_name, event_name, true)
+    var emitter:Array[SfxEvent] = [event]
+    MmdSoundEventBuilder.shape_emitter(emitter, definition, definition.start_offset)
+    for count:StringName in counts:
+        _declare(count)
+        var trigger := SfxParameterTrigger.new()
+        trigger.parameter = count
+        trigger.mode = SfxParameterTrigger.STEP
+        trigger.exclusive = definition.label in EXCLUSIVE_EVENT_LABELS
+        _add_trigger(event, trigger)
+    match definition.label:
+        # DynObj.cpp:8838-8880 - the relays' gain by how loud they switched
+        "relay", "shuntfield":
+            _modulate(event, _derive(StringName("%s_gain" % event_name), "clamp(%s, 0.0, %s)"
+                    % [_n(definition.amplitude_offset + loudness * definition.amplitude_factor), _n(MAX_GAIN)], []),
+                    SfxParameterModulation.Target.GAIN)
+            var position:StringName = _quantity(RELAY_POSITIONS[definition.label])
+            _tone(event, definition, event_name, "%s * 0.01" % position if definition.chunks
+                    else _n(definition.frequency_offset + definition.frequency_factor), [position])
+        # DynObj.cpp:5105-5114 - the pneumatic relay at 1 or 0.8 of its level
+        "pneumaticrelay":
+            _modulate(event, _derive(StringName("%s_gain" % event_name), _n(loudness), []),
+                    SfxParameterModulation.Target.GAIN)
+            _tone(event, definition, event_name, "1.0", [])
+        _:
+            _tone(event, definition, event_name, "1.0", [])
+    return event
 
 
 ## A sound a quantity of the vehicle drives - a state, an event count (MmdSoundCatalog's
 ## state_property, a MaszynaVehicleSoundServer quantity by its name) - by its TriggerMode: playing
-## while it is within the thresholds, or once whenever it changes
+## while it is within the thresholds, once whenever it changes, or once as it turns on or off
 func regular_sound(definition:MmdSoundSourceDefinition, entry:Dictionary, event_name:StringName) -> SfxEvent:
     var mode:MmdSoundCatalog.TriggerMode = entry["trigger_mode"]
     var value:StringName = StringName(entry["state_property"])
     _declare(value)
     var event:SfxEvent = MmdSoundEventBuilder.build(definition, event_name,
             value if mode == MmdSoundCatalog.TriggerMode.CONTINUOUS else &"",
-            not mode == MmdSoundCatalog.TriggerMode.CHANGE)
+            not mode in ONE_SHOT_MODES)
     _proof(event, definition, event_name)
+    # a sound of a negative range is heard on the listener, as loud as it is near the vehicle
+    # (sound.cpp, MaszynaScenerySounds._loudness())
+    if entry.get("around_vehicle", false) and definition.range < 0.0:
+        var loudness:SfxParameterModulation = MaszynaScenerySounds._loudness(definition.range)
+        loudness.parameter_name = _quantity(MaszynaVehicleSoundServer.QUANTITY_LISTENER_DISTANCE)
+        var modulations:Array[SfxParameterModulation] = event.parameter_modulations
+        modulations.append(loudness)
+        event.parameter_modulations = modulations
     if event_name == &"tachoclock" and definition.offset == Vector3.ZERO:
         tachometer_events.append(event_name)
     var minimum:String = _n(float(entry.get("trigger_threshold_min", 0.0)))
@@ -306,9 +586,24 @@ func regular_sound(definition:MmdSoundSourceDefinition, entry:Dictionary, event_
             trigger.parameter = value
             trigger.mode = SfxParameterTrigger.STEP
             _add_trigger(event, trigger)
+        MmdSoundCatalog.TriggerMode.RISE, MmdSoundCatalog.TriggerMode.FALL:
+            var trigger := SfxParameterTrigger.new()
+            trigger.parameter = value
+            trigger.mode = SfxParameterTrigger.CROSS
+            trigger.on_threshold = GATE_THRESHOLD
+            trigger.direction = (SfxParameterTrigger.UP if mode == MmdSoundCatalog.TriggerMode.RISE
+                    else SfxParameterTrigger.DOWN)
+            _add_trigger(event, trigger)
         MmdSoundCatalog.TriggerMode.TOGGLE:
-            _gate(event, _derive(StringName("%s_active" % event_name),
-                    "float(abs(%s) > 0.0 and %s >= %s and %s <= %s)" % [value, value, minimum, value, maximum], [value]))
+            var condition:String = "abs(%s) > 0.0 and %s >= %s and %s <= %s" % [value, value, minimum, value, maximum]
+            var inputs:Array[StringName] = [value]
+            # DynObj.cpp:4520-4533 - with an idling sound, the governor's hold idles the compressor
+            var idling:bool = event_name == &"compressor_idle"
+            if idling or (event_name == &"compressor" and sounds.has("compressoridle")):
+                var lock:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_COMPRESSOR_GOVERNOR_LOCK)
+                condition += " and %s %s %s" % [lock, ">" if idling else "<", _n(GATE_THRESHOLD)]
+                inputs.append(lock)
+            _gate(event, _derive(StringName("%s_active" % event_name), "float(%s)" % condition, inputs))
         MmdSoundCatalog.TriggerMode.CONTINUOUS:
             _gate(event, _derive(StringName("%s_active" % event_name),
                     "float(%s >= %s and %s <= %s)" % [value, minimum, value, maximum], [value]))
@@ -399,26 +694,160 @@ func _running_formula(definition:MmdSoundSourceDefinition, event:SfxEvent, key:S
                     "%s > 0.5 and %s > 0.5 and %s > 0.05" % [speed, audible, volume], [speed, audible, volume])
             _tone(event, definition, key, "%s + %s * %s" % [fo, _n(definition.frequency_factor / (1.0 + vmax)
                     * (vmax * 0.01 if combined else 1.0)), speed], [speed])
-        # Train.cpp:8272-8282 and update_sounds_runningnoise(), frequency divisor from Train.cpp:8636
+        # Train.cpp:10318-10330 and update_sounds_runningnoise(), frequency divisor from Train.cpp:10820:
+        # above 0.5 km/h with the cab window closed
         "runningnoise":
-            var quality:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_TRACK_QUALITY)
-            var inputs:Array[StringName] = [speed, quality]
-            var braking:String = "1.0"
-            if _brake:
-                var ratio:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_BRAKE_FORCE_RATIO)
-                var rotation:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_WHEELS_ROTATION)
-                braking = _pick("%s > 0.01" % rotation, "1.0 + 0.125 * %s" % ratio, "1.0")
-                inputs.append_array([ratio, rotation])
-            var volume:StringName = _derive(StringName("%s_volume" % key),
-                    "(%s + %s * lerp(%s / %s, 1.0, 0.5)) * %s * %s%s"
-                    % [ao, af, speed, _n(1.0 + vmax), braking, _quality_volume(quality),
-                    "" if combined else " * clamp(%s / 25.0, 0.0, 1.0)" % speed], inputs)
-            _running_level(event, key, "clamp(%s, 0.0, 2.0)" % volume, "%s > 0.5 and %s > 0.05" % [speed, volume],
-                    [speed, volume])
+            var window:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_CAB_WINDOW_OPEN)
+            var volume:StringName = _running_noise_volume(definition, key)
+            _running_level(event, key, "clamp(%s, 0.0, 2.0)" % volume,
+                    "%s > 0.5 and %s < 0.5 and %s > 0.05" % [speed, window, volume], [speed, window, volume])
             _tone(event, definition, key, "%s + %s * %s" % [fo, _n(definition.frequency_factor / (1.0 + vmax)
                     * (vmax * 0.01 if combined else 1.0)), speed], [speed])
+        # Train.cpp:10331-10350 - the running noise while the bogies hunt (IsHunting, DynObj.cpp:8274-8287),
+        # as loud as how far into huntingspring:'s fade-in the speed is; never without one
+        "huntingnoise":
+            if not hunting_spring or hunting_spring[HUNTING_FADE_IN_BEGIN] <= 0.0 \
+                    or hunting_spring[HUNTING_FADE_IN_END] <= hunting_spring[HUNTING_FADE_IN_BEGIN]:
+                return
+            var hunting:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_TRUCK_HUNTING)
+            var window:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_CAB_WINDOW_OPEN)
+            var volume:StringName = _running_noise_volume(definition, key)
+            var amount:StringName = _derive(StringName("%s_amount" % key), "clamp((%s - %s) / %s, 0.0, 1.0)" % [speed,
+                    _n(hunting_spring[HUNTING_FADE_IN_BEGIN]),
+                    _n(hunting_spring[HUNTING_FADE_IN_END] - hunting_spring[HUNTING_FADE_IN_BEGIN])], [speed])
+            _running_level(event, key, "clamp(%s * %s, 0.0, 2.0)" % [volume, amount],
+                    "%s > 0.5 and %s > 0.5 and %s < 0.5 and %s > %s and %s > 0.05" % [speed, hunting, window, amount,
+                    _n(HUNTING_MIN_AMOUNT), volume], [speed, hunting, window, amount, volume])
+            _tone(event, definition, key, "%s + %s * %s" % [fo, _n(definition.frequency_factor / (1.0 + vmax)
+                    * (vmax * 0.01 if combined else 1.0)), speed], [speed])
+        # DynObj.cpp:8806-8835 - a diesel's main and auxiliary circuit radiator fans, from half their
+        # pitch and gain up
+        "radiatorfan1", "radiatorfan2":
+            if not _is_diesel():
+                return
+            var fan:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_RADIATOR_FAN_RPM
+                    if definition.label == "radiatorfan1" else MaszynaVehicleSoundServer.QUANTITY_AUXILIARY_RADIATOR_FAN_RPM)
+            var share:String = "%s * 0.01" % fan
+            _running_level(event, key, "clamp(%s + %s + 0.5 * %s * %s, 0.0, %s)"
+                    % [_n(RADIATOR_FAN_BASE), ao, af, share, _n(MAX_GAIN)],
+                    "%s > %s" % [fan, _n(RADIATOR_FAN_MIN_RPM)], [fan])
+            _tone(event, definition, key, "%s + %s + %s * %s" % [_n(RADIATOR_FAN_BASE), fo, ff, share], [fan])
+        # DynObj.cpp:8612-8630 - the clutch while it engages: its slip's pitch and the engagement's gain,
+        # or held at its pitch, quieter, once it barely slips; the frequency factor over 1 + nmax
+        # (DynObj.cpp:6810)
+        "engageslippery":
+            if not _is_diesel():
+                return
+            var engagement:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_CLUTCH_ENGAGEMENT)
+            var slip:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_CLUTCH_SLIP)
+            var revolutions:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_ENGINE_REVOLUTIONS)
+            var nmax:float = _circuit_nmax_rpm() / Units.SECONDS_PER_MINUTE
+            var slipping:String = "abs(%s) > 0.2" % slip
+            var inputs:Array[StringName] = [engagement, slip, revolutions]
+            _gate(event, _derive(StringName("%s_active" % key), "float(%s > 0.1)" % engagement, [engagement]))
+            _modulate(event, _derive(StringName("%s_gain" % key), "clamp(%s, 0.0, %s)" % [_pick(slipping,
+                    "%s + %s * %s" % [ao, af, engagement], _pick("%s > 0.2" % engagement,
+                    "%s + 0.2 * %s * %s / %s" % [ao, af, revolutions, _n(maxf(nmax, 1.0))], "0.0")), _n(MAX_GAIN)],
+                    inputs), SfxParameterModulation.Target.GAIN)
+            _tone(event, definition, key, _pick(slipping, "%s + %s * abs(%s)" % [fo,
+                    _n(definition.frequency_factor / (1.0 + nmax)), slip], "1.0"), [slip])
+        # DynObj.cpp:8633-8645 - the retarder of a vehicle with one, while it is driven and turns
+        "retarder":
+            var diesel:RailVehicleDieselEngine = _engine as RailVehicleDieselEngine
+            if not diesel or not diesel.get_retarder_present():
+                return
+            var rpm:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_RETARDER_RPM)
+            var fill:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_RETARDER_FILL)
+            var driven:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_RETARDER_DRIVEN)
+            var gain:StringName = _derive(StringName("%s_gain" % key), "clamp(%s + %s * %s, 0.0, %s)"
+                    % [ao, fill, af, _n(MAX_GAIN)], [fill])
+            _gate(event, _derive(StringName("%s_active" % key), "float(%s > 0.01 and abs(%s) > 1.0 and %s > 0.5)"
+                    % [gain, rpm, driven], [gain, rpm, driven]))
+            _modulate(event, gain, SfxParameterModulation.Target.GAIN)
+            _tone(event, definition, key, "%s + abs(%s) * %s" % [fo, rpm, ff], [rpm])
+        "motorblower":
+            _motor_blower(definition, event, key, ao, fo, combined)
+        # DynObj.cpp:5095-5104 - once as the vehicle starts off, accelerating between 1 and 15 km/h, and
+        # again only after it stood or stopped accelerating (DynObj.cpp:4457-4462)
+        "startjolt":
+            var velocity:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_VELOCITY)
+            var acceleration:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_VELOCITY_ACCELERATION)
+            var starting:String = "%s and %s > %s and %s < %s" % [
+                    _pick("%s > 0.0" % velocity, "%s > %s" % [acceleration, _n(START_JOLT_ACCELERATION)],
+                    "%s < %s" % [acceleration, _n(START_JOLT_ACCELERATION)]),
+                    speed, _n(START_JOLT_MIN_SPEED), speed, _n(START_JOLT_MAX_SPEED)]
+            var rearmed:String = "abs(%s) < %s or %s < %s" % [acceleration, _n(START_JOLT_REARM), speed,
+                    _n(START_JOLT_REARM)]
+            var jolt:StringName = _derive(StringName("%s_started" % key),
+                    _pick(starting, "1.0", _pick(rearmed, "0.0", "previous")), [velocity, acceleration, speed])
+            var trigger := SfxParameterTrigger.new()
+            trigger.parameter = jolt
+            trigger.mode = SfxParameterTrigger.CROSS
+            trigger.on_threshold = GATE_THRESHOLD
+            trigger.direction = SfxParameterTrigger.UP
+            _add_trigger(event, trigger)
+            _tone(event, definition, key, "1.0", [])
         "turbo":
             _turbo(definition, event, key, ao, af, fo, ff)
+        # DynObj.cpp:8882-8890 - the gearbox above 0.1 km/h, its fixed factors read before the MMD's
+        # (DynObj.cpp:6228-6236, MmdSoundSourceParser)
+        "transmission":
+            _running_level(event, key, "clamp(%s + %s * %s, 0.0, %s)" % [ao, af, speed, _n(MAX_GAIN)],
+                    "%s > 0.1" % speed, [speed])
+            _tone(event, definition, key, "%s + %s * %s" % [fo, ff, speed], [speed])
+        # DynObj.cpp:5050-5062 - a train's flat spot above 1 km/h and 5 mm, pitched by the wheels'
+        # revolutions
+        "wheelflat":
+            if _road or vmax <= 0.0:
+                return
+            var flat:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_WHEELS_FLAT)
+            var rotation:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_WHEELS_ROTATION)
+            _running_level(event, key,
+                    "clamp(%s + %s * (1.0 + %s / %s + clamp(%s / %s, 0.0, 1.0)) / 3.0, 0.0, %s)"
+                    % [ao, af, speed, _n(vmax), flat, _n(WHEEL_FLAT_FULL), _n(MAX_GAIN)],
+                    "%s > 1.0 and %s > %s" % [speed, flat, _n(WHEEL_FLAT_MIN)], [speed, flat])
+            _tone(event, definition, key, "%s + %s * %s" % [fo, ff, rotation], [rotation])
+        # DynObj.cpp:4548-4565 - the train heating; a diesel's only while its engine turns, a combined
+        # one picking its chunk by the engine's revolutions a minute
+        "heater":
+            var heating:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_HEATING_ACTIVE)
+            var revolutions:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_ENGINE_REVOLUTIONS)
+            var diesel:bool = _engine != null and _engine.get_type() in [
+                    RailVehicleEngine.DIESEL, RailVehicleEngine.DIESEL_ELECTRIC]
+            _gate(event, _derive(StringName("%s_active" % key), "float(%s > 0.5%s)" % [heating,
+                    " and abs(%s) > 0.01" % revolutions if diesel else ""], [heating, revolutions]))
+            _tone(event, definition, key, "abs(%s) * %s" % [revolutions, _n(COMBINED_REVOLUTIONS_NORMALIZER)]
+                    if combined else "1.0", [revolutions])
+        # DynObj.cpp:8567-8578 - while the main circuit is closed, pitched and as loud as the motors'
+        # force share
+        "fakeengine":
+            var mains:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_MAIN_SWITCH_ENABLED)
+            var share:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_ENGINE_INVERTER_FORCE_SHARE)
+            var power:String = "clamp(%s, 0.0, 1.0)" % share
+            _gate(event, _derive(StringName("%s_active" % key), "float(%s > 0.5)" % mains, [mains]))
+            _modulate(event, _derive(StringName("%s_gain" % key), "clamp(%s + %s * %s, 0.0, %s)"
+                    % [ao, power, af, _n(MAX_GAIN)], [share]), SfxParameterModulation.Target.GAIN)
+            _tone(event, definition, key, "%s + %s * %s" % [fo, power, ff], [share])
+        # Train.cpp:10284-10294 - the cab's alarm while the wheels slip above 1 km/h
+        "slipalarm":
+            var slipping:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_WHEELS_SLIPPING)
+            _gate(event, _derive(StringName("%s_active" % key), "float(%s > 0.5 and %s > 1.0)" % [slipping, speed],
+                    [slipping, speed]))
+            _tone(event, definition, key, "1.0", [])
+        # Train.cpp:10277-10282 - the cab's ambient sound, always on
+        "fadesound":
+            _gate(event, _derive(StringName("%s_active" % key), "1.0", []))
+            _tone(event, definition, key, "1.0", [])
+        # Train.cpp:10296-10316 and update_sounds_resonancenoise(), the frequency factor over 1 + Vmax
+        # (Train.cpp:10812-10818): above 0.5 km/h with the cab window closed
+        "resonancenoise", "windsound":
+            var window:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_CAB_WINDOW_OPEN)
+            var volume:StringName = _derive(StringName("%s_volume" % key),
+                    "%s + %s * lerp(%s / %s, 1.0, 0.5)" % [ao, af, speed, _n(1.0 + vmax)], [speed])
+            _running_level(event, key, "clamp(%s, 0.0, %s)" % [volume, _n(MAX_GAIN)],
+                    "%s > 0.5 and %s < 0.5 and %s > 0.05" % [speed, window, volume], [speed, window, volume])
+            _tone(event, definition, key, "%s + %s * %s" % [fo, _n(definition.frequency_factor / (1.0 + vmax)
+                    * vmax * 0.01), speed], [speed])
         # DynObj.cpp:8244-8291 - a car's engine as the original sounds a Dumb one: idling while
         # started, its pitch from the engine's revolutions, its gain from the engine power (the power
         # times how much the car accelerates) and revolutions, eased by a quarter an update
@@ -477,16 +906,7 @@ func _traction_motor(
         fo:String, ff:String, combined:bool) -> void:
     if not _engine:
         return
-    # nmax is the Mover's model of the engine, which each engine kind has its own adapter of
-    var max_rpm:float = 0.0
-    if _engine is MaszynaMoverRailVehicleElectricSeriesEngine:
-        max_rpm = (_engine as MaszynaMoverRailVehicleElectricSeriesEngine).get_circuit_nmax_rpm()
-    elif _engine is MaszynaMoverRailVehicleElectricInductionEngine:
-        max_rpm = (_engine as MaszynaMoverRailVehicleElectricInductionEngine).get_circuit_nmax_rpm()
-    elif _engine is MaszynaMoverRailVehicleDieselElectricEngine:
-        max_rpm = (_engine as MaszynaMoverRailVehicleDieselElectricEngine).get_circuit_nmax_rpm()
-    elif _engine is MaszynaMoverRailVehicleDieselEngine:
-        max_rpm = (_engine as MaszynaMoverRailVehicleDieselEngine).get_circuit_nmax_rpm()
+    var max_rpm:float = _circuit_nmax_rpm()
     var rotation:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_WHEELS_ROTATION)
     var engine_power:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_ENGINE_POWER)
     var momentum:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_MOTOR_MOMENTUM)
@@ -520,6 +940,80 @@ func _traction_motor(
     _tone(event, definition, key, "%s + %s * %s" % [fo,
             _n(definition.frequency_factor * _engine.get_transmission_ratio()
             * (COMBINED_REVOLUTIONS_NORMALIZER if combined else 1.0)), rotation], [rotation])
+
+
+## nmax [rpm] - the Mover's model of the engine, which each engine kind has its own adapter of
+func _circuit_nmax_rpm() -> float:
+    if _engine is MaszynaMoverRailVehicleElectricSeriesEngine:
+        return (_engine as MaszynaMoverRailVehicleElectricSeriesEngine).get_circuit_nmax_rpm()
+    if _engine is MaszynaMoverRailVehicleElectricInductionEngine:
+        return (_engine as MaszynaMoverRailVehicleElectricInductionEngine).get_circuit_nmax_rpm()
+    if _engine is MaszynaMoverRailVehicleDieselElectricEngine:
+        return (_engine as MaszynaMoverRailVehicleDieselElectricEngine).get_circuit_nmax_rpm()
+    if _engine is MaszynaMoverRailVehicleDieselEngine:
+        return (_engine as MaszynaMoverRailVehicleDieselEngine).get_circuit_nmax_rpm()
+    return 0.0
+
+
+## The motor blowers' speed of the Mover's model of the engine (MotorBlowers[].speed): over 0 of nmax,
+## under 0 their own fixed speed [1/s]
+func _motor_blowers_speed() -> float:
+    var configuration:MaszynaMoverEngineConfiguration = null
+    if _engine is MaszynaMoverRailVehicleElectricSeriesEngine:
+        configuration = (_engine as MaszynaMoverRailVehicleElectricSeriesEngine).get_engine_configuration()
+    elif _engine is MaszynaMoverRailVehicleElectricInductionEngine:
+        configuration = (_engine as MaszynaMoverRailVehicleElectricInductionEngine).get_engine_configuration()
+    elif _engine is MaszynaMoverRailVehicleDieselElectricEngine:
+        configuration = (_engine as MaszynaMoverRailVehicleDieselElectricEngine).get_engine_configuration()
+    elif _engine is MaszynaMoverRailVehicleDieselEngine:
+        configuration = (_engine as MaszynaMoverRailVehicleDieselEngine).get_engine_configuration()
+    return configuration.get_motor_blowers_speed() if configuration else 0.0
+
+
+func _is_diesel() -> bool:
+    return _engine != null and _engine.get_type() in [RailVehicleEngine.DIESEL, RailVehicleEngine.DIESEL_ELECTRIC]
+
+
+## DynObj.cpp:6170-6200, 8759-8780: a motor blower while the blowers at its end of the vehicle turn,
+## pitched and as loud as their revolutions over the blowers' speed times nmax and the power; a
+## fixed-speed blower with bookends keeps its own pitch and gain
+func _motor_blower(
+        definition:MmdSoundSourceDefinition, event:SfxEvent, key:StringName, ao:String, fo:String,
+        combined:bool) -> void:
+    var blowers_speed:float = _motor_blowers_speed()
+    var bookends:bool = not not (definition.sound_begin or definition.sound_end)
+    var divisor:float = (blowers_speed * _circuit_nmax_rpm() + _power * MOTOR_AMPLITUDE_POWER_FACTOR
+            if blowers_speed > 0.0 else 1.0 if bookends else -blowers_speed)
+    var af:String = _n(definition.amplitude_factor / divisor if divisor > 0.0 else 0.0)
+    var ff:String = _n(definition.frequency_factor / divisor if divisor > 0.0 else 0.0)
+    # the end of the vehicle its offset is at (+Z forward in the original frame)
+    var revolutions:StringName = _quantity(
+            MaszynaVehicleSoundServer.QUANTITY_MOTOR_BLOWERS_FRONT_REVOLUTIONS if -event.spatial_config.position.z > 0.0
+            else MaszynaVehicleSoundServer.QUANTITY_MOTOR_BLOWERS_REAR_REVOLUTIONS)
+    var modifier:String = "1.0" if blowers_speed < 0.0 and bookends else revolutions
+    _running_level(event, key, "clamp(%s + %s * %s, 0.0, %s)" % [ao, af, modifier, _n(MAX_GAIN)],
+            "%s > %s" % [revolutions, _n(MOTOR_BLOWER_MIN_REVOLUTIONS)], [revolutions])
+    _tone(event, definition, key, "%s * 0.01" % revolutions if combined else "%s + %s * %s" % [fo, ff, modifier],
+            [revolutions])
+
+
+## update_sounds_runningnoise() (Train.cpp:10489-10525): the cab's running noise's volume, louder
+## while the brakes press and on a better track, muffled at low speeds for a single sample
+func _running_noise_volume(definition:MmdSoundSourceDefinition, key:StringName) -> StringName:
+    var speed:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_SPEED)
+    var quality:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_TRACK_QUALITY)
+    var inputs:Array[StringName] = [speed, quality]
+    var braking:String = "1.0"
+    if _brake:
+        var ratio:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_BRAKE_FORCE_RATIO)
+        var rotation:StringName = _quantity(MaszynaVehicleSoundServer.QUANTITY_WHEELS_ROTATION)
+        braking = _pick("%s > 0.01" % rotation, "1.0 + 0.125 * %s" % ratio, "1.0")
+        inputs.append_array([ratio, rotation])
+    return _derive(StringName("%s_volume" % key),
+            "(%s + %s * lerp(%s / %s, 1.0, 0.5)) * %s * %s%s"
+            % [_n(definition.amplitude_offset), _n(definition.amplitude_factor), speed, _n(1.0 + _max_velocity),
+            braking, _quality_volume(quality),
+            "" if not not definition.chunks else " * clamp(%s / 25.0, 0.0, 1.0)" % speed], inputs)
 
 
 ## DynObj.cpp:8739-8793: an induction motor's inverters and the motors they drive, heard while the
