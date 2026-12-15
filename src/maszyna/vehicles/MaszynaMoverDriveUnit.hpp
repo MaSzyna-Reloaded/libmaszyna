@@ -52,6 +52,8 @@ namespace godot {
             void process(const RailVehicleEngine *p_engine, double p_delta) const override;
             /* The engine's highest speed [rpm] (nmax) */
             double get_circuit_nmax_rpm() const;
+            /* How fast the motor blowers at the end turn [1/s] (MotorBlowers[].revolutions) */
+            double get_motor_blowers_revolutions(RailVehicleController::CouplerEnd p_end) const;
             /* The power the EIM controller actually asks for, 0..1, braking below (eimic_real) */
             double get_eimic_real() const;
             /* The setpoint the driven vehicle's controller gives its trainset, -1..1, braking below:

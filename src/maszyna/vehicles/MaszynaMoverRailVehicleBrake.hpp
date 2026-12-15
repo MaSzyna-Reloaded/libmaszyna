@@ -108,6 +108,8 @@ namespace godot {
             double get_tank_volume() const override;
             double get_compressor_pressure() const override;
             bool get_compressor_enabled() const override;
+            /* The compressor's governor holds it idle at its upper pressure (CompressorGovernorLock) */
+            bool get_compressor_governor_lock() const;
             bool get_compressor_allowed() const override;
             double get_controller_position() const override;
             double get_controller_position_normalized() const override;

@@ -412,4 +412,29 @@ namespace godot {
         ASSERT_MOVER(p_mover);
         p_mover->WaterCircuitsLinkSwitch(p_enabled);
     }
+
+    double MaszynaMoverDieselEngineUnit::get_radiator_fan_rpm() const {
+        TMoverParameters *p_mover = owner.get_mover();
+        return p_mover != nullptr ? p_mover->dizel_heat.rpmw : 0.0;
+    }
+
+    double MaszynaMoverDieselEngineUnit::get_auxiliary_radiator_fan_rpm() const {
+        TMoverParameters *p_mover = owner.get_mover();
+        return p_mover != nullptr ? p_mover->dizel_heat.rpmw2 : 0.0;
+    }
+
+    double MaszynaMoverDieselEngineUnit::get_clutch_slip() const {
+        TMoverParameters *p_mover = owner.get_mover();
+        return p_mover != nullptr ? p_mover->dizel_engagedeltaomega : 0.0;
+    }
+
+    double MaszynaMoverDieselEngineUnit::get_retarder_rpm() const {
+        TMoverParameters *p_mover = owner.get_mover();
+        return p_mover != nullptr ? p_mover->hydro_R_n : 0.0;
+    }
+
+    bool MaszynaMoverDieselEngineUnit::get_retarder_driven() const {
+        TMoverParameters *p_mover = owner.get_mover();
+        return p_mover != nullptr && p_mover->hydro_R_ClutchActive;
+    }
 } // namespace godot

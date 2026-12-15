@@ -12,6 +12,22 @@
 #include <tuple>
 
 namespace godot {
+    const char *MaszynaMoverRailVehicleController::relay_switched_signal = "relay_switched";
+    const char *MaszynaMoverRailVehicleController::relay_switched_loud_signal = "relay_switched_loud";
+    const char *MaszynaMoverRailVehicleController::shunt_field_relay_switched_signal = "shunt_field_relay_switched";
+    const char *MaszynaMoverRailVehicleController::shunt_field_relay_switched_loud_signal =
+            "shunt_field_relay_switched_loud";
+    const char *MaszynaMoverRailVehicleController::parallel_relay_switched_signal = "parallel_relay_switched";
+    const char *MaszynaMoverRailVehicleController::parallel_relay_switched_loud_signal = "parallel_relay_switched_loud";
+    const char *MaszynaMoverRailVehicleController::pneumatic_relay_switched_signal = "pneumatic_relay_switched";
+    const char *MaszynaMoverRailVehicleController::pneumatic_relay_switched_loud_signal =
+            "pneumatic_relay_switched_loud";
+    const char *MaszynaMoverRailVehicleController::door_permit_granted_signal = "door_permit_granted";
+    const char *MaszynaMoverRailVehicleController::buffers_clashed_signal = "buffers_clashed";
+    const char *MaszynaMoverRailVehicleController::buffers_clashed_loud_signal = "buffers_clashed_loud";
+    const char *MaszynaMoverRailVehicleController::coupler_stretched_signal = "coupler_stretched";
+    const char *MaszynaMoverRailVehicleController::coupler_stretched_loud_signal = "coupler_stretched_loud";
+
     void MaszynaMoverRailVehicleController::_register_commands() {
         RailVehicleController::_register_commands();
         register_command(PUT_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleController::put_command));
@@ -34,6 +50,21 @@ namespace godot {
     }
 
     void MaszynaMoverRailVehicleController::_bind_methods() {
+        ADD_SIGNAL(MethodInfo(relay_switched_signal));
+        ADD_SIGNAL(MethodInfo(relay_switched_loud_signal));
+        ADD_SIGNAL(MethodInfo(shunt_field_relay_switched_signal));
+        ADD_SIGNAL(MethodInfo(shunt_field_relay_switched_loud_signal));
+        ADD_SIGNAL(MethodInfo(parallel_relay_switched_signal));
+        ADD_SIGNAL(MethodInfo(parallel_relay_switched_loud_signal));
+        ADD_SIGNAL(MethodInfo(pneumatic_relay_switched_signal));
+        ADD_SIGNAL(MethodInfo(pneumatic_relay_switched_loud_signal));
+        ADD_SIGNAL(MethodInfo(door_permit_granted_signal));
+        ADD_SIGNAL(MethodInfo(buffers_clashed_signal));
+        ADD_SIGNAL(MethodInfo(buffers_clashed_loud_signal));
+        ADD_SIGNAL(MethodInfo(coupler_stretched_signal));
+        ADD_SIGNAL(MethodInfo(coupler_stretched_loud_signal));
+        ClassDB::bind_method(
+                D_METHOD("get_velocity_acceleration"), &MaszynaMoverRailVehicleController::get_velocity_acceleration);
         ClassDB::bind_method(
                 D_METHOD("get_compartment_lights_intensity"),
                 &MaszynaMoverRailVehicleController::get_compartment_lights_intensity);
@@ -556,6 +587,7 @@ namespace godot {
         if (mover != nullptr) {
             _consume_coupler_events();
             _consume_events();
+            _consume_sound_events();
             _consume_cabin_events();
         }
     }
@@ -579,6 +611,32 @@ namespace godot {
         mover->EventFlag = false;
         if (TestFlag(mover->DamageFlag, dtrain_out)) {
             emit_signal(derailed_signal, mover->DerailReason);
+        }
+    }
+
+    // Original engine: the sounds of the Mover's SoundFlag (DynObj.cpp:5105-5126, 8836-8880) - the
+    // flags are consumed every update, as DynObj.cpp:5240 clears them, and nothing else reads them
+    void MaszynaMoverRailVehicleController::_consume_sound_events() {
+        const int flags = mover->SoundFlag;
+        if (flags == 0) {
+            return;
+        }
+        mover->SoundFlag = 0;
+        const bool loud = TestFlag(flags, sound::loud);
+        if (TestFlag(flags, sound::relay)) {
+            if (TestFlag(flags, sound::shuntfield)) {
+                emit_signal(loud ? shunt_field_relay_switched_loud_signal : shunt_field_relay_switched_signal);
+            } else if (TestFlag(flags, sound::parallel)) {
+                emit_signal(loud ? parallel_relay_switched_loud_signal : parallel_relay_switched_signal);
+            } else {
+                emit_signal(loud ? relay_switched_loud_signal : relay_switched_signal);
+            }
+        }
+        if (TestFlag(flags, sound::pneumatic)) {
+            emit_signal(loud ? pneumatic_relay_switched_loud_signal : pneumatic_relay_switched_signal);
+        }
+        if (TestFlag(flags, sound::doorpermit)) {
+            emit_signal(door_permit_granted_signal);
         }
     }
 
@@ -616,6 +674,14 @@ namespace godot {
                 if ((coupler.sounds & event) != 0) {
                     emit_signal(detaching ? coupler_detached_signal : coupler_attached_signal, flag);
                 }
+            }
+            // DynObj.cpp:5138-5185 - the buffers clashing and the coupler stretching, loud or not
+            const bool loud = TestFlag(coupler.sounds, sound::loud);
+            if (TestFlag(coupler.sounds, sound::bufferclash)) {
+                emit_signal(loud ? buffers_clashed_loud_signal : buffers_clashed_signal);
+            }
+            if (TestFlag(coupler.sounds, sound::couplerstretch)) {
+                emit_signal(loud ? coupler_stretched_loud_signal : coupler_stretched_signal);
             }
             coupler.sounds = sound::none;
         }
@@ -1011,5 +1077,9 @@ namespace godot {
         if (mover->DirActive != before) {
             _send_direction_ahead();
         }
+    }
+
+    double MaszynaMoverRailVehicleController::get_velocity_acceleration() const {
+        return mover != nullptr ? mover->AccSVBased : 0.0;
     }
 } // namespace godot

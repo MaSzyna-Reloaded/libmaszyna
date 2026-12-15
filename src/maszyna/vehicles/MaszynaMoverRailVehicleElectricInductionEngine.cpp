@@ -7,6 +7,9 @@
 namespace godot {
     void MaszynaMoverRailVehicleElectricInductionEngine::_bind_methods() {
         ClassDB::bind_method(
+                D_METHOD("get_motor_blowers_revolutions", "end"),
+                &MaszynaMoverRailVehicleElectricInductionEngine::get_motor_blowers_revolutions);
+        ClassDB::bind_method(
                 D_METHOD("get_circuit_nmax_rpm"),
                 &MaszynaMoverRailVehicleElectricInductionEngine::get_circuit_nmax_rpm);
         ClassDB::bind_method(
@@ -299,5 +302,10 @@ namespace godot {
         mover->AnPos = p_share.get(BLENDING_ED_SHARE, 0.0);
         mover->ShuntMode = p_share.get(BLENDING_HOLDING, false);
         mover->ShuntModeAllow = p_share.get(BLENDING_HOLDING_ALLOWED, false);
+    }
+
+    double MaszynaMoverRailVehicleElectricInductionEngine::get_motor_blowers_revolutions(
+            const RailVehicleController::CouplerEnd p_end) const {
+        return drive_unit_impl.get_motor_blowers_revolutions(p_end);
     }
 } // namespace godot

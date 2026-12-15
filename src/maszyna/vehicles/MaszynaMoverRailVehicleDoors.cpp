@@ -4,7 +4,18 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
-    void MaszynaMoverRailVehicleDoors::_bind_methods() {}
+    void MaszynaMoverRailVehicleDoors::_bind_methods() {
+        ClassDB::bind_method(D_METHOD("get_left_opening"), &MaszynaMoverRailVehicleDoors::get_left_opening);
+        ClassDB::bind_method(D_METHOD("get_left_closing"), &MaszynaMoverRailVehicleDoors::get_left_closing);
+        ClassDB::bind_method(
+                D_METHOD("get_left_step_unfolding"), &MaszynaMoverRailVehicleDoors::get_left_step_unfolding);
+        ClassDB::bind_method(D_METHOD("get_left_step_folding"), &MaszynaMoverRailVehicleDoors::get_left_step_folding);
+        ClassDB::bind_method(D_METHOD("get_right_opening"), &MaszynaMoverRailVehicleDoors::get_right_opening);
+        ClassDB::bind_method(D_METHOD("get_right_closing"), &MaszynaMoverRailVehicleDoors::get_right_closing);
+        ClassDB::bind_method(
+                D_METHOD("get_right_step_unfolding"), &MaszynaMoverRailVehicleDoors::get_right_step_unfolding);
+        ClassDB::bind_method(D_METHOD("get_right_step_folding"), &MaszynaMoverRailVehicleDoors::get_right_step_folding);
+    }
 
 
     int MaszynaMoverRailVehicleDoors::get_permit_preset() const {
@@ -405,5 +416,45 @@ namespace godot {
 
         p_mover->DoorsOpenWithPermitAfter = get_open_with_permit();
         p_mover->DoorsPermitLightBlinking = get_permit_light_blinking();
+    }
+
+    bool MaszynaMoverRailVehicleDoors::get_left_opening() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->Doors.instances[side::left].is_opening;
+    }
+
+    bool MaszynaMoverRailVehicleDoors::get_left_closing() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->Doors.instances[side::left].is_closing;
+    }
+
+    bool MaszynaMoverRailVehicleDoors::get_left_step_unfolding() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->Doors.instances[side::left].step_unfolding;
+    }
+
+    bool MaszynaMoverRailVehicleDoors::get_left_step_folding() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->Doors.instances[side::left].step_folding;
+    }
+
+    bool MaszynaMoverRailVehicleDoors::get_right_opening() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->Doors.instances[side::right].is_opening;
+    }
+
+    bool MaszynaMoverRailVehicleDoors::get_right_closing() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->Doors.instances[side::right].is_closing;
+    }
+
+    bool MaszynaMoverRailVehicleDoors::get_right_step_unfolding() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->Doors.instances[side::right].step_unfolding;
+    }
+
+    bool MaszynaMoverRailVehicleDoors::get_right_step_folding() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->Doors.instances[side::right].step_folding;
     }
 } // namespace godot

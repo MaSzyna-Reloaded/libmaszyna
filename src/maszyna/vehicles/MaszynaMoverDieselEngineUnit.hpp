@@ -66,5 +66,13 @@ namespace godot {
             void fill_state(Dictionary &p_state) const override;
             /* The clutch engagement the master controller's position asks for (RList[MainCtrlPos].Mn) */
             double get_clutch_desired() const;
+            /* The radiator fans' revolutions [rpm] of the main and auxiliary circuits (dizel_heat.rpmw, rpmw2) */
+            double get_radiator_fan_rpm() const;
+            double get_auxiliary_radiator_fan_rpm() const;
+            /* How much faster one disc of the clutch turns than the other [rad/s] (dizel_engagedeltaomega) */
+            double get_clutch_slip() const;
+            /* The hydrodynamic retarder's revolutions (hydro_R_n) and whether it is driven (hydro_R_ClutchActive) */
+            double get_retarder_rpm() const;
+            bool get_retarder_driven() const;
     };
 } // namespace godot

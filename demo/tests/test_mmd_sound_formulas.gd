@@ -262,3 +262,351 @@ func test_engine_gain_uses_rpm_and_load() -> void:
         MaszynaVehicleSoundServer.QUANTITY_ENGINE_POWER: -100.0,
     })
     assert_almost_eq(runtime.get_parameter(&"engine_gain"), 0.5, TOLERANCE)
+
+
+## A bank of `source`'s running sound, keyed by its label, in a runtime of its own
+func _running_runtime(
+        source:MmdSoundSourceDefinition, hunting_spring:PackedFloat32Array = PackedFloat32Array()) -> SfxPlaybackRuntime:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    formulas.hunting_spring = hunting_spring
+    var events:Array[SfxEvent] = []
+    var locations:Dictionary = {
+        "tractionmotors": PackedFloat32Array(), "bogies": PackedFloat32Array(), "doors": PackedFloat32Array()}
+    formulas.running_sound(source, StringName(source.label), locations, events)
+    return _run(formulas, events)
+
+
+func _playing(runtime:SfxPlaybackRuntime, key:String) -> bool:
+    return runtime.get_parameter(StringName("%s_active" % key)) > MmdSoundFormulas.GATE_THRESHOLD
+
+
+## DynObj.cpp:8882-8890 - the gearbox above 0.1 km/h, as loud as its speed
+func test_transmission_plays_above_its_speed_as_loud_as_it() -> void:
+    var source:MmdSoundSourceDefinition = _source("transmission", 0.029, 0.1)
+    var runtime:SfxPlaybackRuntime = _running_runtime(source)
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 0.05})
+    assert_false(_playing(runtime, "transmission"))
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 20.0})
+    assert_true(_playing(runtime, "transmission"))
+    assert_almost_eq(runtime.get_parameter(&"transmission_gain"), 0.1 + 0.029 * 20.0, TOLERANCE)
+
+
+## DynObj.cpp:5050-5062 - a flat spot over 5 mm above 1 km/h, as loud as the speed and the flat
+func test_wheel_flat_plays_with_a_flat_spot_on_the_move() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("wheelflat"))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 45.0, MaszynaVehicleSoundServer.QUANTITY_WHEELS_FLAT: 4.0})
+    assert_false(_playing(runtime, "wheelflat"), "a flat spot of 5 mm or less is not heard")
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_WHEELS_FLAT: 30.0})
+    assert_true(_playing(runtime, "wheelflat"))
+    assert_almost_eq(runtime.get_parameter(&"wheelflat_gain"), (1.0 + 45.0 / MAX_SPEED + 0.5) / 3.0, TOLERANCE)
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 0.5})
+    assert_false(_playing(runtime, "wheelflat"), "not heard at 1 km/h or less")
+
+
+## DynObj.cpp:4548-4565 - a diesel's heating only while its engine turns
+func test_heater_plays_while_heating_with_the_diesel_turning() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("heater"))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_HEATING_ACTIVE: 1.0})
+    assert_false(_playing(runtime, "heater"), "the SM42's heating is silent while its engine stands")
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_ENGINE_REVOLUTIONS: 10.0})
+    assert_true(_playing(runtime, "heater"))
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_HEATING_ACTIVE: 0.0})
+    assert_false(_playing(runtime, "heater"))
+
+
+## DynObj.cpp:8567-8578 - while the main circuit is closed, as loud as the force share
+func test_fake_engine_plays_with_the_main_circuit_by_the_force_share() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("fakeengine", 0.5, 0.2))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_ENGINE_INVERTER_FORCE_SHARE: 0.6})
+    assert_false(_playing(runtime, "fakeengine"))
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_MAIN_SWITCH_ENABLED: 1.0})
+    assert_true(_playing(runtime, "fakeengine"))
+    assert_almost_eq(runtime.get_parameter(&"fakeengine_gain"), 0.2 + 0.6 * 0.5, TOLERANCE)
+
+
+## Train.cpp:10284-10294 - the slip alarm while the wheels slip above 1 km/h
+func test_slip_alarm_plays_while_the_wheels_slip_on_the_move() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("slipalarm"))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_WHEELS_SLIPPING: 1.0})
+    assert_false(_playing(runtime, "slipalarm"))
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 10.0})
+    assert_true(_playing(runtime, "slipalarm"))
+
+
+## Train.cpp:10277-10282 - the cab's ambient sound is always on
+func test_cabin_ambient_sound_is_always_on() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("fadesound"))
+
+    _update(runtime, {})
+    assert_true(_playing(runtime, "fadesound"))
+
+
+## Train.cpp:10296-10316 - the wind on the cab's windows above 0.5 km/h, not with the window open
+func test_wind_is_heard_on_the_move_with_the_cab_window_closed() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("windsound", 0.6, 0.1))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 60.0})
+    assert_true(_playing(runtime, "windsound"))
+    assert_almost_eq(runtime.get_parameter(&"windsound_gain"),
+            0.1 + 0.6 * lerpf(60.0 / (1.0 + MAX_SPEED), 1.0, 0.5), TOLERANCE)
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_CAB_WINDOW_OPEN: 1.0})
+    assert_false(_playing(runtime, "windsound"), "not heard with the cab window open")
+
+
+## DynObj.cpp:8434-8464 - the line breaker once as the main circuit closes and once as it opens
+func test_line_breaker_plays_once_as_the_main_circuit_closes_and_opens() -> void:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    var events:Array[SfxEvent] = [
+        formulas.regular_sound(_source("linebreakerclose"), MmdSoundCatalog.get_entry("linebreakerclose"), &"close"),
+        formulas.regular_sound(_source("linebreakeropen"), MmdSoundCatalog.get_entry("linebreakeropen"), &"open"),
+    ]
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+    _update(runtime, {})
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_MAIN_SWITCH_ENABLED: 1.0})
+    assert_eq(_fired(runtime, &"close"), 1)
+    assert_eq(_fired(runtime, &"open"), 0)
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_MAIN_SWITCH_ENABLED: 0.0})
+    assert_eq(_fired(runtime, &"open"), 1)
+
+
+## Train.cpp:10318-10330 - the cab's running noise above 0.5 km/h, not with the cab window open
+func test_cabin_running_noise_stops_with_the_cab_window_open() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("runningnoise"))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 60.0})
+    assert_true(_playing(runtime, "runningnoise"))
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_CAB_WINDOW_OPEN: 1.0})
+    assert_false(_playing(runtime, "runningnoise"), "not heard with the cab window open")
+
+
+## DynObj.cpp:4520-4533 - with an idling sound, the compressor idles while its governor holds it
+func test_compressor_idles_while_its_governor_holds_it() -> void:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    formulas.sounds = {"compressor": _source("compressor"), "compressoridle": _source("compressoridle")}
+    var events:Array[SfxEvent] = [
+        formulas.regular_sound(_source("compressor"), MmdSoundCatalog.get_entry("compressor"), &"compressor"),
+        formulas.regular_sound(_source("compressoridle"), MmdSoundCatalog.get_entry("compressoridle"), &"compressor_idle"),
+    ]
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_COMPRESSOR_ENABLED: 1.0})
+    assert_true(_playing(runtime, "compressor"))
+    assert_false(_playing(runtime, "compressor_idle"))
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_COMPRESSOR_GOVERNOR_LOCK: 1.0})
+    assert_false(_playing(runtime, "compressor"))
+    assert_true(_playing(runtime, "compressor_idle"))
+
+
+## DynObj.cpp:8806-8822 - a diesel's radiator fan above 0.1 rpm, from half its gain up
+func test_radiator_fan_is_as_loud_as_it_turns() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("radiatorfan1"))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_RADIATOR_FAN_RPM: 0.0})
+    assert_false(_playing(runtime, "radiatorfan1"))
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_RADIATOR_FAN_RPM: 80.0})
+    assert_true(_playing(runtime, "radiatorfan1"))
+    assert_almost_eq(runtime.get_parameter(&"radiatorfan1_gain"), 0.5 + 0.5 * 0.8, TOLERANCE)
+
+
+## DynObj.cpp:8612-8630 - the clutch as loud as its engagement while it slips
+func test_clutch_slips_as_loud_as_it_engages() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("engageslippery", 0.8, 0.1))
+
+    _update(runtime, {
+        MaszynaVehicleSoundServer.QUANTITY_CLUTCH_ENGAGEMENT: 0.5,
+        MaszynaVehicleSoundServer.QUANTITY_CLUTCH_SLIP: 10.0,
+    })
+    assert_true(_playing(runtime, "engageslippery"))
+    assert_almost_eq(runtime.get_parameter(&"engageslippery_gain"), 0.1 + 0.8 * 0.5, TOLERANCE)
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_CLUTCH_ENGAGEMENT: 0.0})
+    assert_false(_playing(runtime, "engageslippery"))
+
+
+## DynObj.cpp:8759-8780 - a blower heard while the blowers at its end turn
+func test_motor_blower_follows_the_blowers_at_its_end() -> void:
+    var source:MmdSoundSourceDefinition = _source("motorblower")
+    # ahead of the centre in the original's frame: the front blowers
+    source.offset = Vector3(0.0, 0.0, 4.0)
+    var runtime:SfxPlaybackRuntime = _running_runtime(source)
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_MOTOR_BLOWERS_REAR_REVOLUTIONS: 20.0})
+    assert_false(_playing(runtime, "motorblower"), "the rear blowers are not this one's")
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_MOTOR_BLOWERS_FRONT_REVOLUTIONS: 20.0})
+    assert_true(_playing(runtime, "motorblower"))
+
+
+## DynObj.cpp:5095-5104 - the start jolt once as the vehicle starts off, again only after it stood
+func test_start_jolt_plays_once_per_start() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("startjolt"))
+    _update(runtime, {})
+    var starting:Dictionary = {
+        MaszynaVehicleSoundServer.QUANTITY_VELOCITY: 1.5,
+        MaszynaVehicleSoundServer.QUANTITY_SPEED: 5.4,
+        MaszynaVehicleSoundServer.QUANTITY_VELOCITY_ACCELERATION: 0.5,
+    }
+
+    _update(runtime, starting)
+    assert_eq(_fired(runtime, &"startjolt"), 1)
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 8.0})
+    assert_almost_eq(runtime.get_parameter(&"startjolt_started"), 1.0, TOLERANCE,
+            "not armed again while it keeps accelerating")
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 0.0})
+    assert_almost_eq(runtime.get_parameter(&"startjolt_started"), 0.0, TOLERANCE, "armed again once it stands")
+
+
+## Train.cpp:10331-10350 - the hunting noise only with huntingspring:, by how far into its fade-in
+## the speed is
+func test_hunting_noise_fades_in_with_the_speed() -> void:
+    var spring:PackedFloat32Array = PackedFloat32Array([0.1, 1.0, 40.0, 80.0])
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("huntingnoise"), spring)
+
+    _update(runtime, {
+        MaszynaVehicleSoundServer.QUANTITY_TRUCK_HUNTING: 1.0,
+        MaszynaVehicleSoundServer.QUANTITY_SPEED: 30.0,
+    })
+    assert_false(_playing(runtime, "huntingnoise"), "not below the fade-in")
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 60.0})
+    assert_true(_playing(runtime, "huntingnoise"))
+    assert_almost_eq(runtime.get_parameter(&"huntingnoise_amount"), 0.5, TOLERANCE)
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_CAB_WINDOW_OPEN: 1.0})
+    assert_false(_playing(runtime, "huntingnoise"), "not heard with the cab window open")
+
+
+func test_no_hunting_noise_without_a_hunting_spring() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("huntingnoise"))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_SPEED: 60.0})
+    assert_false(_playing(runtime, "huntingnoise"))
+
+
+## DynObj.cpp:8836-8880 - a relay once per switch the Mover reports, its loud form at full level
+func test_relay_plays_once_per_switch_and_louder_when_loud() -> void:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    var events:Array[SfxEvent] = []
+    formulas.event_sound(_source("relay", 1.0, 0.1), MmdSoundCatalog.get_entry("relay"), events)
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+    _update(runtime, {})
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_RELAY: 1.0})
+    assert_eq(_fired(runtime, &"relay"), 1)
+    assert_eq(_fired(runtime, &"relay_loud"), 0)
+    assert_almost_eq(runtime.get_parameter(&"relay_gain"), 0.1 + 0.8, TOLERANCE)
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_RELAY_LOUD: 1.0})
+    assert_eq(_fired(runtime, &"relay_loud"), 1)
+    assert_almost_eq(runtime.get_parameter(&"relay_loud_gain"), 0.1 + 1.0, TOLERANCE)
+
+
+## DynObj.cpp:5141-5151 - a loud buffer clash plays the plain sound without a loud one of its own
+func test_buffer_clash_plays_loud_clashes_without_its_own_loud_sound() -> void:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    formulas.sounds = {"bufferclamp": _source("bufferclamp")}
+    var events:Array[SfxEvent] = []
+    formulas.event_sound(_source("bufferclamp"), MmdSoundCatalog.get_entry("bufferclamp"), events)
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+    _update(runtime, {})
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_BUFFER_CLASH_LOUD: 1.0})
+    assert_eq(_fired(runtime, &"buffer_clash"), 1)
+
+
+## Train.cpp:10069-10077 - a direction relay once per change it reports
+func test_direction_relay_plays_once_per_change() -> void:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    var events:Array[SfxEvent] = []
+    formulas.event_sound(_source("directionrelay_d"), MmdSoundCatalog.get_entry("directionrelay_d"), events)
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+    _update(runtime, {})
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_DIRECTION_RELAY_FORWARD: 1.0})
+    assert_eq(_fired(runtime, &"direction_relay_forward"), 1)
+
+
+## DynObj.cpp:4790-4801, 6526-6535 - the load's exchange while it lasts, heard around the vehicle
+func test_loading_plays_while_the_load_is_put_on_and_is_heard_around_the_vehicle() -> void:
+    var source:MmdSoundSourceDefinition = _source("loading")
+    source.range = -10.0
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    var event:SfxEvent = formulas.regular_sound(source, MmdSoundCatalog.get_entry("loading"), &"loading")
+    var events:Array[SfxEvent] = [event]
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_LOADING: 1.0})
+    assert_true(_playing(runtime, "loading"))
+    var distance:StringName = MaszynaVehicleSoundServer.quantity_get_name(
+            MaszynaVehicleSoundServer.QUANTITY_LISTENER_DISTANCE)
+    assert_true(event.parameter_modulations.any(
+            func(modulation:SfxParameterModulation) -> bool: return modulation.parameter_name == distance),
+            "its loudness follows the listener's distance")
+
+
+## DynObj.cpp:8824-8835 - the auxiliary circuit's fan by its own revolutions; radiatorfan2: is read
+## as it was meant, which the original never does (DynObj.cpp:6222)
+func test_auxiliary_radiator_fan_follows_its_own_fan() -> void:
+    var runtime:SfxPlaybackRuntime = _running_runtime(_source("radiatorfan2"))
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_RADIATOR_FAN_RPM: 80.0})
+    assert_false(_playing(runtime, "radiatorfan2"), "the main circuit's fan is not this one")
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_AUXILIARY_RADIATOR_FAN_RPM: 80.0})
+    assert_true(_playing(runtime, "radiatorfan2"))
+
+
+## DynObj.cpp:8519-8561 - the revving while the engine's revolutions rise above idle, the combined one
+## taking its share off the engine's gain
+func test_engine_revving_plays_as_the_revolutions_rise_and_quiets_the_engine() -> void:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    var revving:MmdSoundSourceDefinition = _source("dieselinc")
+    revving.chunks = [{"threshold": 0, "filename": "revving", "pitch": 0.0}]
+    var events:Array[SfxEvent] = [formulas.regular_sound(_source("engine"), MmdSoundCatalog.get_entry("engine"), &"engine")]
+    formulas.revving_sound(revving, &"engine_revving", events)
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+
+    _update(runtime, {
+        MaszynaVehicleSoundServer.QUANTITY_ENGINE_RPM_RATIO: 0.8,
+        MaszynaVehicleSoundServer.QUANTITY_ENGINE_RPM: 1000.0,
+    })
+    assert_false(_playing(runtime, "engine_revving"))
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_ENGINE_RPM: 1200.0})
+    assert_true(_playing(runtime, "engine_revving"))
+    assert_almost_eq(runtime.get_parameter(&"engine_played_gain"),
+            maxf(0.0, runtime.get_parameter(&"engine_gain") - runtime.get_parameter(&"engine_revving_volume")), TOLERANCE)
+
+
+## DynObj.cpp:4856-4881 - a door's opening sound once as it starts opening, the closing one as it
+## starts closing; the side's own
+func test_door_sounds_follow_their_side_s_door() -> void:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    var events:Array[SfxEvent] = []
+    var locations:Dictionary = {"doors": PackedFloat32Array([2.0]), "door_sides": PackedStringArray(["right"])}
+    formulas.door_sound(_source("dooropen"), &"door_open", locations, events)
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+    assert_eq(events.size(), 1, "one door, on its one side")
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_DOORS_LEFT_OPENING: 1.0})
+    assert_eq(_fired(runtime, &"door_open_0_right"), 0, "the left doors are not this one's")
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_DOORS_RIGHT_OPENING: 1.0})
+    assert_eq(_fired(runtime, &"door_open_0_right"), 1)
+
+
+## DynObj.cpp:7958-7972 - a mirror once as it sets off unfolding, only at the cab in use
+func test_mirror_unfolds_at_the_cab_in_use() -> void:
+    var formulas:MmdSoundFormulas = MmdSoundFormulas.new(_vehicle_rid)
+    var events:Array[SfxEvent] = []
+    # ahead of the centre: the front cab's mirrors
+    var locations:Dictionary = {"mirrors": PackedFloat32Array([-5.0])}
+    formulas.mirror_sound(_source("mirroropen"), &"mirror_unfold", locations, events)
+    var runtime:SfxPlaybackRuntime = _run(formulas, events)
+
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_MIRROR_LEFT_POSITION: 0.0})
+    _update(runtime, {MaszynaVehicleSoundServer.QUANTITY_MIRROR_LEFT_POSITION: 0.1})
+    assert_eq(_fired(runtime, &"mirror_unfold_0_left"), 0, "no cab in use")
+    _update(runtime, {
+        MaszynaVehicleSoundServer.QUANTITY_ACTIVE_CABIN: 1.0,
+        MaszynaVehicleSoundServer.QUANTITY_MIRROR_LEFT_POSITION: 0.2,
+    })
+    assert_eq(_fired(runtime, &"mirror_unfold_0_left"), 1)

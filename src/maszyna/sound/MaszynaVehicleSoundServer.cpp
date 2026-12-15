@@ -2,7 +2,15 @@
 #include "cabin/Cabin3D.hpp"
 #include "maszyna/scenery/MaszynaTrackData.hpp"
 #include "maszyna/vehicles/MaszynaMoverRailVehicleBrake.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleController.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleDieselElectricEngine.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleDieselEngine.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleDoors.hpp"
 #include "maszyna/vehicles/MaszynaMoverRailVehicleElectricInductionEngine.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleElectricSeriesEngine.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleLoad.hpp"
+#include "maszyna/vehicles/MaszynaMoverRailVehicleWheels.hpp"
+#include "player/PlayerServer.hpp"
 #include "player/TrainSoundListener3D.hpp"
 #include "roads/RoadServer.hpp"
 #include "simulation/SimulationServer.hpp"
@@ -20,6 +28,7 @@
 #include "vehicles/rail/RailVehicleElectricSeriesEngine.hpp"
 #include "vehicles/rail/RailVehicleEngine.hpp"
 #include "vehicles/rail/RailVehicleEnginePowerSource.hpp"
+#include "vehicles/rail/RailVehicleHeating.hpp"
 #include "vehicles/rail/RailVehicleHorns.hpp"
 #include "vehicles/rail/RailVehicleMasterController.hpp"
 #include "vehicles/rail/RailVehiclePowerSupply.hpp"
@@ -27,6 +36,7 @@
 #include "vehicles/rail/RailVehicleSecuritySystem.hpp"
 #include "vehicles/rail/RailVehicleServer.hpp"
 #include "vehicles/rail/RailVehicleSpringBrake.hpp"
+#include "vehicles/rail/RailVehicleSwitches.hpp"
 #include "vehicles/rail/RailVehicleWheels.hpp"
 #include "vehicles/road/RoadVehicleController.hpp"
 #include "vehicles/road/RoadVehicleServer.hpp"
@@ -76,6 +86,8 @@ namespace godot {
                 "spring_brake_active",
                 "wheels_slipping",
                 "wheels_rotation",
+                "wheels_flat",
+                "truck_hunting",
                 "engine_power",
                 "engine_revolutions",
                 "engine_rpm",
@@ -87,6 +99,8 @@ namespace godot {
                 "engine_inverter_force_share",
                 "motor_momentum",
                 "master_controller_position",
+                "main_actual_position",
+                "second_actual_position",
                 "car_engine_running",
                 "car_engine_revolutions",
                 "car_throttle",
@@ -96,6 +110,7 @@ namespace godot {
                 "curve_radius",
                 "curve_cant",
                 "outer_noise_audible",
+                "cab_window_open",
                 "oil_pump_active",
                 "fuel_pump_active",
                 "battery_enabled",
@@ -109,6 +124,41 @@ namespace godot {
                 "cabsignal_beeping",
                 "doors_departure_signal_sounding",
                 "tachometer_clock_speed",
+                "main_switch_enabled",
+                "heating_active",
+                "sand_active",
+                "water_pump_active",
+                "water_heater_active",
+                "compressor_governor_lock",
+                "radiator_fan_rpm",
+                "auxiliary_radiator_fan_rpm",
+                "clutch_engagement",
+                "clutch_slip",
+                "retarder_rpm",
+                "retarder_fill",
+                "retarder_driven",
+                "motor_blowers_front_revolutions",
+                "motor_blowers_rear_revolutions",
+                "velocity_acceleration",
+                "unloading",
+                "loading",
+                "listener_distance",
+                "doors_locked",
+                "doors_left_opening",
+                "doors_left_closing",
+                "doors_left_position",
+                "doors_left_step_unfolding",
+                "doors_left_step_folding",
+                "doors_left_step_position",
+                "doors_right_opening",
+                "doors_right_closing",
+                "doors_right_position",
+                "doors_right_step_unfolding",
+                "doors_right_step_folding",
+                "doors_right_step_position",
+                "mirror_left_position",
+                "mirror_right_position",
+                "active_cabin",
                 "coupler_attach_coupler",
                 "coupler_attach_brakehose",
                 "coupler_attach_mainhose",
@@ -127,6 +177,22 @@ namespace godot {
                 "pantograph_down",
                 "derailed",
                 "distance_counter_clear",
+                "relay",
+                "relay_loud",
+                "shunt_field_relay",
+                "shunt_field_relay_loud",
+                "parallel_relay",
+                "parallel_relay_loud",
+                "pneumatic_relay",
+                "pneumatic_relay_loud",
+                "door_permit",
+                "buffer_clash",
+                "buffer_clash_loud",
+                "coupler_stretch",
+                "coupler_stretch_loud",
+                "direction_relay_forward",
+                "direction_relay_neutral",
+                "direction_relay_backward",
         };
         /* The parameter of an axle of the wheel clatter is this followed by its index */
         constexpr const char *AXLE_CLICKS_PREFIX = "axle_clicks_";
@@ -138,6 +204,69 @@ namespace godot {
         constexpr int COUPLER_DETACH_OFFSET = MaszynaVehicleSoundServer::QUANTITY_COUPLER_DETACH_COUPLER -
                                               MaszynaVehicleSoundServer::QUANTITY_COUPLER_ATTACH_COUPLER;
     } // namespace
+
+    /* The Mover controller's sound signals, each with the event it counts, handed to p_each */
+    template<typename Each>
+    static void for_each_sound_signal(Each p_each) {
+        struct SoundSignal {
+                const char *signal;
+                MaszynaVehicleSoundServer::Quantity event;
+        };
+        // built on the first call: the signals' names are another unit's statics
+        static const SoundSignal signals[] = {
+                {MaszynaMoverRailVehicleController::relay_switched_signal, MaszynaVehicleSoundServer::QUANTITY_RELAY},
+                {MaszynaMoverRailVehicleController::relay_switched_loud_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_RELAY_LOUD},
+                {MaszynaMoverRailVehicleController::shunt_field_relay_switched_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_SHUNT_FIELD_RELAY},
+                {MaszynaMoverRailVehicleController::shunt_field_relay_switched_loud_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_SHUNT_FIELD_RELAY_LOUD},
+                {MaszynaMoverRailVehicleController::parallel_relay_switched_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_PARALLEL_RELAY},
+                {MaszynaMoverRailVehicleController::parallel_relay_switched_loud_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_PARALLEL_RELAY_LOUD},
+                {MaszynaMoverRailVehicleController::pneumatic_relay_switched_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_PNEUMATIC_RELAY},
+                {MaszynaMoverRailVehicleController::pneumatic_relay_switched_loud_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_PNEUMATIC_RELAY_LOUD},
+                {MaszynaMoverRailVehicleController::door_permit_granted_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_DOOR_PERMIT},
+                {MaszynaMoverRailVehicleController::buffers_clashed_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_BUFFER_CLASH},
+                {MaszynaMoverRailVehicleController::buffers_clashed_loud_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_BUFFER_CLASH_LOUD},
+                {MaszynaMoverRailVehicleController::coupler_stretched_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_COUPLER_STRETCH},
+                {MaszynaMoverRailVehicleController::coupler_stretched_loud_signal,
+                 MaszynaVehicleSoundServer::QUANTITY_COUPLER_STRETCH_LOUD},
+        };
+        for (const SoundSignal &sound: signals) {
+            p_each(sound.signal, sound.event);
+        }
+    }
+
+    /* A value of a diesel engine of the Mover, of either kind of it - 0 of any other engine */
+    template<typename Read>
+    static double read_diesel(const RailVehicleEngine *p_engine, Read p_read) {
+        if (const auto *diesel = Object::cast_to<MaszynaMoverRailVehicleDieselEngine>(p_engine)) {
+            return p_read(diesel);
+        }
+        if (const auto *diesel = Object::cast_to<MaszynaMoverRailVehicleDieselElectricEngine>(p_engine)) {
+            return p_read(diesel);
+        }
+        return 0.0;
+    }
+    /* A value of an engine of the Mover, of any kind of it */
+    template<typename Read>
+    static double read_engine(const RailVehicleEngine *p_engine, Read p_read) {
+        if (const auto *series = Object::cast_to<MaszynaMoverRailVehicleElectricSeriesEngine>(p_engine)) {
+            return p_read(series);
+        }
+        if (const auto *induction = Object::cast_to<MaszynaMoverRailVehicleElectricInductionEngine>(p_engine)) {
+            return p_read(induction);
+        }
+        return read_diesel(p_engine, p_read);
+    }
 
     /* The vehicles whose sound is built first: the nearest */
     struct NearerFirst {
@@ -207,6 +336,8 @@ namespace godot {
         BIND_ENUM_CONSTANT(QUANTITY_SPRING_BRAKE_ACTIVE);
         BIND_ENUM_CONSTANT(QUANTITY_WHEELS_SLIPPING);
         BIND_ENUM_CONSTANT(QUANTITY_WHEELS_ROTATION);
+        BIND_ENUM_CONSTANT(QUANTITY_WHEELS_FLAT);
+        BIND_ENUM_CONSTANT(QUANTITY_TRUCK_HUNTING);
         BIND_ENUM_CONSTANT(QUANTITY_ENGINE_POWER);
         BIND_ENUM_CONSTANT(QUANTITY_ENGINE_REVOLUTIONS);
         BIND_ENUM_CONSTANT(QUANTITY_ENGINE_RPM);
@@ -218,6 +349,8 @@ namespace godot {
         BIND_ENUM_CONSTANT(QUANTITY_ENGINE_INVERTER_FORCE_SHARE);
         BIND_ENUM_CONSTANT(QUANTITY_MOTOR_MOMENTUM);
         BIND_ENUM_CONSTANT(QUANTITY_MASTER_CONTROLLER_POSITION);
+        BIND_ENUM_CONSTANT(QUANTITY_MAIN_ACTUAL_POSITION);
+        BIND_ENUM_CONSTANT(QUANTITY_SECOND_ACTUAL_POSITION);
         BIND_ENUM_CONSTANT(QUANTITY_CAR_ENGINE_RUNNING);
         BIND_ENUM_CONSTANT(QUANTITY_CAR_ENGINE_REVOLUTIONS);
         BIND_ENUM_CONSTANT(QUANTITY_CAR_THROTTLE);
@@ -227,6 +360,7 @@ namespace godot {
         BIND_ENUM_CONSTANT(QUANTITY_CURVE_RADIUS);
         BIND_ENUM_CONSTANT(QUANTITY_CURVE_CANT);
         BIND_ENUM_CONSTANT(QUANTITY_OUTER_NOISE_AUDIBLE);
+        BIND_ENUM_CONSTANT(QUANTITY_CAB_WINDOW_OPEN);
         BIND_ENUM_CONSTANT(QUANTITY_OIL_PUMP_ACTIVE);
         BIND_ENUM_CONSTANT(QUANTITY_FUEL_PUMP_ACTIVE);
         BIND_ENUM_CONSTANT(QUANTITY_BATTERY_ENABLED);
@@ -240,6 +374,41 @@ namespace godot {
         BIND_ENUM_CONSTANT(QUANTITY_CABSIGNAL_BEEPING);
         BIND_ENUM_CONSTANT(QUANTITY_DEPARTURE_SIGNAL_SOUNDING);
         BIND_ENUM_CONSTANT(QUANTITY_TACHOMETER_CLOCK_SPEED);
+        BIND_ENUM_CONSTANT(QUANTITY_MAIN_SWITCH_ENABLED);
+        BIND_ENUM_CONSTANT(QUANTITY_HEATING_ACTIVE);
+        BIND_ENUM_CONSTANT(QUANTITY_SAND_ACTIVE);
+        BIND_ENUM_CONSTANT(QUANTITY_WATER_PUMP_ACTIVE);
+        BIND_ENUM_CONSTANT(QUANTITY_WATER_HEATER_ACTIVE);
+        BIND_ENUM_CONSTANT(QUANTITY_COMPRESSOR_GOVERNOR_LOCK);
+        BIND_ENUM_CONSTANT(QUANTITY_RADIATOR_FAN_RPM);
+        BIND_ENUM_CONSTANT(QUANTITY_AUXILIARY_RADIATOR_FAN_RPM);
+        BIND_ENUM_CONSTANT(QUANTITY_CLUTCH_ENGAGEMENT);
+        BIND_ENUM_CONSTANT(QUANTITY_CLUTCH_SLIP);
+        BIND_ENUM_CONSTANT(QUANTITY_RETARDER_RPM);
+        BIND_ENUM_CONSTANT(QUANTITY_RETARDER_FILL);
+        BIND_ENUM_CONSTANT(QUANTITY_RETARDER_DRIVEN);
+        BIND_ENUM_CONSTANT(QUANTITY_MOTOR_BLOWERS_FRONT_REVOLUTIONS);
+        BIND_ENUM_CONSTANT(QUANTITY_MOTOR_BLOWERS_REAR_REVOLUTIONS);
+        BIND_ENUM_CONSTANT(QUANTITY_VELOCITY_ACCELERATION);
+        BIND_ENUM_CONSTANT(QUANTITY_UNLOADING);
+        BIND_ENUM_CONSTANT(QUANTITY_LOADING);
+        BIND_ENUM_CONSTANT(QUANTITY_LISTENER_DISTANCE);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_LOCKED);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_LEFT_OPENING);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_LEFT_CLOSING);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_LEFT_POSITION);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_LEFT_STEP_UNFOLDING);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_LEFT_STEP_FOLDING);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_LEFT_STEP_POSITION);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_RIGHT_OPENING);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_RIGHT_CLOSING);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_RIGHT_POSITION);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_RIGHT_STEP_UNFOLDING);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_RIGHT_STEP_FOLDING);
+        BIND_ENUM_CONSTANT(QUANTITY_DOORS_RIGHT_STEP_POSITION);
+        BIND_ENUM_CONSTANT(QUANTITY_MIRROR_LEFT_POSITION);
+        BIND_ENUM_CONSTANT(QUANTITY_MIRROR_RIGHT_POSITION);
+        BIND_ENUM_CONSTANT(QUANTITY_ACTIVE_CABIN);
         BIND_ENUM_CONSTANT(QUANTITY_COUPLER_ATTACH_COUPLER);
         BIND_ENUM_CONSTANT(QUANTITY_COUPLER_ATTACH_BRAKEHOSE);
         BIND_ENUM_CONSTANT(QUANTITY_COUPLER_ATTACH_MAINHOSE);
@@ -258,6 +427,22 @@ namespace godot {
         BIND_ENUM_CONSTANT(QUANTITY_PANTOGRAPH_DOWN);
         BIND_ENUM_CONSTANT(QUANTITY_DERAILED);
         BIND_ENUM_CONSTANT(QUANTITY_DISTANCE_COUNTER_CLEAR);
+        BIND_ENUM_CONSTANT(QUANTITY_RELAY);
+        BIND_ENUM_CONSTANT(QUANTITY_RELAY_LOUD);
+        BIND_ENUM_CONSTANT(QUANTITY_SHUNT_FIELD_RELAY);
+        BIND_ENUM_CONSTANT(QUANTITY_SHUNT_FIELD_RELAY_LOUD);
+        BIND_ENUM_CONSTANT(QUANTITY_PARALLEL_RELAY);
+        BIND_ENUM_CONSTANT(QUANTITY_PARALLEL_RELAY_LOUD);
+        BIND_ENUM_CONSTANT(QUANTITY_PNEUMATIC_RELAY);
+        BIND_ENUM_CONSTANT(QUANTITY_PNEUMATIC_RELAY_LOUD);
+        BIND_ENUM_CONSTANT(QUANTITY_DOOR_PERMIT);
+        BIND_ENUM_CONSTANT(QUANTITY_BUFFER_CLASH);
+        BIND_ENUM_CONSTANT(QUANTITY_BUFFER_CLASH_LOUD);
+        BIND_ENUM_CONSTANT(QUANTITY_COUPLER_STRETCH);
+        BIND_ENUM_CONSTANT(QUANTITY_COUPLER_STRETCH_LOUD);
+        BIND_ENUM_CONSTANT(QUANTITY_DIRECTION_RELAY_FORWARD);
+        BIND_ENUM_CONSTANT(QUANTITY_DIRECTION_RELAY_NEUTRAL);
+        BIND_ENUM_CONSTANT(QUANTITY_DIRECTION_RELAY_BACKWARD);
         BIND_ENUM_CONSTANT(QUANTITY_MAX);
         BIND_ENUM_CONSTANT(ANNOUNCEMENT_APPROACHING);
         BIND_ENUM_CONSTANT(ANNOUNCEMENT_CURRENT);
@@ -318,6 +503,12 @@ namespace godot {
         simulation->connect(
                 SimulationServer::simulation_current_speed_changed_signal,
                 callable_mp(this, &MaszynaVehicleSoundServer::_on_simulation_current_speed_changed));
+        PlayerServer *player_server = PlayerServer::get_instance();
+        ERR_FAIL_NULL(player_server);
+        player_vehicle = player_server->player_get_vehicle();
+        player_server->connect(
+                PlayerServer::player_vehicle_changed_signal,
+                callable_mp(this, &MaszynaVehicleSoundServer::_on_player_vehicle_changed));
         VehicleServer *vehicle_server = VehicleServer::get_instance();
         ERR_FAIL_NULL(vehicle_server);
         vehicle_server->connect(
@@ -622,6 +813,12 @@ namespace godot {
         RailVehicleServer *rail = RailVehicleServer::get_instance();
         ERR_FAIL_NULL(vehicle_server);
         ERR_FAIL_NULL(rail);
+        if (MaszynaMoverRailVehicleController *mover =
+                    Object::cast_to<MaszynaMoverRailVehicleController>(p_entry.controller.ptr())) {
+            for_each_sound_signal([this, mover](const char *p_signal, Quantity /*p_event*/) {
+                mover->disconnect(p_signal, callable_mp(this, &MaszynaVehicleSoundServer::_count_event));
+            });
+        }
         if (p_entry.power_source.is_valid()) {
             p_entry.power_source->disconnect(
                     RailVehicleEnginePowerSource::pantograph_up_signal,
@@ -652,11 +849,21 @@ namespace godot {
         p_entry.horns.unref();
         p_entry.security_system.unref();
         p_entry.doors.unref();
+        p_entry.heating.unref();
+        p_entry.switches.unref();
+        p_entry.load.unref();
         if (!vehicle_server->vehicle_is_simulation_ready(p_vehicle)) {
             return;
         }
         p_entry.controller = vehicle_server->vehicle_get_controller(p_vehicle);
         p_entry.road = p_entry.controller;
+        if (MaszynaMoverRailVehicleController *mover =
+                    Object::cast_to<MaszynaMoverRailVehicleController>(p_entry.controller.ptr())) {
+            for_each_sound_signal([this, mover, &p_vehicle](const char *p_signal, const Quantity p_event) {
+                mover->connect(
+                        p_signal, callable_mp(this, &MaszynaVehicleSoundServer::_count_event).bind(p_vehicle, p_event));
+            });
+        }
         p_entry.wheels = vehicle_server->vehicle_component_get(p_vehicle, VehicleComponentType::COMPONENT_WHEELS);
         p_entry.engine = vehicle_server->vehicle_component_get(p_vehicle, VehicleComponentType::COMPONENT_ENGINE);
         if (p_entry.road.is_valid()) {
@@ -664,6 +871,9 @@ namespace godot {
         }
         p_entry.horns = vehicle_server->vehicle_component_get(p_vehicle, VehicleComponentType::COMPONENT_HORNS);
         p_entry.doors = vehicle_server->vehicle_component_get(p_vehicle, VehicleComponentType::COMPONENT_DOORS);
+        p_entry.heating = vehicle_server->vehicle_component_get(p_vehicle, VehicleComponentType::COMPONENT_HEATING);
+        p_entry.switches = rail->vehicle_component_get(p_vehicle, RailVehicleComponentType::COMPONENT_SWITCHES);
+        p_entry.load = vehicle_server->vehicle_component_get(p_vehicle, VehicleComponentType::COMPONENT_LOAD);
         p_entry.power_supply = rail->vehicle_component_get(p_vehicle, RailVehicleComponentType::COMPONENT_POWER_SUPPLY);
         p_entry.security_system = rail->vehicle_component_get(p_vehicle, RailVehicleComponentType::COMPONENT_SECURITY);
         p_entry.brake = rail->vehicle_component_get(p_vehicle, RailVehicleComponentType::COMPONENT_BRAKES);
@@ -849,7 +1059,7 @@ namespace godot {
         const TrainSoundListener3D *heard_by = _get_listener();
         const Vector3 listener_position = heard_by != nullptr ? heard_by->get_global_position() : Vector3();
         // the trainset driven from the listener's cab hears the cab's running noise instead of its
-        // outer noise (DynObj.cpp:4632-4640)
+        // outer noise, unless the cab window is open (DynObj.cpp:4951-4959)
         TypedArray<RID> listener_trainset;
         if (heard_by != nullptr && heard_by->get_listener_cabin() != nullptr) {
             listener_trainset = rail->vehicle_get_coupled(
@@ -859,7 +1069,7 @@ namespace godot {
         active.clear();
         for (KeyValue<RID, Vehicle> &pair: vehicles) {
             Vehicle &entry = pair.value;
-            entry.outer_noise_audible = !listener_trainset.has(pair.key);
+            entry.outer_noise_audible = cab_window_open || !listener_trainset.has(pair.key);
             const double distance =
                     heard_by != nullptr ? vehicle_server->vehicle_get_position(pair.key).distance_to(listener_position)
                                         : 0.0;
@@ -960,6 +1170,9 @@ namespace godot {
             return;
         }
         _advance_integrals(p_vehicle, p_entry, p_elapsed);
+        if (p_vehicle == player_vehicle) {
+            _advance_direction_relays(p_vehicle, p_entry);
+        }
         p_entry.feed_serial++;
         for (const ObjectID &player: p_entry.banks) {
             Bank &bank = banks[player];
@@ -995,6 +1208,7 @@ namespace godot {
         VehicleServer *vehicle_server = VehicleServer::get_instance();
         const MaszynaMoverRailVehicleBrake *brake = p_entry.brake.ptr();
         const RailVehicleEngine *engine = p_entry.engine.ptr();
+        const MaszynaMoverRailVehicleDoors *doors = Object::cast_to<MaszynaMoverRailVehicleDoors>(p_entry.doors.ptr());
         switch (p_quantity) {
             case QUANTITY_SPEED:
                 return vehicle_server->vehicle_get_speed(p_vehicle);
@@ -1045,6 +1259,13 @@ namespace godot {
                 return p_entry.wheels.is_valid() && p_entry.wheels->get_slipping() ? 1.0 : 0.0;
             case QUANTITY_WHEELS_ROTATION:
                 return p_entry.wheels.is_valid() ? Math::abs(p_entry.wheels->get_rotation_speed_rps()) : 0.0;
+            case QUANTITY_WHEELS_FLAT:
+                return p_entry.wheels.is_valid() ? p_entry.wheels->get_flat() : 0.0;
+            case QUANTITY_TRUCK_HUNTING: {
+                const MaszynaMoverRailVehicleWheels *wheels =
+                        Object::cast_to<MaszynaMoverRailVehicleWheels>(p_entry.wheels.ptr());
+                return wheels != nullptr && wheels->get_truck_hunting() ? 1.0 : 0.0;
+            }
             case QUANTITY_ENGINE_POWER:
                 return engine != nullptr ? engine->get_power() : 0.0;
             case QUANTITY_ENGINE_REVOLUTIONS:
@@ -1087,6 +1308,12 @@ namespace godot {
                 return p_entry.motor_momentum;
             case QUANTITY_MASTER_CONTROLLER_POSITION:
                 return p_entry.master_controller.is_valid() ? p_entry.master_controller->get_main_position() : 0.0;
+            case QUANTITY_MAIN_ACTUAL_POSITION:
+                return p_entry.master_controller.is_valid() ? p_entry.master_controller->get_main_actual_position()
+                                                            : 0.0;
+            case QUANTITY_SECOND_ACTUAL_POSITION:
+                return p_entry.master_controller.is_valid() ? p_entry.master_controller->get_second_actual_position()
+                                                            : 0.0;
             case QUANTITY_CAR_ENGINE_RUNNING:
                 return p_entry.road.is_valid() && p_entry.road->is_engine_running() ? 1.0 : 0.0;
             case QUANTITY_CAR_ENGINE_REVOLUTIONS:
@@ -1125,6 +1352,8 @@ namespace godot {
             }
             case QUANTITY_OUTER_NOISE_AUDIBLE:
                 return p_entry.outer_noise_audible ? 1.0 : 0.0;
+            case QUANTITY_CAB_WINDOW_OPEN:
+                return cab_window_open ? 1.0 : 0.0;
             case QUANTITY_OIL_PUMP_ACTIVE: {
                 const RailVehicleDieselEngine *diesel = Object::cast_to<RailVehicleDieselEngine>(engine);
                 return diesel != nullptr && diesel->get_oil_pump_active() ? 1.0 : 0.0;
@@ -1166,12 +1395,145 @@ namespace godot {
             case QUANTITY_TACHOMETER_CLOCK_SPEED:
                 return p_entry.master_controller.is_valid() ? p_entry.master_controller->get_tachometer_clock_speed()
                                                             : 0.0;
+            case QUANTITY_MAIN_SWITCH_ENABLED:
+                return engine != nullptr && engine->get_main_switch_enabled() ? 1.0 : 0.0;
+            case QUANTITY_HEATING_ACTIVE:
+                return p_entry.heating.is_valid() && p_entry.heating->get_active() ? 1.0 : 0.0;
+            case QUANTITY_SAND_ACTIVE:
+                return p_entry.switches.is_valid() && p_entry.switches->get_sand_active() ? 1.0 : 0.0;
+            case QUANTITY_WATER_PUMP_ACTIVE: {
+                const RailVehicleDieselEngine *diesel = Object::cast_to<RailVehicleDieselEngine>(engine);
+                return diesel != nullptr && diesel->get_water_pump_active() ? 1.0 : 0.0;
+            }
+            case QUANTITY_WATER_HEATER_ACTIVE: {
+                const RailVehicleDieselEngine *diesel = Object::cast_to<RailVehicleDieselEngine>(engine);
+                return diesel != nullptr && diesel->get_water_heater_active() ? 1.0 : 0.0;
+            }
+            case QUANTITY_COMPRESSOR_GOVERNOR_LOCK:
+                return brake != nullptr && brake->get_compressor_governor_lock() ? 1.0 : 0.0;
+            case QUANTITY_RADIATOR_FAN_RPM:
+                return read_diesel(engine, [](const auto *p_diesel) { return p_diesel->get_radiator_fan_rpm(); });
+            case QUANTITY_AUXILIARY_RADIATOR_FAN_RPM:
+                return read_diesel(
+                        engine, [](const auto *p_diesel) { return p_diesel->get_auxiliary_radiator_fan_rpm(); });
+            case QUANTITY_CLUTCH_ENGAGEMENT: {
+                const RailVehicleDieselEngine *diesel = Object::cast_to<RailVehicleDieselEngine>(engine);
+                return diesel != nullptr ? diesel->get_clutch_engagement() : 0.0;
+            }
+            case QUANTITY_CLUTCH_SLIP:
+                return read_diesel(engine, [](const auto *p_diesel) { return p_diesel->get_clutch_slip(); });
+            case QUANTITY_RETARDER_RPM:
+                return read_diesel(engine, [](const auto *p_diesel) { return p_diesel->get_retarder_rpm(); });
+            case QUANTITY_RETARDER_FILL: {
+                const RailVehicleDieselEngine *diesel = Object::cast_to<RailVehicleDieselEngine>(engine);
+                return diesel != nullptr ? diesel->get_retarder_fill() : 0.0;
+            }
+            case QUANTITY_RETARDER_DRIVEN:
+                return read_diesel(
+                        engine, [](const auto *p_diesel) { return p_diesel->get_retarder_driven() ? 1.0 : 0.0; });
+            case QUANTITY_MOTOR_BLOWERS_FRONT_REVOLUTIONS:
+            case QUANTITY_MOTOR_BLOWERS_REAR_REVOLUTIONS: {
+                const RailVehicleController::CouplerEnd end = p_quantity == QUANTITY_MOTOR_BLOWERS_FRONT_REVOLUTIONS
+                                                                      ? RailVehicleController::COUPLER_END_FRONT
+                                                                      : RailVehicleController::COUPLER_END_REAR;
+                return read_engine(
+                        engine, [end](const auto *p_engine) { return p_engine->get_motor_blowers_revolutions(end); });
+            }
+            case QUANTITY_DOORS_LOCKED:
+                return p_entry.doors.is_valid() && p_entry.doors->get_locked() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_LEFT_OPENING:
+                return doors != nullptr && doors->get_left_opening() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_LEFT_CLOSING:
+                return doors != nullptr && doors->get_left_closing() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_LEFT_STEP_UNFOLDING:
+                return doors != nullptr && doors->get_left_step_unfolding() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_LEFT_STEP_FOLDING:
+                return doors != nullptr && doors->get_left_step_folding() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_LEFT_POSITION:
+                return p_entry.doors.is_valid() ? p_entry.doors->get_left_position() : 0.0;
+            case QUANTITY_DOORS_LEFT_STEP_POSITION:
+                return p_entry.doors.is_valid() ? p_entry.doors->get_left_step_position() : 0.0;
+            case QUANTITY_MIRROR_LEFT_POSITION:
+                return p_entry.doors.is_valid() ? p_entry.doors->get_mirror_left_position() : 0.0;
+            case QUANTITY_DOORS_RIGHT_OPENING:
+                return doors != nullptr && doors->get_right_opening() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_RIGHT_CLOSING:
+                return doors != nullptr && doors->get_right_closing() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_RIGHT_STEP_UNFOLDING:
+                return doors != nullptr && doors->get_right_step_unfolding() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_RIGHT_STEP_FOLDING:
+                return doors != nullptr && doors->get_right_step_folding() ? 1.0 : 0.0;
+            case QUANTITY_DOORS_RIGHT_POSITION:
+                return p_entry.doors.is_valid() ? p_entry.doors->get_right_position() : 0.0;
+            case QUANTITY_DOORS_RIGHT_STEP_POSITION:
+                return p_entry.doors.is_valid() ? p_entry.doors->get_right_step_position() : 0.0;
+            case QUANTITY_MIRROR_RIGHT_POSITION:
+                return p_entry.doors.is_valid() ? p_entry.doors->get_mirror_right_position() : 0.0;
+            case QUANTITY_ACTIVE_CABIN: {
+                const RailVehicleController *rail = Object::cast_to<RailVehicleController>(p_entry.controller.ptr());
+                const RailVehicleCabinKind::Kind cabin =
+                        rail != nullptr ? rail->get_active_cabin_kind() : RailVehicleCabinKind::RAIL_VEHICLE_CABIN_NONE;
+                if (cabin == RailVehicleCabinKind::RAIL_VEHICLE_CABIN_FRONT) {
+                    return 1.0;
+                }
+                return cabin == RailVehicleCabinKind::RAIL_VEHICLE_CABIN_REAR ? -1.0 : 0.0;
+            }
+            case QUANTITY_UNLOADING:
+                return p_entry.load.is_valid() && p_entry.load->get_unloading() ? 1.0 : 0.0;
+            case QUANTITY_LOADING:
+                return p_entry.load.is_valid() && p_entry.load->get_loading() ? 1.0 : 0.0;
+            case QUANTITY_LISTENER_DISTANCE: {
+                const TrainSoundListener3D *heard_by = _get_listener();
+                return heard_by != nullptr ? heard_by->get_global_position().distance_to(
+                                                     vehicle_server->vehicle_get_position(p_vehicle))
+                                           : 0.0;
+            }
+            case QUANTITY_VELOCITY_ACCELERATION: {
+                const MaszynaMoverRailVehicleController *rail =
+                        Object::cast_to<MaszynaMoverRailVehicleController>(p_entry.controller.ptr());
+                return rail != nullptr ? rail->get_velocity_acceleration() : 0.0;
+            }
             default:
                 return static_cast<double>(p_entry.events[p_quantity - QUANTITY_COUPLER_ATTACH_COUPLER]);
         }
     }
 
     /* What a bank cannot integrate: the motors' momentum and the EP brake's clicks */
+    /* TTrain::Update() (Train.cpp:10054-10090): only the player's vehicle - the one the original's
+     * TTrain drives - clicks its direction relays, as the low voltage comes (forward or backward) or
+     * goes (neutral, out of a direction) and as its direction changes with the low voltage on */
+    void MaszynaVehicleSoundServer::_advance_direction_relays(const RID &p_vehicle, Vehicle &p_entry) {
+        const int64_t direction = p_entry.controller->get_direction();
+        const bool power = p_entry.power_supply.is_valid() && p_entry.power_supply->get_power24_available();
+        const auto relay = [this, &p_vehicle](const int64_t p_direction) {
+            if (p_direction > 0) {
+                _count_event(p_vehicle, QUANTITY_DIRECTION_RELAY_FORWARD);
+            } else if (p_direction < 0) {
+                _count_event(p_vehicle, QUANTITY_DIRECTION_RELAY_BACKWARD);
+            } else {
+                _count_event(p_vehicle, QUANTITY_DIRECTION_RELAY_NEUTRAL);
+            }
+        };
+        if (p_entry.relay_state_known) {
+            if (power != p_entry.relay_power && direction != 0) {
+                relay(power ? direction : 0);
+            }
+            if (direction != p_entry.relay_direction && power) {
+                relay(direction);
+            }
+        }
+        p_entry.relay_direction = direction;
+        p_entry.relay_power = power;
+        p_entry.relay_state_known = true;
+    }
+
+    void MaszynaVehicleSoundServer::_on_player_vehicle_changed(const RID &p_vehicle, const RID & /*p_previous*/) {
+        player_vehicle = p_vehicle;
+        if (Vehicle *entry = vehicles.getptr(p_vehicle)) {
+            entry->relay_state_known = false;
+        }
+    }
+
     void MaszynaVehicleSoundServer::_advance_integrals(const RID &p_vehicle, Vehicle &p_entry, const double p_elapsed) {
         // DynObj.cpp:8441, 8497-8502 - only while the wheels turn
         if (p_entry.engine.is_valid() && p_entry.wheels.is_valid() &&
@@ -1271,6 +1633,9 @@ namespace godot {
     }
 
     void MaszynaVehicleSoundServer::_refresh_context() {
+        const TrainSoundListener3D *heard_by = _get_listener();
+        cab_window_open = heard_by != nullptr && heard_by->get_listener_cabin() != nullptr &&
+                          heard_by->get_listener_context() == OPEN_WINDOW_CONTEXT;
         _refresh_exterior_wall();
         for (KeyValue<ObjectID, Bank> &pair: banks) {
             _refresh_bank_context(pair.value);

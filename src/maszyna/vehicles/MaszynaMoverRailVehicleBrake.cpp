@@ -31,6 +31,8 @@ namespace godot {
 
     void MaszynaMoverRailVehicleBrake::_bind_methods() {
         ClassDB::bind_method(
+                D_METHOD("get_compressor_governor_lock"), &MaszynaMoverRailVehicleBrake::get_compressor_governor_lock);
+        ClassDB::bind_method(
                 D_METHOD("get_emergency_valve_flow"), &MaszynaMoverRailVehicleBrake::get_emergency_valve_flow);
         ClassDB::bind_method(D_METHOD("get_main_valve_flow"), &MaszynaMoverRailVehicleBrake::get_main_valve_flow);
         ClassDB::bind_method(
@@ -1046,5 +1048,10 @@ namespace godot {
 
     void MaszynaMoverRailVehicleBrake::set_valve_parameters(const String &p_valve_parameters) {
         valve_parameters = p_valve_parameters;
+    }
+
+    bool MaszynaMoverRailVehicleBrake::get_compressor_governor_lock() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->CompressorGovernorLock;
     }
 } // namespace godot

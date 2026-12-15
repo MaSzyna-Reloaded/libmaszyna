@@ -69,6 +69,64 @@ const _BARE_SINGLE_LABELS:Dictionary = {
     "curve": true,
     "outernoise": true,
     "runningnoise": true,
+    # DynObj.cpp:6085-6115, 6228-6236, 6393-6397, 6589-6592, 6829-6836 - sound_type::single
+    "fakeengine": true,
+    "dieselinc": true,
+    "waterpump": true,
+    "waterheater": true,
+    "transmission": true,
+    "heater": true,
+    "wheelflat": true,
+    "linebreakerclose": true,
+    "linebreakeropen": true,
+    # DynObj.cpp:6526-6535
+    "unloading": true,
+    "loading": true,
+    # DynObj.cpp:6216-6221, 6738-6760, 6805-6828, 7047-7051 - sound_type::single
+    "radiatorfan1": true,
+    # read as it was meant: the original compares "radiatorfan2" without its colon (DynObj.cpp:6222),
+    # so it never reads an MMD's radiatorfan2:
+    "radiatorfan2": true,
+    "motorblower": true,
+    "engageslippery": true,
+    "retarder": true,
+    "startjolt": true,
+    # Train.cpp:10746
+    "huntingnoise": true,
+    # Train.cpp:10723-10733 - the cab's controls' own sounds, sound_type::single
+    "ctrl": true,
+    "ctrlscnd": true,
+    "reverserkey": true,
+    "switch": true,
+    "pneumaticswitch": true,
+    # DynObj.cpp:6429-6522 - sound_type::single
+    "dooropen": true,
+    "doorclose": true,
+    "doorlock": true,
+    "doorunlock": true,
+    "doorstepopen": true,
+    "doorstepclose": true,
+    "doorpermit": true,
+    "mirroropen": true,
+    "mirrorclose": true,
+    # DynObj.cpp:6837-6878, 6993-7027 - sound_type::single
+    "directionrelay_d": true,
+    "directionrelay_n": true,
+    "directionrelay_r": true,
+    "relay": true,
+    "shuntfield": true,
+    "wejscie_na_bezoporow": true,
+    "wejscie_na_drugi_uklad": true,
+    "pneumaticrelay": true,
+    "bufferclamp": true,
+    "bufferclamp_loud": true,
+    "couplerstretch": true,
+    "couplerstretch_loud": true,
+    # Train.cpp:10729, 10742-10745 - sound_type::single
+    "slipalarm": true,
+    "fadesound": true,
+    "resonancenoise": true,
+    "windsound": true,
 }
 
 ## label -> bare form is 3 values (begin, main, end) + an optional trailing range - confirmed real
@@ -89,6 +147,10 @@ const _BARE_MULTIPART_LABELS:Dictionary = {
     "turbo": true,
     # DynObj.cpp:6359
     "departuresignal": true,
+    # DynObj.cpp:6538-6541
+    "sand": true,
+    # DynObj.cpp:6374-6378
+    "compressoridle": true,
 }
 
 const _BARE_PARAMETERS:Dictionary = {
@@ -120,8 +182,30 @@ const _BARE_PARAMETERS:Dictionary = {
     "curve": [&"range"],
     "outernoise": [&"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
     "runningnoise": [&"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
+    "resonancenoise": [&"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
+    "windsound": [&"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
+    "transmission": [&"range"],
+    "dieselinc": [&"range"],
+    "sand": [&"range"],
+    "wheelflat": [&"frequency_factor", &"frequency_offset"],
+    "compressoridle": [&"range"],
+    "motorblower": [&"range", &"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
+    "engageslippery": [&"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
+    "retarder": [&"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
+    "huntingnoise": [&"amplitude_factor", &"amplitude_offset", &"frequency_factor", &"frequency_offset"],
 }
 
+
+## The gearbox's factors, which its MMD block may override (DynObj.cpp:6231-6235)
+const TRANSMISSION_AMPLITUDE_FACTOR:float = 0.029
+const TRANSMISSION_AMPLITUDE_OFFSET:float = 0.1
+const TRANSMISSION_FREQUENCY_FACTOR:float = 0.005
+const TRANSMISSION_FREQUENCY_OFFSET:float = 1.0
+
+## huntingspring: of the internaldata: section - its scale, frequency and the speeds its fade-in
+## begins and ends at [km/h] (DynObj.cpp:7083-7090); empty without one
+const HUNTING_SPRING_LABEL:String = "huntingspring:"
+const HUNTING_SPRING_VALUES:int = 4
 
 ## The PA system's block of the sounds: section and its keys (DynObj.cpp:6521-6530)
 const ANNOUNCEMENTS_LABEL:String = "announcements:"
@@ -169,16 +253,23 @@ static func parse_internal_data(abs_mmd_path:String, context:MmdImportContext) -
         "ignition": true, "shutdown": true, "buzzer": true, "buzzershp": true, "tachoclock": true,
         "brakesound": true, "slipperysound": true, "localbrakesound": true, "localbrakesound2": true,
         "airsound": true, "airsound2": true, "airsound3": true, "airsound4": true, "airsound5": true,
-        "runningnoise": true, "radiostop": true, "distancecounter": true,
+        "runningnoise": true, "radiostop": true, "distancecounter": true, "slipalarm": true, "fadesound": true,
+        "resonancenoise": true, "windsound": true, "huntingnoise": true, "linebreakerclose": true,
+        "linebreakeropen": true, "engageslippery": true, "retarder": true, "startjolt": true,
+        "directionrelay_d": true, "directionrelay_n": true, "directionrelay_r": true,
+        "ctrl": true, "ctrlscnd": true, "reverserkey": true, "switch": true, "pneumaticswitch": true,
+        "relay": true, "shuntfield": true, "wejscie_na_bezoporow": true, "wejscie_na_drugi_uklad": true, "pneumaticrelay": true, "bufferclamp": true, "bufferclamp_loud": true, "couplerstretch": true, "couplerstretch_loud": true,
     })
 
 
-## Offsets along the vehicle of `tractionmotors:`, `bogies:` and `doors:` from the `locations:`
-## section (DynObj.cpp:6289-6326, 6594-6639), as MMD values - negative means ahead of the centre.
-## A door is a pair, its offset and its sides; the offset is kept - one door speaker each.
+## Offsets along the vehicle of `tractionmotors:`, `bogies:`, `doors:` and `mirrors:` from the
+## `locations:` section (DynObj.cpp:6289-6326, 6594-6639, 6714-6733), as MMD values - negative means
+## ahead of the centre. A door is a pair, its offset and its sides ("left", "right", "both"): the
+## offset is kept - one door speaker each - and its sides in "door_sides", in the same order.
 static func parse_locations(abs_mmd_path:String, context:MmdImportContext) -> Dictionary:
     var locations:Dictionary = {
-        "tractionmotors": PackedFloat32Array(), "bogies": PackedFloat32Array(), "doors": PackedFloat32Array()}
+        "tractionmotors": PackedFloat32Array(), "bogies": PackedFloat32Array(), "doors": PackedFloat32Array(),
+        "door_sides": PackedStringArray(), "mirrors": PackedFloat32Array()}
     var tokens:Array[String] = MmdCabinInstancer._tokenize_file(abs_mmd_path, context, context.parameters)
     var start_index:int = MmdCabinInstancer._find_label_index(tokens, "locations:")
     if start_index == -1:
@@ -190,15 +281,19 @@ static func parse_locations(abs_mmd_path:String, context:MmdImportContext) -> Di
     while i < end_index:
         var key:String = tokens[i].to_lower().trim_suffix(":")
         i += 1
-        if not locations.has(key):
+        if not locations.has(key) or key == "door_sides":
             continue
         var offsets:PackedFloat32Array = locations[key]
-        # a door's offset is followed by its sides (right, left, both)
-        var step:int = 2 if key == "doors" else 1
+        var sides:PackedStringArray = locations["door_sides"]
         while i < end_index and not tokens[i].to_lower() == "end":
             offsets.append(float(tokens[i]))
-            i += step
+            i += 1
+            # a door's offset is followed by its sides
+            if key == "doors" and i < end_index:
+                sides.append(tokens[i].to_lower())
+                i += 1
         locations[key] = offsets
+        locations["door_sides"] = sides
     return locations
 
 
@@ -234,6 +329,16 @@ static func parse_announcements(abs_mmd_path:String, context:MmdImportContext) -
         elif key.ends_with(":"):
             i += 1
     return announcements
+
+
+static func parse_hunting_spring(abs_mmd_path:String, context:MmdImportContext) -> PackedFloat32Array:
+    var tokens:Array[String] = MmdCabinInstancer._tokenize_file(abs_mmd_path, context, context.parameters)
+    var index:int = MmdCabinInstancer._find_label_index(tokens, HUNTING_SPRING_LABEL)
+    if index < 0:
+        return PackedFloat32Array()
+    var result:Dictionary = _read_float_list(tokens, index + 1, HUNTING_SPRING_VALUES)
+    var values:PackedFloat32Array = result["value"]
+    return values if values.size() == HUNTING_SPRING_VALUES else PackedFloat32Array()
 
 
 static func parse_vehicle_soundproofing(abs_mmd_path:String, context:MmdImportContext) -> Array[PackedFloat32Array]:
@@ -322,6 +427,12 @@ static func _parse_one(
     var start:int = i
     if definition.label == "unbrake":
         definition.amplitude_factor = 20.0
+    elif definition.label == "transmission":
+        # DynObj.cpp:6231-6235 - fixed factors, set before the MMD is read
+        definition.amplitude_factor = TRANSMISSION_AMPLITUDE_FACTOR
+        definition.amplitude_offset = TRANSMISSION_AMPLITUDE_OFFSET
+        definition.frequency_factor = TRANSMISSION_FREQUENCY_FACTOR
+        definition.frequency_offset = TRANSMISSION_FREQUENCY_OFFSET
     if i < tokens.size() and tokens[i] == "{":
         i += 1
         while i < tokens.size() and not tokens[i] == "}":

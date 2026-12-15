@@ -130,160 +130,328 @@
 		<constant name="QUANTITY_WHEELS_ROTATION" value="22" enum="Quantity">
 			Fed as [code]wheels_rotation[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_POWER" value="23" enum="Quantity">
+		<constant name="QUANTITY_WHEELS_FLAT" value="23" enum="Quantity">
+			Fed as [code]wheels_flat[/code].
+		</constant>
+		<constant name="QUANTITY_TRUCK_HUNTING" value="24" enum="Quantity">
+			Fed as [code]truck_hunting[/code].
+		</constant>
+		<constant name="QUANTITY_ENGINE_POWER" value="25" enum="Quantity">
 			Fed as [code]engine_power[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_REVOLUTIONS" value="24" enum="Quantity">
+		<constant name="QUANTITY_ENGINE_REVOLUTIONS" value="26" enum="Quantity">
 			Fed as [code]engine_revolutions[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_RPM" value="25" enum="Quantity">
+		<constant name="QUANTITY_ENGINE_RPM" value="27" enum="Quantity">
 			Fed as [code]engine_rpm[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_RPM_RATIO" value="26" enum="Quantity">
+		<constant name="QUANTITY_ENGINE_RPM_RATIO" value="28" enum="Quantity">
 			Fed as [code]engine_rpm_ratio[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_FILL" value="27" enum="Quantity">
+		<constant name="QUANTITY_ENGINE_FILL" value="29" enum="Quantity">
 			Fed as [code]engine_fill[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_DYNAMIC_BRAKE_ACTIVE" value="28" enum="Quantity">
+		<constant name="QUANTITY_ENGINE_DYNAMIC_BRAKE_ACTIVE" value="30" enum="Quantity">
 			Fed as [code]engine_dynamic_brake_active[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_RESISTOR_FAN_ROTATION" value="29" enum="Quantity">
+		<constant name="QUANTITY_ENGINE_RESISTOR_FAN_ROTATION" value="31" enum="Quantity">
 			Fed as [code]engine_resistor_fan_rotation[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_INVERTER_FREQUENCY" value="30" enum="Quantity">
+		<constant name="QUANTITY_ENGINE_INVERTER_FREQUENCY" value="32" enum="Quantity">
 			Fed as [code]engine_inverter_frequency[/code].
 		</constant>
-		<constant name="QUANTITY_ENGINE_INVERTER_FORCE_SHARE" value="31" enum="Quantity">
+		<constant name="QUANTITY_ENGINE_INVERTER_FORCE_SHARE" value="33" enum="Quantity">
 			Fed as [code]engine_inverter_force_share[/code].
 		</constant>
-		<constant name="QUANTITY_MOTOR_MOMENTUM" value="32" enum="Quantity">
+		<constant name="QUANTITY_MOTOR_MOMENTUM" value="34" enum="Quantity">
 			Fed as [code]motor_momentum[/code].
 		</constant>
-		<constant name="QUANTITY_MASTER_CONTROLLER_POSITION" value="33" enum="Quantity">
+		<constant name="QUANTITY_MASTER_CONTROLLER_POSITION" value="35" enum="Quantity">
 			Fed as [code]master_controller_position[/code].
 		</constant>
-		<constant name="QUANTITY_CAR_ENGINE_RUNNING" value="34" enum="Quantity">
+		<constant name="QUANTITY_MAIN_ACTUAL_POSITION" value="36" enum="Quantity">
+			Fed as [code]main_actual_position[/code].
+		</constant>
+		<constant name="QUANTITY_SECOND_ACTUAL_POSITION" value="37" enum="Quantity">
+			Fed as [code]second_actual_position[/code].
+		</constant>
+		<constant name="QUANTITY_CAR_ENGINE_RUNNING" value="38" enum="Quantity">
 			Fed as [code]car_engine_running[/code].
 		</constant>
-		<constant name="QUANTITY_CAR_ENGINE_REVOLUTIONS" value="35" enum="Quantity">
+		<constant name="QUANTITY_CAR_ENGINE_REVOLUTIONS" value="39" enum="Quantity">
 			Fed as [code]car_engine_revolutions[/code].
 		</constant>
-		<constant name="QUANTITY_CAR_THROTTLE" value="36" enum="Quantity">
+		<constant name="QUANTITY_CAR_THROTTLE" value="40" enum="Quantity">
 			Fed as [code]car_throttle[/code].
 		</constant>
-		<constant name="QUANTITY_TRACK_QUALITY" value="37" enum="Quantity">
+		<constant name="QUANTITY_TRACK_QUALITY" value="41" enum="Quantity">
 			Fed as [code]track_quality[/code].
 		</constant>
-		<constant name="QUANTITY_TRACK_ENVIRONMENT" value="38" enum="Quantity">
+		<constant name="QUANTITY_TRACK_ENVIRONMENT" value="42" enum="Quantity">
 			Fed as [code]track_environment[/code].
 		</constant>
-		<constant name="QUANTITY_TRACK_SWITCH" value="39" enum="Quantity">
+		<constant name="QUANTITY_TRACK_SWITCH" value="43" enum="Quantity">
 			Fed as [code]track_switch[/code].
 		</constant>
-		<constant name="QUANTITY_CURVE_RADIUS" value="40" enum="Quantity">
+		<constant name="QUANTITY_CURVE_RADIUS" value="44" enum="Quantity">
 			Fed as [code]curve_radius[/code].
 		</constant>
-		<constant name="QUANTITY_CURVE_CANT" value="41" enum="Quantity">
+		<constant name="QUANTITY_CURVE_CANT" value="45" enum="Quantity">
 			Fed as [code]curve_cant[/code].
 		</constant>
-		<constant name="QUANTITY_OUTER_NOISE_AUDIBLE" value="42" enum="Quantity">
+		<constant name="QUANTITY_OUTER_NOISE_AUDIBLE" value="46" enum="Quantity">
 			Fed as [code]outer_noise_audible[/code].
 		</constant>
-		<constant name="QUANTITY_OIL_PUMP_ACTIVE" value="43" enum="Quantity">
+		<constant name="QUANTITY_CAB_WINDOW_OPEN" value="47" enum="Quantity">
+			Fed as [code]cab_window_open[/code].
+		</constant>
+		<constant name="QUANTITY_OIL_PUMP_ACTIVE" value="48" enum="Quantity">
 			Fed as [code]oil_pump_active[/code].
 		</constant>
-		<constant name="QUANTITY_FUEL_PUMP_ACTIVE" value="44" enum="Quantity">
+		<constant name="QUANTITY_FUEL_PUMP_ACTIVE" value="49" enum="Quantity">
 			Fed as [code]fuel_pump_active[/code].
 		</constant>
-		<constant name="QUANTITY_BATTERY_ENABLED" value="45" enum="Quantity">
+		<constant name="QUANTITY_BATTERY_ENABLED" value="50" enum="Quantity">
 			Fed as [code]battery_enabled[/code].
 		</constant>
-		<constant name="QUANTITY_COMPRESSOR_ENABLED" value="46" enum="Quantity">
+		<constant name="QUANTITY_COMPRESSOR_ENABLED" value="51" enum="Quantity">
 			Fed as [code]compressor_enabled[/code].
 		</constant>
-		<constant name="QUANTITY_CONVERTER_ENABLED" value="47" enum="Quantity">
+		<constant name="QUANTITY_CONVERTER_ENABLED" value="52" enum="Quantity">
 			Fed as [code]converter_enabled[/code].
 		</constant>
-		<constant name="QUANTITY_PANTOGRAPH_COMPRESSOR_ENABLED" value="48" enum="Quantity">
+		<constant name="QUANTITY_PANTOGRAPH_COMPRESSOR_ENABLED" value="53" enum="Quantity">
 			Fed as [code]current_collector_pantograph_compressor_enabled[/code].
 		</constant>
-		<constant name="QUANTITY_HORN_LOW_ACTIVE" value="49" enum="Quantity">
+		<constant name="QUANTITY_HORN_LOW_ACTIVE" value="54" enum="Quantity">
 			Fed as [code]horn_low_active[/code].
 		</constant>
-		<constant name="QUANTITY_HORN_HIGH_ACTIVE" value="50" enum="Quantity">
+		<constant name="QUANTITY_HORN_HIGH_ACTIVE" value="55" enum="Quantity">
 			Fed as [code]horn_high_active[/code].
 		</constant>
-		<constant name="QUANTITY_WHISTLE_ACTIVE" value="51" enum="Quantity">
+		<constant name="QUANTITY_WHISTLE_ACTIVE" value="56" enum="Quantity">
 			Fed as [code]whistle_active[/code].
 		</constant>
-		<constant name="QUANTITY_BEEPING" value="52" enum="Quantity">
+		<constant name="QUANTITY_BEEPING" value="57" enum="Quantity">
 			Fed as [code]beeping[/code].
 		</constant>
-		<constant name="QUANTITY_CABSIGNAL_BEEPING" value="53" enum="Quantity">
+		<constant name="QUANTITY_CABSIGNAL_BEEPING" value="58" enum="Quantity">
 			Fed as [code]cabsignal_beeping[/code].
 		</constant>
-		<constant name="QUANTITY_DEPARTURE_SIGNAL_SOUNDING" value="54" enum="Quantity">
+		<constant name="QUANTITY_DEPARTURE_SIGNAL_SOUNDING" value="59" enum="Quantity">
 			Fed as [code]doors_departure_signal_sounding[/code].
 		</constant>
-		<constant name="QUANTITY_TACHOMETER_CLOCK_SPEED" value="55" enum="Quantity">
+		<constant name="QUANTITY_TACHOMETER_CLOCK_SPEED" value="60" enum="Quantity">
 			Fed as [code]tachometer_clock_speed[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_ATTACH_COUPLER" value="56" enum="Quantity">
+		<constant name="QUANTITY_MAIN_SWITCH_ENABLED" value="61" enum="Quantity">
+			Fed as [code]main_switch_enabled[/code].
+		</constant>
+		<constant name="QUANTITY_HEATING_ACTIVE" value="62" enum="Quantity">
+			Fed as [code]heating_active[/code].
+		</constant>
+		<constant name="QUANTITY_SAND_ACTIVE" value="63" enum="Quantity">
+			Fed as [code]sand_active[/code].
+		</constant>
+		<constant name="QUANTITY_WATER_PUMP_ACTIVE" value="64" enum="Quantity">
+			Fed as [code]water_pump_active[/code].
+		</constant>
+		<constant name="QUANTITY_WATER_HEATER_ACTIVE" value="65" enum="Quantity">
+			Fed as [code]water_heater_active[/code].
+		</constant>
+		<constant name="QUANTITY_COMPRESSOR_GOVERNOR_LOCK" value="66" enum="Quantity">
+			Fed as [code]compressor_governor_lock[/code].
+		</constant>
+		<constant name="QUANTITY_RADIATOR_FAN_RPM" value="67" enum="Quantity">
+			Fed as [code]radiator_fan_rpm[/code].
+		</constant>
+		<constant name="QUANTITY_AUXILIARY_RADIATOR_FAN_RPM" value="68" enum="Quantity">
+			Fed as [code]auxiliary_radiator_fan_rpm[/code].
+		</constant>
+		<constant name="QUANTITY_CLUTCH_ENGAGEMENT" value="69" enum="Quantity">
+			Fed as [code]clutch_engagement[/code].
+		</constant>
+		<constant name="QUANTITY_CLUTCH_SLIP" value="70" enum="Quantity">
+			Fed as [code]clutch_slip[/code].
+		</constant>
+		<constant name="QUANTITY_RETARDER_RPM" value="71" enum="Quantity">
+			Fed as [code]retarder_rpm[/code].
+		</constant>
+		<constant name="QUANTITY_RETARDER_FILL" value="72" enum="Quantity">
+			Fed as [code]retarder_fill[/code].
+		</constant>
+		<constant name="QUANTITY_RETARDER_DRIVEN" value="73" enum="Quantity">
+			Fed as [code]retarder_driven[/code].
+		</constant>
+		<constant name="QUANTITY_MOTOR_BLOWERS_FRONT_REVOLUTIONS" value="74" enum="Quantity">
+			Fed as [code]motor_blowers_front_revolutions[/code].
+		</constant>
+		<constant name="QUANTITY_MOTOR_BLOWERS_REAR_REVOLUTIONS" value="75" enum="Quantity">
+			Fed as [code]motor_blowers_rear_revolutions[/code].
+		</constant>
+		<constant name="QUANTITY_VELOCITY_ACCELERATION" value="76" enum="Quantity">
+			Fed as [code]velocity_acceleration[/code].
+		</constant>
+		<constant name="QUANTITY_UNLOADING" value="77" enum="Quantity">
+			Fed as [code]unloading[/code].
+		</constant>
+		<constant name="QUANTITY_LOADING" value="78" enum="Quantity">
+			Fed as [code]loading[/code].
+		</constant>
+		<constant name="QUANTITY_LISTENER_DISTANCE" value="79" enum="Quantity">
+			Fed as [code]listener_distance[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_LOCKED" value="80" enum="Quantity">
+			Fed as [code]doors_locked[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_LEFT_OPENING" value="81" enum="Quantity">
+			Fed as [code]doors_left_opening[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_LEFT_CLOSING" value="82" enum="Quantity">
+			Fed as [code]doors_left_closing[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_LEFT_POSITION" value="83" enum="Quantity">
+			Fed as [code]doors_left_position[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_LEFT_STEP_UNFOLDING" value="84" enum="Quantity">
+			Fed as [code]doors_left_step_unfolding[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_LEFT_STEP_FOLDING" value="85" enum="Quantity">
+			Fed as [code]doors_left_step_folding[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_LEFT_STEP_POSITION" value="86" enum="Quantity">
+			Fed as [code]doors_left_step_position[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_RIGHT_OPENING" value="87" enum="Quantity">
+			Fed as [code]doors_right_opening[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_RIGHT_CLOSING" value="88" enum="Quantity">
+			Fed as [code]doors_right_closing[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_RIGHT_POSITION" value="89" enum="Quantity">
+			Fed as [code]doors_right_position[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_RIGHT_STEP_UNFOLDING" value="90" enum="Quantity">
+			Fed as [code]doors_right_step_unfolding[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_RIGHT_STEP_FOLDING" value="91" enum="Quantity">
+			Fed as [code]doors_right_step_folding[/code].
+		</constant>
+		<constant name="QUANTITY_DOORS_RIGHT_STEP_POSITION" value="92" enum="Quantity">
+			Fed as [code]doors_right_step_position[/code].
+		</constant>
+		<constant name="QUANTITY_MIRROR_LEFT_POSITION" value="93" enum="Quantity">
+			Fed as [code]mirror_left_position[/code].
+		</constant>
+		<constant name="QUANTITY_MIRROR_RIGHT_POSITION" value="94" enum="Quantity">
+			Fed as [code]mirror_right_position[/code].
+		</constant>
+		<constant name="QUANTITY_ACTIVE_CABIN" value="95" enum="Quantity">
+			Fed as [code]active_cabin[/code].
+		</constant>
+		<constant name="QUANTITY_COUPLER_ATTACH_COUPLER" value="96" enum="Quantity">
 			Fed as [code]coupler_attach_coupler[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_ATTACH_BRAKEHOSE" value="57" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_ATTACH_BRAKEHOSE" value="97" enum="Quantity">
 			Fed as [code]coupler_attach_brakehose[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_ATTACH_MAINHOSE" value="58" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_ATTACH_MAINHOSE" value="98" enum="Quantity">
 			Fed as [code]coupler_attach_mainhose[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_ATTACH_CONTROL" value="59" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_ATTACH_CONTROL" value="99" enum="Quantity">
 			Fed as [code]coupler_attach_control[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_ATTACH_GANGWAY" value="60" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_ATTACH_GANGWAY" value="100" enum="Quantity">
 			Fed as [code]coupler_attach_gangway[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_ATTACH_HEATING" value="61" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_ATTACH_HEATING" value="101" enum="Quantity">
 			Fed as [code]coupler_attach_heating[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_DETACH_COUPLER" value="62" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_DETACH_COUPLER" value="102" enum="Quantity">
 			Fed as [code]coupler_detach_coupler[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_DETACH_BRAKEHOSE" value="63" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_DETACH_BRAKEHOSE" value="103" enum="Quantity">
 			Fed as [code]coupler_detach_brakehose[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_DETACH_MAINHOSE" value="64" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_DETACH_MAINHOSE" value="104" enum="Quantity">
 			Fed as [code]coupler_detach_mainhose[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_DETACH_CONTROL" value="65" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_DETACH_CONTROL" value="105" enum="Quantity">
 			Fed as [code]coupler_detach_control[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_DETACH_GANGWAY" value="66" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_DETACH_GANGWAY" value="106" enum="Quantity">
 			Fed as [code]coupler_detach_gangway[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_DETACH_HEATING" value="67" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_DETACH_HEATING" value="107" enum="Quantity">
 			Fed as [code]coupler_detach_heating[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_ADAPTER_ATTACH" value="68" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_ADAPTER_ATTACH" value="108" enum="Quantity">
 			Fed as [code]coupler_adapter_attach[/code].
 		</constant>
-		<constant name="QUANTITY_COUPLER_ADAPTER_REMOVE" value="69" enum="Quantity">
+		<constant name="QUANTITY_COUPLER_ADAPTER_REMOVE" value="109" enum="Quantity">
 			Fed as [code]coupler_adapter_remove[/code].
 		</constant>
-		<constant name="QUANTITY_PANTOGRAPH_UP" value="70" enum="Quantity">
+		<constant name="QUANTITY_PANTOGRAPH_UP" value="110" enum="Quantity">
 			Fed as [code]pantograph_up[/code].
 		</constant>
-		<constant name="QUANTITY_PANTOGRAPH_DOWN" value="71" enum="Quantity">
+		<constant name="QUANTITY_PANTOGRAPH_DOWN" value="111" enum="Quantity">
 			Fed as [code]pantograph_down[/code].
 		</constant>
-		<constant name="QUANTITY_DERAILED" value="72" enum="Quantity">
+		<constant name="QUANTITY_DERAILED" value="112" enum="Quantity">
 			Fed as [code]derailed[/code].
 		</constant>
-		<constant name="QUANTITY_DISTANCE_COUNTER_CLEAR" value="73" enum="Quantity">
+		<constant name="QUANTITY_DISTANCE_COUNTER_CLEAR" value="113" enum="Quantity">
 			Fed as [code]distance_counter_clear[/code]: counts the times the cab's distance counter went off after the train's length ([signal RailVehicleMasterController.distance_counter_cleared]) - the [code]distancecounter:[/code] sound (Train.cpp:10431-10442).
 		</constant>
-		<constant name="QUANTITY_MAX" value="74" enum="Quantity">
+		<constant name="QUANTITY_RELAY" value="114" enum="Quantity">
+			Fed as [code]relay[/code].
+		</constant>
+		<constant name="QUANTITY_RELAY_LOUD" value="115" enum="Quantity">
+			Fed as [code]relay_loud[/code].
+		</constant>
+		<constant name="QUANTITY_SHUNT_FIELD_RELAY" value="116" enum="Quantity">
+			Fed as [code]shunt_field_relay[/code].
+		</constant>
+		<constant name="QUANTITY_SHUNT_FIELD_RELAY_LOUD" value="117" enum="Quantity">
+			Fed as [code]shunt_field_relay_loud[/code].
+		</constant>
+		<constant name="QUANTITY_PARALLEL_RELAY" value="118" enum="Quantity">
+			Fed as [code]parallel_relay[/code].
+		</constant>
+		<constant name="QUANTITY_PARALLEL_RELAY_LOUD" value="119" enum="Quantity">
+			Fed as [code]parallel_relay_loud[/code].
+		</constant>
+		<constant name="QUANTITY_PNEUMATIC_RELAY" value="120" enum="Quantity">
+			Fed as [code]pneumatic_relay[/code].
+		</constant>
+		<constant name="QUANTITY_PNEUMATIC_RELAY_LOUD" value="121" enum="Quantity">
+			Fed as [code]pneumatic_relay_loud[/code].
+		</constant>
+		<constant name="QUANTITY_DOOR_PERMIT" value="122" enum="Quantity">
+			Fed as [code]door_permit[/code].
+		</constant>
+		<constant name="QUANTITY_BUFFER_CLASH" value="123" enum="Quantity">
+			Fed as [code]buffer_clash[/code].
+		</constant>
+		<constant name="QUANTITY_BUFFER_CLASH_LOUD" value="124" enum="Quantity">
+			Fed as [code]buffer_clash_loud[/code].
+		</constant>
+		<constant name="QUANTITY_COUPLER_STRETCH" value="125" enum="Quantity">
+			Fed as [code]coupler_stretch[/code].
+		</constant>
+		<constant name="QUANTITY_COUPLER_STRETCH_LOUD" value="126" enum="Quantity">
+			Fed as [code]coupler_stretch_loud[/code].
+		</constant>
+		<constant name="QUANTITY_DIRECTION_RELAY_FORWARD" value="127" enum="Quantity">
+			Fed as [code]direction_relay_forward[/code].
+		</constant>
+		<constant name="QUANTITY_DIRECTION_RELAY_NEUTRAL" value="128" enum="Quantity">
+			Fed as [code]direction_relay_neutral[/code].
+		</constant>
+		<constant name="QUANTITY_DIRECTION_RELAY_BACKWARD" value="129" enum="Quantity">
+			Fed as [code]direction_relay_backward[/code].
+		</constant>
+		<constant name="QUANTITY_MAX" value="130" enum="Quantity">
 			The number of quantities.
 		</constant>
 		<constant name="ANNOUNCEMENT_APPROACHING" value="0" enum="Announcement">

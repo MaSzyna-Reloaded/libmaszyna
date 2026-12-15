@@ -8,6 +8,9 @@
 namespace godot {
     void MaszynaMoverRailVehicleElectricSeriesEngine::_bind_methods() {
         ClassDB::bind_method(
+                D_METHOD("get_motor_blowers_revolutions", "end"),
+                &MaszynaMoverRailVehicleElectricSeriesEngine::get_motor_blowers_revolutions);
+        ClassDB::bind_method(
                 D_METHOD("get_circuit_nmax_rpm"), &MaszynaMoverRailVehicleElectricSeriesEngine::get_circuit_nmax_rpm);
         ClassDB::bind_method(D_METHOD("get_eimic_real"), &MaszynaMoverRailVehicleElectricSeriesEngine::get_eimic_real);
         ClassDB::bind_method(
@@ -186,5 +189,10 @@ namespace godot {
 
     double MaszynaMoverRailVehicleElectricSeriesEngine::get_eimic_real() const {
         return drive_unit_impl.get_eimic_real();
+    }
+
+    double MaszynaMoverRailVehicleElectricSeriesEngine::get_motor_blowers_revolutions(
+            const RailVehicleController::CouplerEnd p_end) const {
+        return drive_unit_impl.get_motor_blowers_revolutions(p_end);
     }
 } // namespace godot

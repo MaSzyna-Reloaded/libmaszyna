@@ -15,6 +15,12 @@
 				How bright the compartment lights shine: 1.0 on the full supply, half on the battery alone, times their dimming; 0.0 while they are off.
 			</description>
 		</method>
+		<method name="get_velocity_acceleration" qualifiers="const">
+			<return type="float" />
+			<description>
+				The acceleration along the track taken from the change of the velocity, in m/s² ([code]AccSVBased[/code]).
+			</description>
+		</method>
 	</methods>
 	<members>
 		<member name="cntrl_automatic_cab_activation" type="bool" setter="set_cntrl_automatic_cab_activation" getter="get_cntrl_automatic_cab_activation" default="true">
@@ -37,6 +43,73 @@
 			here (notably, [code]182[/code] is missing).
 		</member>
 	</members>
+	<signals>
+		<signal name="buffers_clashed">
+			<description>
+				The buffers clashed at a coupler ([code]sound::bufferclash[/code] of [code]TCoupling::sounds[/code]).
+			</description>
+		</signal>
+		<signal name="buffers_clashed_loud">
+			<description>
+				The buffers clashed loud at a coupler.
+			</description>
+		</signal>
+		<signal name="coupler_stretched">
+			<description>
+				A coupler stretched ([code]sound::couplerstretch[/code] of [code]TCoupling::sounds[/code]).
+			</description>
+		</signal>
+		<signal name="coupler_stretched_loud">
+			<description>
+				A coupler stretched loud.
+			</description>
+		</signal>
+		<signal name="door_permit_granted">
+			<description>
+				The doors were permitted to open ([code]sound::doorpermit[/code]).
+			</description>
+		</signal>
+		<signal name="parallel_relay_switched">
+			<description>
+				The motors switched to their parallel connection ([code]sound::parallel[/code]).
+			</description>
+		</signal>
+		<signal name="parallel_relay_switched_loud">
+			<description>
+				The motors switched to their parallel connection loud.
+			</description>
+		</signal>
+		<signal name="pneumatic_relay_switched">
+			<description>
+				A pneumatic relay switched ([code]sound::pneumatic[/code]).
+			</description>
+		</signal>
+		<signal name="pneumatic_relay_switched_loud">
+			<description>
+				A pneumatic relay switched loud.
+			</description>
+		</signal>
+		<signal name="relay_switched">
+			<description>
+				The series relay switched ([code]sound::relay[/code] of the Mover's [code]SoundFlag[/code]).
+			</description>
+		</signal>
+		<signal name="relay_switched_loud">
+			<description>
+				The series relay switched loud ([code]sound::relay | sound::loud[/code]).
+			</description>
+		</signal>
+		<signal name="shunt_field_relay_switched">
+			<description>
+				The field shunting relay switched ([code]sound::shuntfield[/code]).
+			</description>
+		</signal>
+		<signal name="shunt_field_relay_switched_loud">
+			<description>
+				The field shunting relay switched loud.
+			</description>
+		</signal>
+	</signals>
 	<constants>
 		<constant name="TRAIN_TYPE_DEFAULT" value="0" enum="TrainType">
 			No special-cased behaviour ([code]Type=[/code] of the FIZ).

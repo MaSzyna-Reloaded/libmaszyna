@@ -19,6 +19,9 @@ var driver_sitpos:Vector3 = Vector3.ZERO
 var driver_angle:Vector2 = Vector2.ZERO
 ## The cab radio's Radio-Stop alarm (internaldata:'s radiostop:, Train.cpp:10340); null without one
 var radio_stop_sound:MmdSoundSourceDefinition = null
+## The files of the cab's sounds a control without its own plays, by their internaldata: labels
+## (ctrl:, ctrlscnd:, reverserkey:, switch:, pneumaticswitch:; Gauge.cpp:344-351)
+var control_fallback_sounds:Dictionary[String, String] = {}
 
 ## Original MaSzyna camera spring parameters from the MMD preamble.
 ## The cab's interior light - internaldata:'s cablight:, its middle (base) colour (DynObj.cpp:

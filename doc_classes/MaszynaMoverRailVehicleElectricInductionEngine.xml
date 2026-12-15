@@ -57,6 +57,13 @@
 				The frequency the inverters feed the motors at [Hz], 0 while they are off ([code]InverterFrequency[/code]) - what the inverters' and the motors' sounds are pitched by.
 			</description>
 		</method>
+		<method name="get_motor_blowers_revolutions" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
+			<description>
+				How fast the motor blowers at [param end] turn, in revolutions a second ([code]MotorBlowers[].revolutions[/code]).
+			</description>
+		</method>
 	</methods>
 	<members>
 		<member name="braking_decay_start_velocity" type="float" setter="set_braking_decay_start_velocity" getter="get_braking_decay_start_velocity" default="0.0">

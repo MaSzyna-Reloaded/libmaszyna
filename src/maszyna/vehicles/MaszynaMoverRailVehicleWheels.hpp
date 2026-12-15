@@ -36,6 +36,8 @@ namespace godot {
             double get_flat() const override;
             /* The vehicle's axles (NAxles), as the axle arrangement gives them */
             int get_axle_count() const;
+            /* The bogies hunt at speed (TruckHunting) */
+            bool get_truck_hunting() const;
 
         protected:
             /* The wheels turned on by a step, from the vehicle's velocity and the powered axles'

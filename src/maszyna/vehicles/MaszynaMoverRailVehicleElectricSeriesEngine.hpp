@@ -77,6 +77,8 @@ namespace godot {
             void set_engine_configuration(const Ref<MaszynaMoverEngineConfiguration> &p_value);
             /* The Mover's model of the engine, read by the sounds and the AI (#316) */
             double get_circuit_nmax_rpm() const;
+            /* How fast the motor blowers at the end turn [1/s] (MotorBlowers[].revolutions) */
+            double get_motor_blowers_revolutions(RailVehicleController::CouplerEnd p_end) const;
             double get_eimic_real() const;
             Ref<MaszynaMoverElectricEngineConfiguration> get_electric_engine_configuration() const;
             void set_electric_engine_configuration(const Ref<MaszynaMoverElectricEngineConfiguration> &p_value);

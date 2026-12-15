@@ -611,3 +611,23 @@ func test_a_cab_leaves_the_vehicles_logic_alone():
 
     assert_eq(CabinSystem.vehicle_get_cab_logic(vehicle), vehicle_logic, "freed, the cab takes nothing away")
     CabinSystem.vehicle_attach_cab_logic(vehicle, null)
+
+
+## Gauge.cpp:344-351 - a control without its own sound plays the cab's: the master controller its
+## ctrl:, a switch switch: both ways, the sander's button only as it is pressed, the anti-slip
+## button the pneumatic switch on an electro-pneumatic brake (Train.cpp:2236-2262)
+func test_a_control_without_its_own_sound_plays_the_cab_s() -> void:
+    var definition:MmdCabinDefinition = MmdCabinDefinition.new()
+    definition.control_fallback_sounds = {
+        "ctrl": "nastawnik", "switch": "przelacznik", "pneumaticswitch": "pneumatyczny"}
+
+    assert_eq(MmdCabinInstancer._control_fallback_sounds("mainctrl", definition, false),
+            PackedStringArray(["nastawnik", "nastawnik"]))
+    assert_eq(MmdCabinInstancer._control_fallback_sounds("battery_sw", definition, false),
+            PackedStringArray(["przelacznik", "przelacznik"]))
+    assert_eq(MmdCabinInstancer._control_fallback_sounds("sand_bt", definition, false),
+            PackedStringArray(["przelacznik", ""]))
+    assert_eq(MmdCabinInstancer._control_fallback_sounds("antislip_bt", definition, true),
+            PackedStringArray(["pneumatyczny", ""]))
+    assert_eq(MmdCabinInstancer._control_fallback_sounds("brakectrl", definition, false),
+            PackedStringArray(["", ""]), "the brake valve's handle has none")

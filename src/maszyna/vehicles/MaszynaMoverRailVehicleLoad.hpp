@@ -59,6 +59,9 @@ namespace godot {
             int get_load_exchange_speed() const override;
             String get_load_name() const override;
             double get_load_amount() const override;
+            /* The load is being taken off, or put on (LoadStatus) */
+            bool get_unloading() const;
+            bool get_loading() const;
 
             void set_load_list(const TypedArray<RailVehicleLoadListItem> &p_load_list) override {
                 load_list.clear();

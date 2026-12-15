@@ -9,6 +9,7 @@ namespace godot {
     } // namespace
 
     void MaszynaMoverRailVehicleWheels::_bind_methods() {
+        ClassDB::bind_method(D_METHOD("get_truck_hunting"), &MaszynaMoverRailVehicleWheels::get_truck_hunting);
         ClassDB::bind_method(D_METHOD("get_axle_count"), &MaszynaMoverRailVehicleWheels::get_axle_count);
     }
 
@@ -132,5 +133,10 @@ namespace godot {
         p_config["bearing_type"] = mover->BearingType == 0 ? BEARING_TYPE_SLIDE : BEARING_TYPE_ROLL;
         p_config["axles_powered_count"] = mover->NPoweredAxles;
         p_config["axles_count"] = mover->NAxles;
+    }
+
+    bool MaszynaMoverRailVehicleWheels::get_truck_hunting() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && mover->TruckHunting;
     }
 } // namespace godot

@@ -4,7 +4,10 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
-    void MaszynaMoverRailVehicleLoad::_bind_methods() {}
+    void MaszynaMoverRailVehicleLoad::_bind_methods() {
+        ClassDB::bind_method(D_METHOD("get_unloading"), &MaszynaMoverRailVehicleLoad::get_unloading);
+        ClassDB::bind_method(D_METHOD("get_loading"), &MaszynaMoverRailVehicleLoad::get_loading);
+    }
 
 
     void MaszynaMoverRailVehicleLoad::_apply_configuration() {
@@ -192,4 +195,13 @@ namespace godot {
     }
 
 
+    bool MaszynaMoverRailVehicleLoad::get_unloading() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && (mover->LoadStatus & LOAD_STATUS_UNLOADING) != 0;
+    }
+
+    bool MaszynaMoverRailVehicleLoad::get_loading() const {
+        const TMoverParameters *mover = get_mover();
+        return mover != nullptr && (mover->LoadStatus & LOAD_STATUS_LOADING) != 0;
+    }
 } // namespace godot

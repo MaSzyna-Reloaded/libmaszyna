@@ -302,4 +302,9 @@ namespace godot {
             p_mover->SendCtrlToNext("EIMIC", std::max(0.0, _driven_setpoint(p_mover)), p_mover->CabActive);
         }
     }
+
+    double MaszynaMoverDriveUnit::get_motor_blowers_revolutions(const RailVehicleController::CouplerEnd p_end) const {
+        TMoverParameters *p_mover = owner.get_mover();
+        return p_mover != nullptr ? p_mover->MotorBlowers[MaszynaMoverCoupling::end_to_mover(p_end)].revolutions : 0.0;
+    }
 } // namespace godot

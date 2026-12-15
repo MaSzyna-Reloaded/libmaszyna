@@ -15,5 +15,11 @@
 				The vehicle's axles ([code]NAxles[/code]), as its axle arrangement gives them.
 			</description>
 		</method>
+		<method name="get_truck_hunting" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the bogies hunt at speed ([code]TruckHunting[/code]).
+			</description>
+		</method>
 	</methods>
 </class>

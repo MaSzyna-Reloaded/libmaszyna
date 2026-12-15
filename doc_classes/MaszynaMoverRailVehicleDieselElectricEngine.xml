@@ -9,6 +9,12 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="get_auxiliary_radiator_fan_rpm" qualifiers="const">
+			<return type="float" />
+			<description>
+				The auxiliary cooling circuit's radiator fan revolutions, in rpm ([code]dizel_heat.rpmw2[/code]).
+			</description>
+		</method>
 		<method name="get_circuit_nmax_rpm" qualifiers="const">
 			<return type="float" />
 			<description>
@@ -21,10 +27,41 @@
 				The clutch engagement the master controller's position asks for ([code]RList[lb]MainCtrlPos[rb].Mn[/code]).
 			</description>
 		</method>
+		<method name="get_clutch_slip" qualifiers="const">
+			<return type="float" />
+			<description>
+				How much faster one disc of the clutch turns than the other, in rad/s ([code]dizel_engagedeltaomega[/code]).
+			</description>
+		</method>
 		<method name="get_eimic_real" qualifiers="const">
 			<return type="float" />
 			<description>
 				The traction an EIM controller actually asks for, -1-1 ([code]eimic_real[/code]).
+			</description>
+		</method>
+		<method name="get_motor_blowers_revolutions" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="end" type="int" enum="RailVehicleController.CouplerEnd" />
+			<description>
+				How fast the motor blowers at [param end] turn, in revolutions a second ([code]MotorBlowers[].revolutions[/code]).
+			</description>
+		</method>
+		<method name="get_radiator_fan_rpm" qualifiers="const">
+			<return type="float" />
+			<description>
+				The main cooling circuit's radiator fan revolutions, in rpm ([code]dizel_heat.rpmw[/code]).
+			</description>
+		</method>
+		<method name="get_retarder_driven" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the hydrodynamic retarder is driven ([code]hydro_R_ClutchActive[/code]).
+			</description>
+		</method>
+		<method name="get_retarder_rpm" qualifiers="const">
+			<return type="float" />
+			<description>
+				The hydrodynamic retarder's revolutions ([code]hydro_R_n[/code]).
 			</description>
 		</method>
 	</methods>
