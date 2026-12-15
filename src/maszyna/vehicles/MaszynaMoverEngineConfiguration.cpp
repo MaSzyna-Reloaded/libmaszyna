@@ -5,10 +5,10 @@ namespace godot {
         BIND_PROPERTY_W_HINT_RES_ARRAY(
                 MaszynaMoverEngineConfiguration, Variant::ARRAY, motor_param_table, PROPERTY_HINT_TYPE_STRING,
                 "MaszynaMoverMotorParameter");
-        BIND_ENUM_CONSTANT(EIM_CONTROL_TYPE_0);
-        BIND_ENUM_CONSTANT(EIM_CONTROL_TYPE_1);
-        BIND_ENUM_CONSTANT(EIM_CONTROL_TYPE_2);
-        BIND_ENUM_CONSTANT(EIM_CONTROL_TYPE_3);
+        BIND_ENUM_CONSTANT(EIM_CONTROL_DIRECT);
+        BIND_ENUM_CONSTANT(EIM_CONTROL_RAMP);
+        BIND_ENUM_CONSTANT(EIM_CONTROL_RAMP_DELAYED);
+        BIND_ENUM_CONSTANT(EIM_CONTROL_UNIVERSAL);
         BIND_PROPERTY(MaszynaMoverEngineConfiguration, Variant::BOOL, cntrl_eim_control_additional_zeros, "cntrl");
         BIND_PROPERTY(MaszynaMoverEngineConfiguration, Variant::BOOL, cntrl_eim_control_emergency, "cntrl");
         BIND_PROPERTY_W_HINT(

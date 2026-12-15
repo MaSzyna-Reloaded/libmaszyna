@@ -35,17 +35,17 @@
 		</member>
 	</members>
 	<constants>
-		<constant name="EIM_CONTROL_TYPE_0" value="0" enum="EimControlType">
-			EIM traction lever variant 0.
+		<constant name="EIM_CONTROL_DIRECT" value="0" enum="EimControlType">
+			[code]EIMCtrlType=0[/code]: the controller's position is the power itself; braking by the local brake lever.
 		</constant>
-		<constant name="EIM_CONTROL_TYPE_1" value="1" enum="EimControlType">
-			EIM traction lever variant 1.
+		<constant name="EIM_CONTROL_RAMP" value="1" enum="EimControlType">
+			[code]EIMCtrlType=1[/code]: eight positions; the setpoint rises or falls at a fixed rate while the controller stands at a position that adds or takes it, and stays between them.
 		</constant>
-		<constant name="EIM_CONTROL_TYPE_2" value="2" enum="EimControlType">
-			EIM traction lever variant 2.
+		<constant name="EIM_CONTROL_RAMP_DELAYED" value="2" enum="EimControlType">
+			[code]EIMCtrlType=2[/code]: five positions; the setpoint moves at [code]CtrlDelay[/code] once the controller has stood at a position for [code]InitialCtrlDelay[/code], and the lowest one brakes in full at once.
 		</constant>
-		<constant name="EIM_CONTROL_TYPE_3" value="3" enum="EimControlType">
-			EIM traction lever variant 3.
+		<constant name="EIM_CONTROL_UNIVERSAL" value="3" enum="EimControlType">
+			[code]EIMCtrlType=3[/code]: the positions, their setpoints and rates from the universal controller's table ([code]UniCtrlList[/code]).
 		</constant>
 	</constants>
 </class>

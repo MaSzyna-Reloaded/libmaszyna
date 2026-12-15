@@ -94,7 +94,8 @@ namespace godot {
     double MaszynaMoverDriveUnit::_driven_setpoint(const TMoverParameters *p_mover) {
         // the vendored Mover has no emergency positions of the controller (EIMCtrlMainEmergency,
         // EIMCtrlEmergencyPositions()), so the lowest is 0
-        if (p_mover->EIMCtrlType == MaszynaMoverEngineConfiguration::EIM_CONTROL_TYPE_2 && p_mover->MainCtrlPos <= 0) {
+        if (p_mover->EIMCtrlType == MaszynaMoverEngineConfiguration::EIM_CONTROL_RAMP_DELAYED &&
+            p_mover->MainCtrlPos <= 0) {
             return -1.0;
         }
         return p_mover->eimic_real;

@@ -50,12 +50,13 @@ const PRESSING_FORCE:float = 50000.0
 ## (control_wheelslip(), Driver.cpp:6209)
 const SANDING_CURRENT_SHARE:float = 0.75
 
-## The positions of an EIM controller of a Traxx (EIMCtrlType 1) and of an Elf (2): driving, and
-## the neutral one past which it brakes (Driver.cpp:3767-3780, 3801-3818)
-const TRAXX_DRIVING_POSITION:int = 6
-const TRAXX_NEUTRAL_POSITION:int = 4
-const ELF_DRIVING_POSITION:int = 4
-const ELF_NEUTRAL_POSITION:int = 2
+## The positions of a ramp EIM controller (EIM_CONTROL_RAMP) and of a delayed ramp one
+## (EIM_CONTROL_RAMP_DELAYED): driving, and the neutral one past which it brakes
+## (Driver.cpp:3767-3780, 3801-3818)
+const RAMP_DRIVING_POSITION:int = 6
+const RAMP_NEUTRAL_POSITION:int = 4
+const RAMP_DELAYED_DRIVING_POSITION:int = 4
+const RAMP_DELAYED_NEUTRAL_POSITION:int = 2
 
 ## A universal controller's position takes power off faster than this (UniCtrlList[].SpeedDown,
 ## Driver.cpp:4152, 4232)
@@ -408,7 +409,7 @@ static func second_position_count(situation:Situation) -> int:
 static func eim_control_type(situation:Situation) -> MaszynaMoverEngineConfiguration.EimControlType:
     var configuration:MaszynaMoverEngineConfiguration = engine_configuration(VehicleServer.vehicle_component_get(
             situation.controlling, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine)
-    return configuration.cntrl_eim_control_type if configuration else MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0
+    return configuration.cntrl_eim_control_type if configuration else MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT
 
 
 ## The Mover's model of the engine (its controls' kind), of each kind of engine its own; null for an
@@ -438,18 +439,18 @@ static func diesel_configuration(engine:RailVehicleEngine) -> MaszynaMoverDiesel
 
 
 ## IncSpeedEIM() (Driver.cpp:3761-3789): power by the EIM controller's kind - a step, or straight to
-## its driving position (Traxx 6, Elf 4); true when it moved
+## its driving position (6 of a ramp controller, 4 of a delayed ramp one); true when it moved
 func increase_eim(situation:Situation) -> bool:
     var main:int = main_controller_position(situation)
     match eim_control_type(situation):
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
             return step_main(situation, 1)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_1:
-            if main < TRAXX_DRIVING_POSITION:
-                return put_main_controller(situation, TRAXX_DRIVING_POSITION)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_2:
-            if main < ELF_DRIVING_POSITION:
-                return put_main_controller(situation, ELF_DRIVING_POSITION)
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP:
+            if main < RAMP_DRIVING_POSITION:
+                return put_main_controller(situation, RAMP_DRIVING_POSITION)
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP_DELAYED:
+            if main < RAMP_DELAYED_DRIVING_POSITION:
+                return put_main_controller(situation, RAMP_DELAYED_DRIVING_POSITION)
     return false
 
 
@@ -458,19 +459,19 @@ func increase_eim(situation:Situation) -> bool:
 func decrease_eim(situation:Situation) -> bool:
     var main:int = main_controller_position(situation)
     match eim_control_type(situation):
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
             return step_main(situation, -1)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_1:
-            if main > TRAXX_NEUTRAL_POSITION:
-                return put_main_controller(situation, TRAXX_NEUTRAL_POSITION)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_2:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP:
+            if main > RAMP_NEUTRAL_POSITION:
+                return put_main_controller(situation, RAMP_NEUTRAL_POSITION)
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP_DELAYED:
             var control:RailVehicleSpeedControl = RailVehicleServer.vehicle_component_get(
                     situation.controlling, RailVehicleComponentType.COMPONENT_SPEED_CONTROL) as RailVehicleSpeedControl
             if situation.speed.acceleration_desired > 0.0 and control and control.get_active() \
                     and control.power_step > 0.0 and control.get_desired_power() > control.min_power:
                 MaszynaDriverHints.send(situation.vehicle, "speed_control_power_decrease")
-            elif main > ELF_NEUTRAL_POSITION:
-                return put_main_controller(situation, ELF_NEUTRAL_POSITION)
+            elif main > RAMP_DELAYED_NEUTRAL_POSITION:
+                return put_main_controller(situation, RAMP_DELAYED_NEUTRAL_POSITION)
     return false
 
 

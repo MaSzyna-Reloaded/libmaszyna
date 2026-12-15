@@ -13,13 +13,13 @@ const IMPULSE_LEVER_POSITIONS:int = 4
 const IMPULSE_LEVER_RAISE:int = 3
 const IMPULSE_LEVER_LOWER:int = 1
 const IMPULSE_LEVER_MIDDLE:int = 2
-## The EIM controllers' holding positions: a Traxx's driving and braking either side of its neutral
-## one, an Elf's (Driver.cpp:4283-4292)
-const TRAXX_NEUTRAL:int = 3
-const TRAXX_DRIVING_HOLD:int = 5
-const TRAXX_BRAKING_HOLD:int = 1
-const ELF_DRIVING_HOLD:int = 3
-const ELF_BRAKING_HOLD:int = 2
+## The EIM controllers' holding positions: a ramp controller's driving and braking either side of
+## its neutral one, a delayed ramp controller's (Driver.cpp:4283-4292)
+const RAMP_HOLD_NEUTRAL:int = 3
+const RAMP_DRIVING_HOLD:int = 5
+const RAMP_BRAKING_HOLD:int = 1
+const RAMP_DELAYED_DRIVING_HOLD:int = 3
+const RAMP_DELAYED_BRAKING_HOLD:int = 2
 const IMPULSE_LEVER_STEP:float = 10.0
 ## The speed set counts as reached within this [km/h]
 const IMPULSE_LEVER_TOLERANCE:float = 0.1
@@ -48,24 +48,24 @@ func decrease(situation:MaszynaDriverTraction.Situation, _force:bool = false) ->
     return decrease_eim(situation)
 
 
-## CheckTimeControllers() 3.-4. (Driver.cpp:4280-4299): a Traxx's controller to its holding driving
-## or braking position, an Elf's by what it asks for, the impulse lever back to its middle
+## CheckTimeControllers() 3.-4. (Driver.cpp:4280-4299): a ramp controller to its holding driving
+## or braking position, a delayed ramp one by what it asks for, the impulse lever back to its middle
 func check_time_controllers(situation:MaszynaDriverTraction.Situation) -> void:
     var main:int = main_controller_position(situation)
     match eim_control_type(situation):
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_1:
-            if main > TRAXX_NEUTRAL:
-                put_main_controller(situation, TRAXX_DRIVING_HOLD)
-            elif main < TRAXX_NEUTRAL:
-                put_main_controller(situation, TRAXX_BRAKING_HOLD)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_2:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP:
+            if main > RAMP_HOLD_NEUTRAL:
+                put_main_controller(situation, RAMP_DRIVING_HOLD)
+            elif main < RAMP_HOLD_NEUTRAL:
+                put_main_controller(situation, RAMP_BRAKING_HOLD)
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP_DELAYED:
             var engine:MaszynaMoverRailVehicleElectricInductionEngine = VehicleServer.vehicle_component_get(
                     situation.vehicle, VehicleComponentType.COMPONENT_ENGINE) as MaszynaMoverRailVehicleElectricInductionEngine
             var asked:float = engine.get_eimic_real() if engine else 0.0
             if asked > 0.0:
-                put_main_controller(situation, ELF_DRIVING_HOLD)
+                put_main_controller(situation, RAMP_DELAYED_DRIVING_HOLD)
             elif asked < 0.0:
-                put_main_controller(situation, ELF_BRAKING_HOLD)
+                put_main_controller(situation, RAMP_DELAYED_BRAKING_HOLD)
     if _impulse_lever(situation):
         set_second_controller(situation, IMPULSE_LEVER_MIDDLE)
 

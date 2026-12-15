@@ -996,7 +996,7 @@ func _determine_distances(
             var configuration:MaszynaMoverEngineConfiguration = MaszynaDriverTraction.engine_configuration(VehicleServer.vehicle_component_get(
                     RailVehicleServer.vehicle_find_powered(vehicle), VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine)
             var modern_margin:float = MODERN_PROXIMITY \
-                    if configuration and not configuration.cntrl_eim_control_type == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0 else 0.0
+                    if configuration and not configuration.cntrl_eim_control_type == MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT else 0.0
             _set_ranges(minf(SHUNT_MIN_BASE + vehicles, SHUNT_MIN_MAX) + modern_margin + weather_margin,
                     minf(SHUNT_MAX_BASE + vehicles, SHUNT_MAX_MAX) + modern_margin + weather_margin,
                     SHUNT_VELOCITY_PLUS, minf(SHUNT_VELOCITY_MINUS_SHARE * shunt_velocity, SHUNT_VELOCITY_MINUS_MAX))

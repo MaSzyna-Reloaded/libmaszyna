@@ -189,9 +189,10 @@ const DEFAULT_LOCAL_BRAKE_FACTOR:float = 1.05
 const EIM_MAX_DECELERATION:float = 0.8
 const EIM_BRAKE_LIMIT_FACTOR:float = 2.2
 const EMERGENCY_LOCAL_BRAKE:float = 0.9
-## DecBrakeEIM() of a Traxx and an Elf: the positions the braking ends at (Driver.cpp:3383-3394)
-const EIM_TRAXX_BRAKE_OFF:int = 2
-const EIM_ELF_BRAKE_OFF:int = 3
+## DecBrakeEIM() of a ramp and a delayed ramp EIM controller: the positions the braking ends at
+## (Driver.cpp:3383-3394)
+const RAMP_BRAKE_OFF_POSITION:int = 2
+const RAMP_DELAYED_BRAKE_OFF_POSITION:int = 3
 ## The integrated local brake counts as full past this (Driver.cpp:4104-4106)
 const INTEGRATED_BRAKE_FULL:float = 0.95
 ## A time-controlled handle holds within this [bar] of the pressure wanted (Driver.cpp:4057-4060)
@@ -679,7 +680,7 @@ func _increase(situation:MaszynaDriverTraction.Situation, brake_factor:float = 1
             var moved:bool = false
             if _is_standalone(situation):
                 # hamowanie lokalnym bo luzem jedzie - a trainset of engines alone brakes with its own brake
-                if not MaszynaDriverTraction.eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+                if not MaszynaDriverTraction.eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
                     moved = _increase_eim(situation)
                 else:
                     moved = _step_local_brake(vehicle, situation.cabin, 1 + floori(0.5 + absf(acceleration)))
@@ -822,7 +823,7 @@ func _increase_eim(situation:MaszynaDriverTraction.Situation) -> bool:
     var engine:RailVehicleEngine = VehicleServer.vehicle_component_get(vehicle, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine
     var main:int = MaszynaDriverTraction.main_controller_position(situation)
     match MaszynaDriverTraction.eim_control_type(situation):
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
             if _med_max_deceleration(vehicle) == NO_MED_DECELERATION:
                 return _step_local_brake(vehicle, situation.cabin, 1)
             var acceleration:float = situation.speed.acceleration_desired
@@ -831,13 +832,13 @@ func _increase_eim(situation:MaszynaDriverTraction.Situation) -> bool:
             var limit:float = -EIM_BRAKE_LIMIT_FACTOR * acceleration / EIM_MAX_DECELERATION - 1.0
             var hinted:float = -_local_brake_factor(vehicle) * acceleration / EIM_MAX_DECELERATION
             return _set_local_brake(vehicle, situation.cabin, most * clampf(maxf(limit, hinted), 0.0, 1.0))
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_1:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP:
             if main > 0:
                 return MaszynaDriverTraction.put_main_controller(situation, 0)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_2:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP_DELAYED:
             if main > 1:
                 return MaszynaDriverTraction.put_main_controller(situation, 1)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_3:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_UNIVERSAL:
             var controller:RailVehicleUniversalController = RailVehicleServer.vehicle_component_get(
                     vehicle, RailVehicleComponentType.COMPONENT_UNIVERSAL_CONTROLLER) as RailVehicleUniversalController
             if controller and controller.integrated_local_brake:
@@ -851,7 +852,7 @@ func _decrease_eim(situation:MaszynaDriverTraction.Situation) -> bool:
     var vehicle:RID = situation.vehicle
     var main:int = MaszynaDriverTraction.main_controller_position(situation)
     match MaszynaDriverTraction.eim_control_type(situation):
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
             if _med_max_deceleration(vehicle) == NO_MED_DECELERATION:
                 return _step_local_brake(vehicle, situation.cabin, -1)
             var acceleration:float = situation.speed.acceleration_desired
@@ -859,13 +860,13 @@ func _decrease_eim(situation:MaszynaDriverTraction.Situation) -> bool:
                 acceleration = maxf(0.0, acceleration)
             return _set_local_brake(vehicle, situation.cabin, clampf(
                     -_local_brake_factor(vehicle) * acceleration / _med_max_deceleration(vehicle), 0.0, 1.0))
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_1:
-            if main < EIM_TRAXX_BRAKE_OFF:
-                return MaszynaDriverTraction.put_main_controller(situation, EIM_TRAXX_BRAKE_OFF)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_2:
-            if main < EIM_ELF_BRAKE_OFF:
-                return MaszynaDriverTraction.put_main_controller(situation, EIM_ELF_BRAKE_OFF)
-        MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_3:
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP:
+            if main < RAMP_BRAKE_OFF_POSITION:
+                return MaszynaDriverTraction.put_main_controller(situation, RAMP_BRAKE_OFF_POSITION)
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_RAMP_DELAYED:
+            if main < RAMP_DELAYED_BRAKE_OFF_POSITION:
+                return MaszynaDriverTraction.put_main_controller(situation, RAMP_DELAYED_BRAKE_OFF_POSITION)
+        MaszynaMoverEngineConfiguration.EIM_CONTROL_UNIVERSAL:
             var master_controller:RailVehicleMasterController = RailVehicleServer.vehicle_component_get(
                     situation.controlling, RailVehicleComponentType.COMPONENT_MASTER_CONTROLLER) as RailVehicleMasterController
             var neutral:int = master_controller.direction_change_max_position if master_controller else 0
@@ -902,7 +903,7 @@ func _apply_handle(vehicle:RID, cabin:RID, brake:MaszynaMoverRailVehicleBrake) -
 ## reached, and the train brake handle at the pneumatic position of the controller's position
 func _hold_universal_controller(situation:MaszynaDriverTraction.Situation) -> void:
     if position >= BRAKING_FROM or not situation.controlling.is_valid() \
-            or not MaszynaDriverTraction.eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_3:
+            or not MaszynaDriverTraction.eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_UNIVERSAL:
         return
     var engine:RailVehicleEngine = VehicleServer.vehicle_component_get(
             situation.controlling, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine

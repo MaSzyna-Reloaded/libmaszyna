@@ -54,7 +54,7 @@ func control_handles(situation:MaszynaDriverTraction.Situation) -> void:
 ## Driver.cpp:4217-4246): the position that adds, keeps or takes power, as the trainset accelerates
 ## less or more than wanted
 func set_time_controllers(situation:MaszynaDriverTraction.Situation) -> void:
-    if not eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_3:
+    if not eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_UNIVERSAL:
         return
     var acceleration:float = situation.speed.acceleration_desired
     var engine:RailVehicleDieselElectricEngine = VehicleServer.vehicle_component_get(

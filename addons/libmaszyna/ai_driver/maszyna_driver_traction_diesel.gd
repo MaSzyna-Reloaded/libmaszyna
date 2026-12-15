@@ -54,7 +54,7 @@ func increase(situation:MaszynaDriverTraction.Situation) -> bool:
         return false
     var velocity:float = VehicleServer.vehicle_get_speed(situation.controlling)
     var moved:bool = false
-    if not eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+    if not eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
         if situation.trainset.ready:
             var control:RailVehicleSpeedControl = RailVehicleServer.vehicle_component_get(
                     situation.controlling, RailVehicleComponentType.COMPONENT_SPEED_CONTROL) as RailVehicleSpeedControl
@@ -89,7 +89,7 @@ func decrease(situation:MaszynaDriverTraction.Situation, force:bool = false) -> 
     var configuration:MaszynaMoverDieselConfiguration = diesel_configuration(engine)
     if configuration == null:
         return false
-    if not eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_0:
+    if not eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_DIRECT:
         power_percentage = 0
         var control:RailVehicleSpeedControl = RailVehicleServer.vehicle_component_get(
                 situation.controlling, RailVehicleComponentType.COMPONENT_SPEED_CONTROL) as RailVehicleSpeedControl
@@ -150,7 +150,7 @@ func set_time_controllers(situation:MaszynaDriverTraction.Situation) -> void:
     var configuration:MaszynaMoverDieselConfiguration = engine.diesel_configuration if engine else null
     if configuration == null:
         return
-    if eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_3:
+    if eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_UNIVERSAL:
         # 5.1 (Driver.cpp:4140-4193): a DMU's universal controller, held at the position that adds
         # power until the share wanted is reached, or at the one that takes it
         var velocity:float = VehicleServer.vehicle_get_speed(situation.controlling)
@@ -247,7 +247,7 @@ static func _neutral(gears:Array, gear:int) -> bool:
 ## CheckTimeControllers() 5.1 (Driver.cpp:4303-4321): a DMU's universal controller not braking goes
 ## back to its position that holds the power, from either side of it, once the share is reached
 func check_time_controllers(situation:MaszynaDriverTraction.Situation) -> void:
-    if not eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_TYPE_3 or situation.braking.position >= MaszynaDriverBraking.BRAKING_FROM:
+    if not eim_control_type(situation) == MaszynaMoverEngineConfiguration.EIM_CONTROL_UNIVERSAL or situation.braking.position >= MaszynaDriverBraking.BRAKING_FROM:
         return
     var controller:MaszynaMoverRailVehicleUniversalController = RailVehicleServer.vehicle_component_get(
             situation.controlling, RailVehicleComponentType.COMPONENT_UNIVERSAL_CONTROLLER) as MaszynaMoverRailVehicleUniversalController
