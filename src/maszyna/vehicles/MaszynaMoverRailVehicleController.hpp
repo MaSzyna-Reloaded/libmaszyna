@@ -211,6 +211,10 @@ namespace godot {
             bool coupler_adapter_remove(CouplerEnd p_end) override;
             double get_coupler_adapter_fitted_length(CouplerEnd p_end) const override;
             double get_coupler_adapter_fitted_height(CouplerEnd p_end) const override;
+            /* The plates are the Mover's rearendsignals bit of the end's iLights, as the original
+             * keeps them (OnCommand_endsignalstoggle, Train.cpp:6343) */
+            bool get_end_signals_enabled(CouplerEnd p_end) const override;
+            void end_signals(CouplerEnd p_end, bool p_enabled) override;
             Ref<RailVehicleController> get_coupled_controller(CouplerEnd p_end) const override;
             CouplerEnd get_coupled_end(CouplerEnd p_end) const override;
 

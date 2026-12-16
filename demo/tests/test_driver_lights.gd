@@ -14,6 +14,8 @@ const NO_HINTS:Vector2i = Vector2i(-1, -1)
 const LAMPS:PackedStringArray = [
     "headlight_upper", "headlight_left", "headlight_right", "redmarker_left", "redmarker_right",
 ]
+## What _lit() names the end signal plates hung at an end
+const END_SIGNALS:String = "end_signals"
 const PC1:PackedStringArray = ["headlight_upper", "headlight_left", "headlight_right"]
 const RED_MARKERS:PackedStringArray = ["redmarker_left", "redmarker_right"]
 
@@ -68,16 +70,18 @@ func _lit(index:int, end:String) -> PackedStringArray:
     for lamp:String in LAMPS:
         if state.get("lights_%s_%s_enabled" % [end, lamp], false):
             lit.append(lamp)
+    if state.get("end_signals_%s_enabled" % end, false):
+        lit.append(END_SIGNALS)
     return lit
 
 
-## Pc5 at the tail is suggested only for a lone vehicle or an EMU/DMU (push_pull), never a plain
-## wagon's - this trainset's tail has no key the cab has for it (6ae1266f, "Stop suggesting
-## end-of-train lights on a wagon consist")
-func test_a_train_shows_pc1_at_its_head_and_nothing_on_a_plain_wagon_tail():
+## Pc5 at the tail is suggested only for a lone vehicle or an EMU/DMU (push_pull) - a plain
+## wagon's tail has no key the cab has for it (6ae1266f) - but a driver the computer is lights it
+## on any train (headcodepc5, driverhints.cpp:1291-1295): the wagon shows its red markers
+func test_a_train_shows_pc1_at_its_head_and_pc5_on_a_plain_wagon_tail():
     MaszynaDriverLights.check_vehicles(_situation(1, MaszynaAIDriver.Order.OBEY_TRAIN, NO_HINTS))
     assert_eq(_lit(0, "front"), PC1)
-    assert_eq(_lit(WAGON, "rear"), PackedStringArray())
+    assert_eq(_lit(WAGON, "rear"), RED_MARKERS)
     assert_eq(_lit(0, "rear"), PackedStringArray())
     assert_eq(_lit(WAGON, "front"), PackedStringArray())
 
@@ -90,11 +94,22 @@ func test_the_vehicles_inside_the_trainset_are_put_out():
 
 
 # driving the other way, from the first engine, the head is the wagon's rear end, and the tail an
-# engine with no direction set - it shows plates, no lamp (RaLightsSet(), DynObj.cpp:7266-7278)
+# engine with no direction set - Pc5 there shows its plates, not its red markers (RaLightsSet(),
+# DynObj.cpp:7266-7278)
 func test_the_head_follows_the_way_it_drives():
     MaszynaDriverLights.check_vehicles(_situation(-1, MaszynaAIDriver.Order.OBEY_TRAIN, NO_HINTS))
     assert_eq(_lit(WAGON, "rear"), PC1)
-    assert_eq(_lit(0, "front"), PackedStringArray())
+    assert_eq(_lit(0, "front"), PackedStringArray([END_SIGNALS]))
+
+
+# a wagon whose model has no red markers at its end hangs its plates for Pc5 (RaLightsSet():
+# iInventory, DynObj.cpp:7280-7288)
+func test_a_wagon_without_red_markers_shows_plates_at_the_tail():
+    var lighting:RailVehicleLighting = VehicleServer.vehicle_component_get(
+            vehicles[WAGON], VehicleComponentType.COMPONENT_LIGHTING) as RailVehicleLighting
+    lighting.rear_redmarkers_fitted = false
+    MaszynaDriverLights.check_vehicles(_situation(1, MaszynaAIDriver.Order.OBEY_TRAIN, NO_HINTS))
+    assert_eq(_lit(WAGON, "rear"), PackedStringArray([END_SIGNALS]))
 
 
 # headcodetb1 (driverhints.cpp:1265): one white lamp at each end, diagonally
@@ -105,14 +120,13 @@ func test_shunting_shows_tb1():
 
 
 # SetLights: the scenery's pattern in place of Pc1 - here Pc2 (driverhints.cpp:1252). The tail's
-# hint is still NO_HINT, and this trainset's tail is a plain wagon's - no Pc5 suggested for it
-# either (6ae1266f)
+# hint is still NO_HINT: the driver the computer is lights Pc5 there, the wagon's red markers
 func test_a_train_shows_the_pattern_the_scenery_asked_for():
     var pc2:int = MaszynaDriverLights.REDMARKER_LEFT | MaszynaDriverLights.HEADLIGHT_RIGHT \
             | MaszynaDriverLights.HEADLIGHT_UPPER
     MaszynaDriverLights.check_vehicles(_situation(1, MaszynaAIDriver.Order.OBEY_TRAIN, Vector2i(pc2, -1)))
     assert_eq(_lit(0, "front"), PackedStringArray(["headlight_upper", "headlight_right", "redmarker_left"]))
-    assert_eq(_lit(WAGON, "rear"), PackedStringArray())
+    assert_eq(_lit(WAGON, "rear"), RED_MARKERS)
 
 
 func test_lights_off_puts_out_the_head_and_the_tail():
