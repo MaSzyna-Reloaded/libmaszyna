@@ -14,7 +14,9 @@ class_name MaszynaCabinMainSwitch
 ##
 ## The line breaker lamp (i-mainbreaker) lights while the breaker is closed or ready to close, so
 ## an electric series motor vehicle shows it while main_on_bt is still held (TTrain::Update,
-## btLampkaWylSzybki: m_linebreakerstate == 2 || mvControlled->Mains).
+## btLampkaWylSzybki: m_linebreakerstate == 2 || mvControlled->Mains). Its blinking variant
+## (i-mainbreakerblinking) lights the same way, and blinks while the breaker is open and its main
+## circuit ready (btLampkaMainBreakerBlinkingIfReady, Train.cpp:9331).
 
 ## The line breaker is the driven vehicle's (OnCommand_linebreaker*: mvControlled->MainSwitch())
 const TARGET:CabinState.Target = CabinState.Target.CONTROLLED
@@ -27,6 +29,11 @@ const KEY:StringName = &"main_switch_key"
 const KEY_ACTION:StringName = &"main_switch_toggle"
 ## The line breaker lamp's state key (i-mainbreaker -> btLampkaWylSzybki)
 const LAMP:String = "indicators_mainbreaker_active"
+## The blinking line breaker lamp's state key (i-mainbreakerblinking -> btLampkaMainBreakerBlinkingIfReady)
+const BLINKING_LAMP:String = "indicators_mainbreaker_blinking"
+## The blinking lamp is lit in the second half of each second of the simulation's clock
+## (simulation::Time.data().wMilliseconds > 500, Train.cpp:9331)
+const BLINK_LIT_FROM:float = 0.5
 
 ## m_linebreakerstate: 0 = open, 1 = closed, 2 = ready to close
 const OPEN:int = 0
@@ -70,10 +77,12 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
     CabinSystem.register_control(cabin, KEY, _key)
     CabinSystem.register_process(cabin, _process)
     CabinSystem.state_computed_value_register(vehicle_rid, LAMP, _lamp)
+    CabinSystem.state_computed_value_register(vehicle_rid, BLINKING_LAMP, _blinking_lamp)
 
 
 func unregister() -> void:
     CabinSystem.state_computed_value_unregister(_vehicle_rid, LAMP)
+    CabinSystem.state_computed_value_unregister(_vehicle_rid, BLINKING_LAMP)
     CabinSystem.unregister_control(_cabin, ON_BUTTON, _on_button)
     CabinSystem.unregister_control(_cabin, OFF_BUTTON, _off_button)
     CabinSystem.unregister_control(_cabin, TOGGLE_SWITCH, _toggle_switch)
@@ -158,6 +167,19 @@ func _lamp() -> bool:
         return true
     var engine:RailVehicleEngine = state.vehicle_component(VehicleComponentType.COMPONENT_ENGINE, TARGET) as RailVehicleEngine
     return engine and engine.get_main_switch_enabled()
+
+
+# btLampkaMainBreakerBlinkingIfReady - lit as btLampkaWylSzybki, and blinking while the breaker is
+# open with its main circuit ready (MainsInitTimeCountdown < 0, Train.cpp:9331)
+func _blinking_lamp() -> bool:
+    if _lamp():
+        return true
+    var state:CabinState = CabinSystem.get_cabin_state(_cabin)
+    var engine:RailVehicleEngine = state.vehicle_component(VehicleComponentType.COMPONENT_ENGINE, TARGET) as RailVehicleEngine
+    if not engine or engine.get_main_switch_time() >= 0.0:
+        return false
+    var seconds:float = SimulationServer.time_of_day * Units.SECONDS_PER_HOUR
+    return fposmod(seconds, 1.0) > BLINK_LIT_FROM
 
 
 func _two_state() -> bool:

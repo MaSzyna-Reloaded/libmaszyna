@@ -1754,6 +1754,15 @@ static func _static_init() -> void:
             "mesh_path_field": "",
             "position_at_submodel": true,
         },
+        # Train.cpp:12070 - lit as i-mainbreaker, blinking while the line breaker is open and its
+        # main circuit ready (btLampkaMainBreakerBlinkingIfReady, MaszynaCabinMainSwitch)
+        "i-mainbreakerblinking": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_mainbreaker_blinking" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
         # The E3D indicator follows the plain Radio flag, matching vehicle/Train.cpp:9160.
         # The separate OmniLight follows radio_powered and copies SM42's hand-authored
         # RadioPowerLed parameters; unlike the indicator mesh, its glow requires supply power.

@@ -19,9 +19,12 @@ var scenery:MaszynaSceneryNode
 var player:Player
 var controller:VehicleController
 var vehicle_rid:RID
+## The simulation's time of day as the test found it - a test that sets it puts it back after
+var _time_of_day:float
 
 
 func before_each():
+    _time_of_day = SimulationServer.time_of_day
     _previous_game_dir = MaszynaGameDirectory.get_game_dir()
     MaszynaGameDirectory.save_game_dir(FIXTURES_GAME_DIR)
     player = load("res://addons/libreloaded/player/player.tscn").instantiate()
@@ -41,6 +44,7 @@ func before_each():
 
 
 func after_each():
+    SimulationServer.time_of_day = _time_of_day
     PlayerServer.player_stop()
     player.free()
     scenery.free()
@@ -118,6 +122,27 @@ func test_main_switch_needs_hold_and_release() -> void:
     CabinSystem.act(_cabin(), &"main_off_bt", &"hold")
     CabinSystem.act(_cabin(), &"main_off_bt", &"release")
     assert_false(controller.get_state().get("main_switch_enabled", true), "main_off_bt opens the breaker")
+
+
+## i-mainbreakerblinking (btLampkaMainBreakerBlinkingIfReady, Train.cpp:9331): with the main circuit
+## ready and the breaker open it is lit in the second half of each second of the simulation's
+## clock, and steadily once the breaker is closed
+func test_blinking_line_breaker_lamp() -> void:
+    assert_not_null(controller, "EP07-424 should exist")
+    if not controller:
+        return
+    if not await _power_up():
+        return
+    var lamp:String = MaszynaCabinMainSwitch.BLINKING_LAMP
+    assert_lt(_engine().get_main_switch_time(), 0.0, "the main circuit is ready")
+    SimulationServer.time_of_day = 12.0 + 0.25 / Units.SECONDS_PER_HOUR
+    assert_false(CabinSystem.vehicle_state_value(vehicle_rid, lamp, true), "dark in the first half of a second")
+    SimulationServer.time_of_day = 12.0 + 0.75 / Units.SECONDS_PER_HOUR
+    assert_true(CabinSystem.vehicle_state_value(vehicle_rid, lamp, false), "lit in the second half of a second")
+
+    VehicleServer.vehicle_send_command(vehicle_rid, "main_switch", true)
+    SimulationServer.time_of_day = 12.0 + 0.25 / Units.SECONDS_PER_HOUR
+    assert_true(CabinSystem.vehicle_state_value(vehicle_rid, lamp, false), "lit steadily with the breaker closed")
 
 
 func test_main_switch_hold_without_power_does_nothing() -> void:
