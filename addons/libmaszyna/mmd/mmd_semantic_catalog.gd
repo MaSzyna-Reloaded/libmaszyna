@@ -910,6 +910,17 @@ static func _static_init() -> void:
             "mesh_path_field": "target_mesh_path",
             "mmd_scale_multiplier": 0.1,
         },
+        # Train.cpp:12628 - scndpress: the feed pipe (mvOccupied->ScndPipePress)
+        "scndpress": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "feed_pipe_pressure",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+            "mmd_scale_multiplier": 0.1,
+        },
         # Confirmed against the original engine's own source (Train.cpp:10487-10492, "hvoltage:"
         # loads a gauge and binds it to fHVoltage, itself computed as
         # max(PantographVoltage, GetTrainsetHighVoltage()) - Train.cpp:6944-6946, see
