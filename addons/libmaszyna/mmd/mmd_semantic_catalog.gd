@@ -910,6 +910,94 @@ static func _static_init() -> void:
             "mesh_path_field": "target_mesh_path",
             "mmd_scale_multiplier": 0.1,
         },
+        # Train.cpp:12584 - hvcurrent: the controlled vehicle's ammeter 0 (fHCurrent[0], ShowCurrent(0))
+        "hvcurrent": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "current0",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # Train.cpp:12642 - the pantograph tank, as pantpress (mvPantographUnit->PantPress)
+        "cntrlpress": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "current_collector_pantograph_tank_pressure",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+            "mmd_scale_multiplier": 0.1,
+        },
+        # Train.cpp:12649 - the spring brake cylinder (mvOccupied->SpringBrake.SBP)
+        "springbrakepress": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "spring_brake_cylinder_pressure",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+            "mmd_scale_multiplier": 0.1,
+        },
+        # Train.cpp:12656 - the EP brake force (mvOccupied->EpForce)
+        "epctrlvalue": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "dcemued_ep_force",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+            "mmd_scale_multiplier": 0.1,
+        },
+        # Train.cpp:12677 - the oil temperature (mvControlled->dizel_heat.To)
+        "oiltemp": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "oil_temperature",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # Train.cpp:12684 - the main water circuit (mvControlled->dizel_heat.temperatura1)
+        "water1temp": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "main_circuit_water_temperature",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # Train.cpp:12691 - the auxiliary water circuit (mvControlled->dizel_heat.temperatura2)
+        "water2temp": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "auxiliary_circuit_water_temperature",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # Train.cpp:12779 - the clutch engagement (mvControlled->dizel_engage)
+        "engageratio": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "diesel_clutch_engagement",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
         # Train.cpp:12628 - scndpress: the feed pipe (mvOccupied->ScndPipePress)
         "scndpress": {
             "widget_class": CabinGauge,
@@ -1750,6 +1838,77 @@ static func _static_init() -> void:
         "i-mainbreaker": {
             "widget_class": CabinIndicator3D,
             "fixed_fields": { "state_property": "indicators_mainbreaker_active" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaWylSzybkiOff: the inverse of i-mainbreaker (Train.cpp:9329)
+        "i-mainbreakeroff": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_mainbreaker_active", "invert_value": true },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaPrzetw: the 110 V supply (mvOccupied->Power110vIsAvailable, Train.cpp:9333)
+        "i-converter": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "power110_available" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaPrzetwOff: no 110 V supply (Train.cpp:9334)
+        "i-converteroff": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "power110_available", "invert_value": true },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaSprezarka: the compressor running (mvControlled->CompressorFlag, Train.cpp:9350)
+        "i-compressor": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "compressor_enabled" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaSprezarkaOff: the compressor stopped (Train.cpp:9351)
+        "i-compressoroff": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "compressor_enabled", "invert_value": true },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaFuelPumpOff: the fuel pump stopped (mvControlled->FuelPump.is_active, Train.cpp:9352)
+        "i-fuelpumpoff": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "fuel_pump_active", "invert_value": true },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaHamulecReczny: the manual brake applied (mvOccupied->ManualBrakePos > 0, Train.cpp:9418)
+        "i-manual_brake": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": {
+                "state_property": "brake_manual_position",
+                "lit_condition": CabinIndicator3D.LitCondition.POSITIVE,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaED: the dynamic brake working (mvControlled->DynamicBrakeFlag, Train.cpp:9456)
+        "i-dynamicbrake": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "dynamic_brake_active" },
             "config_max_property": "",
             "mesh_path_field": "",
             "position_at_submodel": true,
