@@ -34,6 +34,12 @@ class_name MaszynaVehicleMmdData
 ## (MmdCabinInstancer.parse_coupler_adapter()); empty without the key, the original's own then
 @export var coupler_adapter:Dictionary = {}
 
+## Whether each end of the vehicle (front, rear) has red markers, and end signal plates, as its
+## model has them (MaszynaRailVehicle3DInstancer.read_mmd_data()); empty without a model, the
+## vehicle's own then
+@export var redmarkers_fitted:Array[bool] = []
+@export var end_signals_fitted:Array[bool] = []
+
 ## The geometry of the vehicle's pantographs (RailVehiclePantographs) its FIZ does not give, measured
 ## from the model's data (MaszynaPantographGeometryReader) - one a pantograph of the FIZ, by its index;
 ## empty when the FIZ gives it all or names no pantograph

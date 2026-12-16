@@ -60,6 +60,11 @@ namespace godot {
                 "cpneumatic2r", "pneumatic1", "pneumatic1r", "pneumatic2",   "pneumatic2r"};
         constexpr std::array<const char *, 3> COUPLER_SUFFIXES = {"_on", "_off", "_xon"};
         constexpr int COUPLER_PART_COUNT = 3;
+        /* The end signal plates of the front and the rear end, each as _on (put up) and _off
+         * (TButton, m_endtab1/m_endtab2, DynObj.cpp:2406-2407) */
+        constexpr std::array<const char *, 2> END_TAB_SUBMODELS = {"endtab1", "endtab2"};
+        constexpr const char *END_TAB_ON = "_on";
+        constexpr const char *END_TAB_OFF = "_off";
         /* The rear cab's low-poly cab, cab2 (LowPolyIntCabs[2], DynObj.cpp:2391) */
         constexpr int LOW_POLY_MACHINE_ROOM = 0;
         constexpr int LOW_POLY_FRONT_CAB = 1;
@@ -313,6 +318,8 @@ namespace godot {
         maszyna->coupler_submodels.clear();
         maszyna->coupler_state = -1;
         maszyna->lights.clear();
+        maszyna->end_tab_submodels.clear();
+        maszyna->end_tab_states[0] = maszyna->end_tab_states[1] = -1;
         maszyna->wiper_positions.clear();
         maszyna->mirror_left = -1.0;
         if (visual->appearance.is_null() || models == nullptr || !visual->model.is_valid()) {
@@ -338,6 +345,14 @@ namespace godot {
                 const String name = String(coupler) + suffix;
                 if (models->instance_has_part(visual->model, name)) {
                     maszyna->coupler_submodels.insert(name);
+                }
+            }
+        }
+        for (const char *end_tab: END_TAB_SUBMODELS) {
+            for (const char *suffix: {END_TAB_ON, END_TAB_OFF}) {
+                const String name = String(end_tab) + suffix;
+                if (models->instance_has_part(visual->model, name)) {
+                    maszyna->end_tab_submodels.insert(name);
                 }
             }
         }
@@ -978,9 +993,33 @@ namespace godot {
     void MaszynaE3DRailVehicleRenderingServer::_update_lights(
             const RID &p_vehicle, const Visual &p_visual, MaszynaVisual &p_maszyna) {
         ModelRenderingServer *models = ModelRenderingServer::get_instance();
+        if (models == nullptr || !p_visual.model.is_valid()) {
+            return;
+        }
+        // the end signal plates, endtab1 at the front and endtab2 at the rear: _on shown while the
+        // end's plates are up, _off while they are down (DynObj.cpp:1184-1196; TButton::Update())
+        // - hung on any rail vehicle, lamps or none
+        const Ref<RailVehicleController> controller = rail_controller(p_vehicle);
+        const bool end_signals[2] = {
+                controller.is_valid() && controller->get_end_signals_enabled(RailVehicleController::COUPLER_END_FRONT),
+                controller.is_valid() && controller->get_end_signals_enabled(RailVehicleController::COUPLER_END_REAR)};
+        for (int end = 0; end < static_cast<int>(END_TAB_SUBMODELS.size()); ++end) {
+            if (p_maszyna.end_tab_states[end] == static_cast<int>(end_signals[end])) {
+                continue;
+            }
+            p_maszyna.end_tab_states[end] = static_cast<int>(end_signals[end]);
+            const String on = String(END_TAB_SUBMODELS[end]) + END_TAB_ON;
+            const String off = String(END_TAB_SUBMODELS[end]) + END_TAB_OFF;
+            if (p_maszyna.end_tab_submodels.has(on)) {
+                models->instance_set_part_visible(p_visual.model, on, end_signals[end]);
+            }
+            if (p_maszyna.end_tab_submodels.has(off)) {
+                models->instance_set_part_visible(p_visual.model, off, !end_signals[end]);
+            }
+        }
         const Ref<RailVehicleLighting> lighting =
                 component<RailVehicleLighting>(p_vehicle, VehicleComponentType::COMPONENT_LIGHTING);
-        if (models == nullptr || lighting.is_null() || !p_visual.model.is_valid()) {
+        if (lighting.is_null()) {
             return;
         }
         bool changed = false;
