@@ -130,6 +130,12 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
                 controls.button_type(MaszynaCabinDoorPermits.LEFT_SWITCH),
                 controls.button_type(MaszynaCabinDoorPermits.RIGHT_SWITCH)),
         MaszynaCabinDoors.new(doors_present, controls.button_type(MaszynaCabinDoors.ALL_CLOSE)),
+        MaszynaCabinOccupiedCouplerDisconnect.new(),
+        MaszynaCabinBrakeProfile.new(),
+        MaszynaCabinAntislip.new(),
+        MaszynaCabinInverters.new(),
+        MaszynaCabinIndicators.new(),
+        MaszynaCabinClock.new(),
     ]
     if diesel:
         switch_behaviours.append_array([
@@ -158,7 +164,6 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
     if not controls.has_control(MaszynaCabinWipers.CONTROL):
         _behaviours.append(MaszynaCabinWipers.new())
     _behaviours.append(MaszynaCabinBrakeCharging.new())
-    _behaviours.append(MaszynaCabinOccupiedCouplerDisconnect.new())
     _behaviours.append(MaszynaCabinSpringBrakeShutOff.new())
     _behaviours.append(MaszynaCabinDoorPermitRevoke.new())
     _behaviours.append(MaszynaCabinDirectionLamps.new())

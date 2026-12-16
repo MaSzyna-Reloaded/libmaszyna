@@ -83,6 +83,10 @@ namespace godot {
             bool get_holding_brake() const;
             bool get_holding_brake_allowed() const;
             void ed_brake_blending(const Dictionary &p_share);
+            /* An inverter of the vehicle let work or switched off, p1 its index, p2 whether it may
+             * work (Inverters[].Activate, OnCommand_inverterenable/disable/toggle, Train.cpp:7221-7330) */
+            static constexpr const char *INVERTER_ACTIVATE_COMMAND = "inverter_activate";
+            bool inverter_activate(int p_index, bool p_allowed);
 
         protected:
             void _apply_configuration() override;

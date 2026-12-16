@@ -34,6 +34,11 @@ const BLINKING_LAMP:String = "indicators_mainbreaker_blinking"
 ## The blinking lamp is lit in the second half of each second of the simulation's clock
 ## (simulation::Time.data().wMilliseconds > 500, Train.cpp:9331)
 const BLINK_LIT_FROM:float = 0.5
+## The main circuit ready to be closed lamp (i-mainbreakerready -> btLampkaMainBreakerReady)
+const READY_LAMP:String = "indicators_mainbreaker_ready"
+## A diesel's ignition key (ignitionkey: -> ggIgnitionKey), turned while the engine starts or runs
+## (Train.cpp:9256-9261)
+const IGNITION_KEY:String = "ignition_key"
 
 ## m_linebreakerstate: 0 = open, 1 = closed, 2 = ready to close
 const OPEN:int = 0
@@ -78,11 +83,15 @@ func register(vehicle_rid:RID, cabin:RID) -> void:
     CabinSystem.register_process(cabin, _process)
     CabinSystem.state_computed_value_register(vehicle_rid, LAMP, _lamp)
     CabinSystem.state_computed_value_register(vehicle_rid, BLINKING_LAMP, _blinking_lamp)
+    CabinSystem.state_computed_value_register(vehicle_rid, READY_LAMP, _ready_lamp)
+    CabinSystem.state_computed_value_register(vehicle_rid, IGNITION_KEY, _ignition_key)
 
 
 func unregister() -> void:
     CabinSystem.state_computed_value_unregister(_vehicle_rid, LAMP)
     CabinSystem.state_computed_value_unregister(_vehicle_rid, BLINKING_LAMP)
+    CabinSystem.state_computed_value_unregister(_vehicle_rid, READY_LAMP)
+    CabinSystem.state_computed_value_unregister(_vehicle_rid, IGNITION_KEY)
     CabinSystem.unregister_control(_cabin, ON_BUTTON, _on_button)
     CabinSystem.unregister_control(_cabin, OFF_BUTTON, _off_button)
     CabinSystem.unregister_control(_cabin, TOGGLE_SWITCH, _toggle_switch)
@@ -180,6 +189,29 @@ func _blinking_lamp() -> bool:
         return false
     var seconds:float = SimulationServer.time_of_day * Units.SECONDS_PER_HOUR
     return fposmod(seconds, 1.0) > BLINK_LIT_FROM
+
+
+# btLampkaMainBreakerReady - the main circuit ready and the breaker neither closed nor ready to
+# close (Train.cpp:9330)
+func _ready_lamp() -> bool:
+    var state:CabinState = CabinSystem.get_cabin_state(_cabin)
+    if state.data.get("linebreaker_state", OPEN) == READY:
+        return false
+    var engine:RailVehicleEngine = state.vehicle_component(VehicleComponentType.COMPONENT_ENGINE, TARGET) as RailVehicleEngine
+    return engine != null and engine.get_main_switch_time() <= 0.0 and not engine.get_main_switch_enabled()
+
+
+# ggIgnitionKey: turned while the line breaker is closed, the engine starts, the closing relay
+# counts or a closing control is held (Train.cpp:9256-9261)
+func _ignition_key() -> float:
+    var state:CabinState = CabinSystem.get_cabin_state(_cabin)
+    var engine:RailVehicleEngine = state.vehicle_component(VehicleComponentType.COMPONENT_ENGINE, TARGET) as RailVehicleEngine
+    var turned:bool = (engine != null and engine.get_main_switch_enabled()) \
+            or bool(state.vehicle_state_value("diesel_startup", false, TARGET)) \
+            or float(state.data.get("relay_timer", 0.0)) > 0.0 \
+            or float(state.values.get(TOGGLE_SWITCH, LEVER_OPEN)) > LEVER_HELD_THRESHOLD \
+            or bool(state.values.get(ON_BUTTON, false))
+    return 1.0 if turned else 0.0
 
 
 func _two_state() -> bool:

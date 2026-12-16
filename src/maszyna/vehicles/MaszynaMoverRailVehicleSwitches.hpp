@@ -33,5 +33,20 @@ namespace godot {
             void universal_relay_reset(RelayResetButton p_button) override;
             void next_pantograph_preset(RailVehicleController::CouplerEnd p_end) override;
             void previous_pantograph_preset(RailVehicleController::CouplerEnd p_end) override;
+
+            /* The local overrides of the compressor and the converter (CompressorAllowLocal,
+             * ConverterAllowLocal, OnCommand_compressortogglelocal/convertertogglelocal,
+             * Train.cpp:4632, 4799) and the automatic sanding allowed (SandboxAutoAllow(),
+             * OnCommand_autosandboxtoggle, Train.cpp:2306) */
+            static constexpr const char *COMPRESSOR_ALLOW_LOCAL_COMMAND = "compressor_allow_local";
+            static constexpr const char *CONVERTER_ALLOW_LOCAL_COMMAND = "converter_allow_local";
+            static constexpr const char *SAND_AUTO_ALLOW_COMMAND = "sand_auto_allow";
+            bool compressor_allow_local(bool p_allowed);
+            bool converter_allow_local(bool p_allowed);
+            void sand_auto_allow(bool p_allowed);
+
+        protected:
+            void _register_commands() override;
+            void _unregister_commands() override;
     };
 } // namespace godot

@@ -2,6 +2,7 @@
 #include "maszyna/vehicles/MaszynaMoverBackend.hpp"
 #include "utils/Units.hpp"
 #include <algorithm>
+#include <cmath>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <limits>
 
@@ -96,6 +97,57 @@ namespace godot {
     double MaszynaMoverRailVehicleElectricSeriesEngine::get_resistor_fan_rotation() const {
         const TMoverParameters *mover = get_mover();
         return mover != nullptr ? mover->RventRot : 0.0;
+    }
+
+    void MaszynaMoverRailVehicleElectricSeriesEngine::_fill_state_dictionary(Dictionary &p_state) const {
+        RailVehicleElectricSeriesEngine::_fill_state_dictionary(p_state);
+        const TMoverParameters *mover = get_mover();
+        if (mover == nullptr) {
+            return;
+        }
+        // the starting resistors in the circuit (ResistorsFlagCheck()), i-no_resistors (Train.cpp:9339)
+        p_state["resistors_in_circuit"] = mover->ResistorsFlagCheck();
+        p_state["resistor_fans_forced"] = mover->RVentForceOn;
+        // the fourth ammeter (fHCurrent[3], Train.cpp:8927)
+        p_state["current3"] = drive_unit_impl.get_current(3);
+        p_state["motor_voltage_gauge"] = get_motor_voltage_gauge();
+    }
+
+    void MaszynaMoverRailVehicleElectricSeriesEngine::_register_commands() {
+        RailVehicleElectricSeriesEngine::_register_commands();
+        register_command(
+                RESISTOR_FANS_FORCE_COMMAND,
+                callable_mp(this, &MaszynaMoverRailVehicleElectricSeriesEngine::resistor_fans_force));
+    }
+
+    void MaszynaMoverRailVehicleElectricSeriesEngine::_unregister_commands() {
+        RailVehicleElectricSeriesEngine::_unregister_commands();
+        unregister_command(RESISTOR_FANS_FORCE_COMMAND);
+    }
+
+    void MaszynaMoverRailVehicleElectricSeriesEngine::resistor_fans_force(const bool p_forced) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        mover->RVentForceOn = p_forced;
+    }
+
+    // Train.cpp:9201-9225: the motor current times five while braking dynamically, otherwise the
+    // line voltage less the starting resistors' drop, shared by the motors in series - doubled but
+    // on an ET42 at its high current threshold
+    double MaszynaMoverRailVehicleElectricSeriesEngine::get_motor_voltage_gauge() const {
+        const TMoverParameters *mover = get_mover();
+        if (mover == nullptr) {
+            return 0.0;
+        }
+        if (mover->DynamicBrakeFlag) {
+            return std::abs(mover->Im * 5.0);
+        }
+        const Maszyna::TScheme &scheme = mover->RList[std::clamp(mover->MainCtrlActualPos, 0, Maszyna::ResArraySize)];
+        if (scheme.Mn <= 0 || std::abs(mover->Im) <= 0.0) {
+            return 0.0;
+        }
+        const double share = mover->TrainType == Maszyna::dt_ET42 && mover->Imax == mover->ImaxHi ? 1.0 : 2.0;
+        return share * (std::abs(mover->EngineVoltage) - (scheme.R * std::abs(mover->Im))) / scheme.Mn;
     }
 
     double MaszynaMoverRailVehicleElectricSeriesEngine::get_circuit_imin() const {

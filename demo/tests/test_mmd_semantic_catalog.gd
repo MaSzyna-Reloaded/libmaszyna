@@ -275,3 +275,74 @@ func test_manual_brake_lamp_lights_while_the_brake_is_applied():
     assert_eq(entry["widget_class"], CabinIndicator3D)
     assert_eq(entry["fixed_fields"]["state_property"], "brake_manual_position")
     assert_eq(entry["fixed_fields"]["lit_condition"], CabinIndicator3D.LitCondition.POSITIVE)
+
+
+## The cab's computed lamps and gauges (MaszynaCabinIndicators, MaszynaCabinMainSwitch,
+## MaszynaCabinClock) and the vehicle values of the Mover the rest read: label -> [widget, state key]
+const COMPUTED_LABELS:Dictionary = {
+    "clock_seconds": [CabinGauge, "clock_seconds"],
+    "clock_minutes": [CabinGauge, "clock_minutes"],
+    "clock_hours": [CabinGauge, "clock_hours"],
+    "mainctrlact": [CabinGauge, "controller_main_actual_marker"],
+    "maingearstatus": [CabinGauge, "diesel_main_gear_status"],
+    "ignitionkey": [CabinGauge, "ignition_key"],
+    "shuntmodepower": [CabinGauge, "controller_shunt_mode_power"],
+    "heatingvoltage": [CabinGauge, "heating_generator_voltage"],
+    "heatingcurrent": [CabinGauge, "heating_current"],
+    "evoltage": [CabinGauge, "motor_voltage_gauge"],
+    "hvcurrent3": [CabinGauge, "current3"],
+    "i-mainbreakerready": [CabinIndicator3D, "indicators_mainbreaker_ready"],
+    "i-voltbrake": [CabinIndicator3D, "indicators_voltbrake"],
+    "i-braking": [CabinIndicator3D, "indicators_braking"],
+    "i-brakingoff": [CabinIndicator3D, "indicators_braking_off"],
+    "i-braking-ezt": [CabinIndicator3D, "indicators_emu_braking"],
+    "i-scnd": [CabinIndicator3D, "indicators_shunt"],
+    "i-scnd4": [CabinIndicator3D, "indicators_shunt4"],
+    "i-gear2": [CabinIndicator3D, "indicators_gear2"],
+    "i-hydrolockup": [CabinIndicator3D, "diesel_hydro_lockup"],
+    "i-motorblowers": [CabinIndicator3D, "indicators_motor_blowers"],
+    "i-coolingfans": [CabinIndicator3D, "indicators_cooling_fans"],
+    "i-maxft": [CabinIndicator3D, "indicators_max_force"],
+    "i-maxftt": [CabinIndicator3D, "indicators_max_force_exceeded"],
+    "i-no_resistors": [CabinIndicator3D, "indicators_no_resistors"],
+    "i-train_controll": [CabinIndicator3D, "indicators_train_control"],
+    "i-brake_delay_r": [CabinIndicator3D, "indicators_brake_delay_r"],
+    "i-security_aware_cabsignal": [CabinSpotLight3D, "indicators_security_aware_cabsignal"],
+    "i-universal9": [CabinIndicator3D, "indicators_universal9"],
+    "brakeprofile_sw": [CabinSwitch, "brake_profile_position"],
+    "brakeprofileg_sw": [CabinSwitch, "brake_profile_cargo"],
+    "brakeprofiler_sw": [CabinSwitch, "brake_profile_rapid"],
+    "radiovolume_sw": [CabinSwitch, "radio_volume_step"],
+    "signalling_sw": [CabinButton, "brake_signalling"],
+    "coolingfans_sw": [CabinButton, "resistor_fans_forced"],
+    "invertertoggle12_bt": [CabinButton, "inverter_allowed_12"],
+    "compressorlocal_sw": [CabinButton, "compressor_allow_local"],
+    "converterlocal_sw": [CabinButton, "converter_allow_local"],
+    "autosandallow_sw": [CabinButton, "sand_auto_allow"],
+}
+
+
+func test_computed_and_mover_bound_labels():
+    for label:String in COMPUTED_LABELS:
+        var expected:Array = COMPUTED_LABELS[label]
+        var entry:Dictionary = MmdSemanticCatalog.get_entry(label)
+        assert_eq(entry.get("widget_class"), expected[0], label)
+        assert_eq(entry.get("fixed_fields", {}).get("state_property"), expected[1], label)
+
+
+## The cab's own behaviours take these controls (MaszynaCabinBrakeProfile, MaszynaCabinAntislip,
+## MaszynaCabinOccupiedCouplerDisconnect, MaszynaCabinInverters): they are in the catalog with no
+## command of their own
+func test_behaviour_controls_are_in_the_catalog():
+    for label:String in ["antislip_bt", "couplingdisconnect_sw", "couplingdisconnectback_sw",
+            "inverterenable1_bt", "inverterdisable12_bt", "nextcurrent_sw"]:
+        var entry:Dictionary = MmdSemanticCatalog.get_entry(label)
+        assert_eq(entry.get("widget_class"), CabinButton, label)
+        assert_false(entry["fixed_fields"].has("command"), label)
+
+
+func test_radio_volume_selector_steps_an_eighth():
+    var entry:Dictionary = MmdSemanticCatalog.get_entry("radiovolume_sw")
+    assert_eq(entry["fixed_fields"]["switch_max_position"], 8)
+    assert_eq(entry["fixed_fields"]["command_increase"], "radio_volume_increase")
+    assert_eq(entry["mmd_scale_multiplier"], 0.125)

@@ -55,5 +55,8 @@ namespace godot {
             double get_clutch_desired() const;
             Ref<MaszynaMoverDieselConfiguration> get_diesel_configuration() const;
             void set_diesel_configuration(const Ref<MaszynaMoverDieselConfiguration> &p_value);
+
+        protected:
+            void _fill_state_dictionary(Dictionary &p_state) const override;
     };
 } // namespace godot

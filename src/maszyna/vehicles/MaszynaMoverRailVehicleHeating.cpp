@@ -85,5 +85,13 @@ namespace godot {
         p_state["heating_enabled"] = get_active();
         p_state["heating_allowed"] = get_allowed();
         p_state["heating_power"] = get_power();
+        const TMoverParameters *mover = get_mover();
+        // the heating generator's voltage, the heatingvoltage: gauge of a vehicle heating from a
+        // generator (Train.cpp:12805-12812)
+        p_state["heating_generator_voltage"] = mover->HeatingPowerSource.SourceType == Maszyna::TPowerSource::Generator
+                                                       ? mover->HeatingPowerSource.EngineGenerator.voltage
+                                                       : 0.0;
+        // the heatingcurrent: gauge (TotalCurrent, Train.cpp:12815)
+        p_state["heating_current"] = mover->TotalCurrent;
     }
 } // namespace godot

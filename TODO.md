@@ -129,7 +129,10 @@ Each stage is one PR, titled `(#184) <area> - <what>`, and leaves the game runna
 
 Each needs a catalog entry and, where missing, a vehicle command (with its `type()` branches):
 `epbrake_bt` (ggEPFuseButton, Train.cpp:2350), `doorrightpermit_sw` (Train.cpp:7263),
-`compressorlist_sw`, `autosandallow_sw`.
+`compressorlist_sw`. Of the labels the original knows (#514), the second unit's (`mvSecond`) and
+the other units' are still missing - every `*b` gauge and lamp (`i-mainbreakerb:`, `compressorb:`,
+`water1tempb:`, ...), `i-braking-ezt2:`, `enrot3m:`, `mainb_*`/`mainc_*` - and
+`nextcurrent_sw:` switches no ammeter yet.
 
 ### E186 controls - what is still simplified
 
@@ -226,14 +229,8 @@ drivermouseinput.cpp in it is in libreloaded's `TODO.md`.
 * Source citations drifted: many `DynObj.cpp`/`Train.cpp`/`Mover.cpp` line numbers point at an
   older checkout. Refresh against one named revision.
 * EIM `Imaxrpc` and `BRVto` (Mover.cpp:11304-11305) - the vendored Mover lacks them.
-* Spring brake: `springbrakerelease` (`Train.cpp:6874`) and the `springbrakepress:` gauge
-  (`Train.cpp:12221`) have no cab control or key.
-* E186 (`dynamic/pkp/e186_v2`) labels outside `MmdSemanticCatalog`: `pantselected_sw:`
-  (`Train.cpp:3405-3549`), `pantfrontoff_sw:`, `pantrearoff_sw:`, `lights_sw:`,
-  `dimheadlights_sw:`, `radiostop_sw:`, `radiovolumenext/prev_sw:`, `universalbrake1_bt:`,
-  `doorpermitpreset_sw:`, `distancecounter_sw:`, `universal0-8:`, gauges `brakepressb:`,
-  `limpipepress:`, `clock:`, lamps `i-mainpipelock:`, `i-tempomat:`, `i-malfunction:`. Four
-  pantographs (`CollectorsNo=4`); the wrapper animates two.
+* Spring brake: `springbrakerelease` (`Train.cpp:6874`) has no cab control or key.
+* E186 (`dynamic/pkp/e186_v2`): four pantographs (`CollectorsNo=4`); the wrapper animates two.
 * `MaszynaCabinBattery`, `MaszynaCabinCabActivation`, `MaszynaCabinManualBrake`,
   `MaszynaCabinWipers` only register what `MaszynaCabinUnmodelledControls` registers anyway - fold
   them in.

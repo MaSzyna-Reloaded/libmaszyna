@@ -287,11 +287,24 @@ namespace godot {
         register_command(
                 ED_BRAKE_BLENDING_COMMAND,
                 callable_mp(this, &MaszynaMoverRailVehicleElectricInductionEngine::ed_brake_blending));
+        register_command(
+                INVERTER_ACTIVATE_COMMAND,
+                callable_mp(this, &MaszynaMoverRailVehicleElectricInductionEngine::inverter_activate));
     }
 
     void MaszynaMoverRailVehicleElectricInductionEngine::_unregister_commands() {
         RailVehicleElectricInductionEngine::_unregister_commands();
         unregister_command(ED_BRAKE_BLENDING_COMMAND);
+        unregister_command(INVERTER_ACTIVATE_COMMAND);
+    }
+
+    bool MaszynaMoverRailVehicleElectricInductionEngine::inverter_activate(const int p_index, const bool p_allowed) {
+        TMoverParameters *mover = get_mover();
+        if (mover == nullptr || p_index < 0 || p_index >= static_cast<int>(mover->Inverters.size())) {
+            return false;
+        }
+        mover->Inverters[p_index].Activate = p_allowed;
+        return true;
     }
 
     // Original engine: the ED share and the holding brake the driven vehicle wrote into every

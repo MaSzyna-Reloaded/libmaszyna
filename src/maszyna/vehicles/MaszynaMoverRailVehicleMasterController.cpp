@@ -85,6 +85,12 @@ namespace godot {
         p_state["master_controller_position"] =
                 mover->CoupledCtrl ? mover->MainCtrlPos + mover->ScndCtrlPos : mover->MainCtrlPos;
         p_state["controller_main_delayed"] = get_main_delayed();
+        // the shunt step the main controller's position switches on (RList[MainCtrlPos].ScndAct, 255
+        // for none) - the shunt lamps light by it (Train.cpp:9357-9358)
+        const int shunt_step = mover->RList[std::clamp(mover->MainCtrlPos, 0, Maszyna::ResArraySize)].ScndAct;
+        p_state["controller_main_shunt_step"] = shunt_step == 255 ? 0 : shunt_step;
+        // the fine (analog) controller's position, the shuntmodepower: gauge (AnPos, Train.cpp:12795)
+        p_state["controller_shunt_mode_power"] = mover->AnPos;
     }
 
     int MaszynaMoverRailVehicleMasterController::get_main_position() const {

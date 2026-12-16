@@ -998,6 +998,121 @@ static func _static_init() -> void:
             "config_max_property": "",
             "mesh_path_field": "target_mesh_path",
         },
+        # the clock's seconds hand: clock_seconds:, or ClockShand of clock: analog (MaszynaCabinClock)
+        "clock_seconds": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "clock_seconds",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # the analog clock's minutes hand, ClockMhand (MaszynaCabinClock)
+        "clock_minutes": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "clock_minutes",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # the analog clock's hours hand, ClockHhand (MaszynaCabinClock)
+        "clock_hours": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "clock_hours",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # ggMainCtrlAct: the controller's actual position (MaszynaCabinIndicators, Train.cpp:9712)
+        "mainctrlact": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "controller_main_actual_marker",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # ggMainGearStatus: the automatic gearbox (MaszynaCabinIndicators, Train.cpp:9248-9254)
+        "maingearstatus": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "diesel_main_gear_status",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # ggIgnitionKey: a diesel's ignition key (MaszynaCabinMainSwitch, Train.cpp:9256-9261)
+        "ignitionkey": {
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "ignition_key",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # the fine controller's position (mvControlled->AnPos, Train.cpp:12795)
+        "shuntmodepower": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "controller_shunt_mode_power",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # the heating generator's voltage (Train.cpp:12805-12812)
+        "heatingvoltage": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "heating_generator_voltage",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # the heating current (mvControlled->TotalCurrent, Train.cpp:12815)
+        "heatingcurrent": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "heating_current",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # ggEngineVoltage: the voltage of one motor (Train.cpp:9201-9225)
+        "evoltage": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "motor_voltage_gauge",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
+        # the controlled vehicle's ammeter 3 (fHCurrent[3], ShowCurrent(3))
+        "hvcurrent3": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinGauge,
+            "fixed_fields": {
+                "state_property": "current3",
+                "max_value": 1.0,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "target_mesh_path",
+        },
         # Train.cpp:12628 - scndpress: the feed pipe (mvOccupied->ScndPipePress)
         "scndpress": {
             "widget_class": CabinGauge,
@@ -1913,6 +2028,279 @@ static func _static_init() -> void:
             "mesh_path_field": "",
             "position_at_submodel": true,
         },
+        # btLampkaMainBreakerReady (MaszynaCabinMainSwitch, Train.cpp:9330)
+        "i-mainbreakerready": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_mainbreaker_ready" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaNapNastHam (MaszynaCabinIndicators, Train.cpp:9438)
+        "i-voltbrake": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_voltbrake" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaHamienie (MaszynaCabinIndicators, Train.cpp:9388-9410)
+        "i-braking": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_braking" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaBrakingOff (MaszynaCabinIndicators, Train.cpp:9408)
+        "i-brakingoff": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_braking_off" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaHamowanie1zes (MaszynaCabinIndicators, Train.cpp:9370-9385)
+        "i-braking-ezt": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_emu_braking" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaBoczniki (MaszynaCabinIndicators, Train.cpp:9359)
+        "i-scnd": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_shunt" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaBocznik1 (MaszynaCabinIndicators, Train.cpp:9360)
+        "i-scnd1": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_shunt1" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaBocznik2 (MaszynaCabinIndicators, Train.cpp:9361)
+        "i-scnd2": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_shunt2" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaBocznik3 (MaszynaCabinIndicators, Train.cpp:9362)
+        "i-scnd3": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_shunt3" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaBocznik4 (MaszynaCabinIndicators, Train.cpp:9363)
+        "i-scnd4": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_shunt4" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaGear1 (MaszynaCabinIndicators, Train.cpp:9366)
+        "i-gear1": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_gear1" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaGear2 (MaszynaCabinIndicators, Train.cpp:9367)
+        "i-gear2": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_gear2" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaHydroLockup: the torque converter locked up (Train.cpp:9368)
+        "i-hydrolockup": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "diesel_hydro_lockup" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaMotorBlowers (MaszynaCabinIndicators, Train.cpp:9481)
+        "i-motorblowers": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_motor_blowers" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaCoolingFans (MaszynaCabinIndicators, Train.cpp:9482)
+        "i-coolingfans": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_cooling_fans" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaMaxSila (MaszynaCabinIndicators, Train.cpp:9413)
+        "i-maxft": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_max_force" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaPrzekrMaxSila (MaszynaCabinIndicators, Train.cpp:9414)
+        "i-maxftt": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_max_force_exceeded" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaBezoporowa (MaszynaCabinIndicators, Train.cpp:9339)
+        "i-no_resistors": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_no_resistors" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaUkrotnienie (MaszynaCabinIndicators, Train.cpp:9343)
+        "i-train_controll": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_train_control" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaHamPosp (MaszynaCabinIndicators, Train.cpp:9344)
+        "i-brake_delay_r": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_brake_delay_r" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaCzuwakaSHP: either security lamp, blinking as they do (MaszynaCabinIndicators, Train.cpp:9326)
+        "i-security_aware_cabsignal": {
+            "widget_class": CabinSpotLight3D,
+            "fixed_fields": { "state_property": "indicators_security_aware_cabsignal", "blink_time": 0.2 },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[0]: universal0 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal0": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal0" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[1]: universal1 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal1": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal1" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[2]: universal2 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal2": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal2" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[3]: universal3 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal3": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal3" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[4]: universal4 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal4": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal4" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[5]: universal5 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal5": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal5" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[6]: universal6 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal6": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal6" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[7]: universal7 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal7": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal7" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[8]: universal8 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal8": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal8" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btUniversals[9]: universal9 past half its travel (MaszynaCabinIndicators, Train.cpp:9486-9490)
+        "i-universal9": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators_universal9" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaPrzekRoznPom: never lit by the original (Train.h), as i-comp_ovld
+        "i-diff_relay2": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators/diff_relay2_unimplemented" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaRezerwa: never lit by the original (Train.h), as i-comp_ovld
+        "i-reserve": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators/reserve_unimplemented" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
+        # btLampkaWentZaluzje: never lit by the original (Train.h), as i-comp_ovld
+        "i-vent_trim": {
+            "widget_class": CabinIndicator3D,
+            "fixed_fields": { "state_property": "indicators/vent_trim_unimplemented" },
+            "config_max_property": "",
+            "mesh_path_field": "",
+            "position_at_submodel": true,
+        },
         # Train.cpp:12070 - lit as i-mainbreaker, blinking while the line breaker is open and its
         # main circuit ready (btLampkaMainBreakerBlinkingIfReady, MaszynaCabinMainSwitch)
         "i-mainbreakerblinking": {
@@ -2675,6 +3063,482 @@ static func _static_init() -> void:
                 "monostable": true,
                 "command": "radio_volume_decrease",
                 "controller_mode": CabinButton.ControllerMode.On,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggBrakeProfileCtrl: G, P, R (MaszynaCabinBrakeProfile, Train.cpp:1055)
+        "brakeprofile_sw": {
+            "widget_class": CabinSwitch,
+            "fixed_fields": {
+                "switch_min_position": 0,
+                "switch_max_position": 2,
+                "state_property": "brake_profile_position",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggBrakeProfileG: G or P (MaszynaCabinBrakeProfile, Train.cpp:1059)
+        "brakeprofileg_sw": {
+            "widget_class": CabinSwitch,
+            "fixed_fields": {
+                "switch_min_position": 0,
+                "switch_max_position": 1,
+                "state_property": "brake_profile_cargo",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggBrakeProfileR: R or P (MaszynaCabinBrakeProfile, Train.cpp:1063)
+        "brakeprofiler_sw": {
+            "widget_class": CabinSwitch,
+            "fixed_fields": {
+                "switch_min_position": 0,
+                "switch_max_position": 1,
+                "state_property": "brake_profile_rapid",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggRadioVolumeSelector: the radio's volume in steps of 0.125 (Train.cpp:8525-8572, drivermouseinput.cpp:840)
+        "radiovolume_sw": {
+            "widget_class": CabinSwitch,
+            "fixed_fields": {
+                "switch_min_position": 0,
+                "switch_max_position": 8,
+                "command_increase": "radio_volume_increase",
+                "command_decrease": "radio_volume_decrease",
+                "state_property": "radio_volume_step",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+            "mmd_scale_multiplier": 0.125,
+        },
+        # ggAntiSlipButton (MaszynaCabinAntislip, Train.cpp:2225)
+        "antislip_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggSignallingButton: an EMU's braking signal (OnCommand_mubrakingindicatortoggle, Train.cpp:2577)
+        "signalling_sw": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "command": "brake_signalling",
+                "state_property": "brake_signalling",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggNextCurrentButton: the ammeters show the other unit while held (ShowNextCurrent, Train.cpp:1590) - no ammeter of the other unit yet
+        "nextcurrent_sw": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # the resistor fans forced on (RVentForceOn, OnCommand_coolingfanstoggle, Train.cpp:5177)
+        "coolingfans_sw": {
+            "target": CabinState.Target.CONTROLLED,
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "command": "resistor_fans_force",
+                "state_property": "resistor_fans_forced",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # uncoupling at the cab's end (MaszynaCabinOccupiedCouplerDisconnect, Train.cpp:8064)
+        "couplingdisconnect_sw": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # uncoupling at the other end (MaszynaCabinOccupiedCouplerDisconnect, Train.cpp:8096)
+        "couplingdisconnectback_sw": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[0] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle1_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_1",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[1] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle2_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_2",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[2] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle3_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_3",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[3] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle4_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_4",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[4] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle5_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_5",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[5] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle6_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_6",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[6] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle7_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_7",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[7] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle8_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_8",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[8] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle9_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_9",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[9] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle10_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_10",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[10] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle11_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_11",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterToggleButtons[11] (MaszynaCabinInverters, Train.cpp:7299)
+        "invertertoggle12_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "state_property": "inverter_allowed_12",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[0] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable1_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[1] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable2_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[2] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable3_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[3] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable4_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[4] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable5_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[5] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable6_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[6] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable7_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[7] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable8_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[8] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable9_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[9] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable10_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[10] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable11_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterEnableButtons[11] (MaszynaCabinInverters, Train.cpp:7221)
+        "inverterenable12_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[0] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable1_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[1] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable2_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[2] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable3_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[3] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable4_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[4] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable5_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[5] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable6_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[6] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable7_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[7] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable8_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[8] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable9_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[9] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable10_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[10] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable11_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggInverterDisableButtons[11] (MaszynaCabinInverters, Train.cpp:7260)
+        "inverterdisable12_bt": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": true,
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggCompressorLocalButton (CompressorAllowLocal, Train.cpp:4799)
+        "compressorlocal_sw": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "command": "compressor_allow_local",
+                "state_property": "compressor_allow_local",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggConverterLocalButton (ConverterAllowLocal, Train.cpp:4632)
+        "converterlocal_sw": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "command": "converter_allow_local",
+                "state_property": "converter_allow_local",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        # ggAutoSandButton: the automatic sanding allowed (OnCommand_autosandboxtoggle, Train.cpp:2306, 12001)
+        "autosandallow_sw": {
+            "widget_class": CabinButton,
+            "fixed_fields": {
+                "monostable": false,
+                "command": "sand_auto_allow",
+                "state_property": "sand_auto_allow",
             },
             "config_max_property": "",
             "mesh_path_field": "mesh_path",
