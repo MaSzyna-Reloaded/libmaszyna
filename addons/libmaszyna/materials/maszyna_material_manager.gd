@@ -95,8 +95,8 @@ class StreamedTextureFiles:
     var chain: DDSTextureLoader.MipChain = null
     var first_image: Image = null
 
-## The engine's class streaming a texture made at run time - only in Godot built with libreloaded's
-## godot-patches/0011-local-runtime-texture-streaming.patch, so it is made and set up by name
+## The engine's class streaming a texture made at run time - only in Godot built with
+## godot-reloaded's module reloaded_texture_streaming, so it is made and set up by name
 const STREAMED_TEXTURE_CLASS: StringName = &"RuntimeStreamedTexture2D"
 ## The engine's switch of texture streaming (Godot's own project setting)
 const TEXTURE_STREAMING_ENABLED_SETTING: StringName = &"rendering/textures/streaming/enabled"
