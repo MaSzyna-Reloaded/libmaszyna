@@ -118,6 +118,13 @@ func test_brake_cylinder_and_driver_valve_control_reservoir_gauges():
     assert_eq(limpipepress["mmd_scale_multiplier"], 0.1)
 
 
+func test_feed_pipe_gauge():
+    var scndpress:Dictionary = MmdSemanticCatalog.get_entry("scndpress")
+    assert_eq(scndpress["widget_class"], CabinGauge)
+    assert_eq(scndpress["fixed_fields"]["state_property"], "feed_pipe_pressure")
+    assert_eq(scndpress["mmd_scale_multiplier"], 0.1)
+
+
 func test_spring_brake_indicators_show_the_spring_braking_and_its_inverse():
     var active:Dictionary = MmdSemanticCatalog.get_entry("i-springbrakeactive")
     var inactive:Dictionary = MmdSemanticCatalog.get_entry("i-springbrakeinactive")
