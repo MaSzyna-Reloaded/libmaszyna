@@ -237,3 +237,41 @@ func test_every_operable_control_has_a_caption():
                 and not MmdCabControlCaptions.caption(StringName(label)):
             uncaptioned.append(label)
     assert_eq(uncaptioned, [] as Array[String])
+
+
+## Gauges and lamps the original binds straight to a value of a vehicle (Train.cpp:9329-9456,
+## 12584-12779): label -> [widget, state key, target, inverted]
+const STATE_BOUND_LABELS:Dictionary = {
+    "hvcurrent": [CabinGauge, "current0", CabinState.Target.CONTROLLED, false],
+    "i-dynamicbrake": [CabinIndicator3D, "dynamic_brake_active", CabinState.Target.CONTROLLED, false],
+    "cntrlpress": [CabinGauge, "current_collector_pantograph_tank_pressure", null, false],
+    "springbrakepress": [CabinGauge, "spring_brake_cylinder_pressure", null, false],
+    "epctrlvalue": [CabinGauge, "dcemued_ep_force", null, false],
+    "oiltemp": [CabinGauge, "oil_temperature", CabinState.Target.CONTROLLED, false],
+    "water1temp": [CabinGauge, "main_circuit_water_temperature", CabinState.Target.CONTROLLED, false],
+    "water2temp": [CabinGauge, "auxiliary_circuit_water_temperature", CabinState.Target.CONTROLLED, false],
+    "engageratio": [CabinGauge, "diesel_clutch_engagement", CabinState.Target.CONTROLLED, false],
+    "i-mainbreakeroff": [CabinIndicator3D, "indicators_mainbreaker_active", null, true],
+    "i-converter": [CabinIndicator3D, "power110_available", null, false],
+    "i-converteroff": [CabinIndicator3D, "power110_available", null, true],
+    "i-compressor": [CabinIndicator3D, "compressor_enabled", CabinState.Target.CONTROLLED, false],
+    "i-compressoroff": [CabinIndicator3D, "compressor_enabled", CabinState.Target.CONTROLLED, true],
+    "i-fuelpumpoff": [CabinIndicator3D, "fuel_pump_active", CabinState.Target.CONTROLLED, true],
+}
+
+
+func test_gauges_and_lamps_bound_to_a_vehicle_value():
+    for label:String in STATE_BOUND_LABELS:
+        var expected:Array = STATE_BOUND_LABELS[label]
+        var entry:Dictionary = MmdSemanticCatalog.get_entry(label)
+        assert_eq(entry.get("widget_class"), expected[0], label)
+        assert_eq(entry["fixed_fields"]["state_property"], expected[1], label)
+        assert_eq(entry.get("target"), expected[2], label)
+        assert_eq(entry["fixed_fields"].get("invert_value", false), expected[3], label)
+
+
+func test_manual_brake_lamp_lights_while_the_brake_is_applied():
+    var entry:Dictionary = MmdSemanticCatalog.get_entry("i-manual_brake")
+    assert_eq(entry["widget_class"], CabinIndicator3D)
+    assert_eq(entry["fixed_fields"]["state_property"], "brake_manual_position")
+    assert_eq(entry["fixed_fields"]["lit_condition"], CabinIndicator3D.LitCondition.POSITIVE)
