@@ -1,9 +1,10 @@
 extends MaszynaGutTest
 
-## MaszynaVehicleCatalogProvider: the vehicles of MaSzyna's index for the catalogue, of the kind
-## their category code says (a carriage by its series letter), a livery for each skin, a type of
-## vehicle for each model and texture group with a vehicle in each of its skins, the launcher's
-## search; and the MaSzyna data of a vehicle derived from the catalogue's name and livery
+## MaszynaVehicleCatalogProvider: the vehicles of MaSzyna's index for the catalogue, of the launcher's
+## category their category code says (a carriage by its series letter), named in its languages, a
+## livery for each skin, a type of vehicle for each model and texture group with a vehicle in each of
+## its skins, the launcher's search; and the MaSzyna data of a vehicle derived from the catalogue's
+## name and livery
 
 const GAME_DIR:String = "res://tests/fixtures/vehicles_bank"
 
@@ -19,24 +20,36 @@ func after_each() -> void:
     MaszynaGameDirectory.save_game_dir(_previous_game_dir)
 
 
-func _names(vehicles:Array[VehicleInfo]) -> Array[String]:
+## The index's vehicles of [param category], by name
+func _names(category:String) -> Array[String]:
     var names:Array[String] = []
-    for info:VehicleInfo in vehicles:
-        if info.vehicle_provider == MaszynaVehicleData.VEHICLE_PROVIDER:
+    for info:VehicleInfo in VehicleCatalogServer.vehicle_list():
+        if info.vehicle_provider == MaszynaVehicleData.VEHICLE_PROVIDER and info.category == category:
             names.append(info.vehicle)
     return names
 
 
-func test_the_index_vehicles_are_listed_by_their_kind_under_their_name() -> void:
-    assert_eq(_names(VehicleCatalogServer.vehicle_list(VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE)),
+func test_the_index_vehicles_are_listed_of_their_category_under_their_name() -> void:
+    assert_eq(_names("electric_locos"),
             ["dynamic/pkp/e186_v1/f140ms", "dynamic/pkp/e186_v1/p160dc"] as Array[String])
-    # the wagon's code "A" is none of the ones the catalogue maps
-    assert_eq(_names(VehicleCatalogServer.vehicle_list(VehicleInfo.VehicleCategory.OTHER)),
-            ["dynamic/test/wagon_v1/wagon"] as Array[String])
+    # the wagon's code "A" is a carriage of no series letter the catalogue knows
+    assert_eq(_names("carriages"), ["dynamic/test/wagon_v1/wagon"] as Array[String])
+
+
+func test_a_category_is_named_in_the_launchers_languages() -> void:
+    var locale:String = TranslationServer.get_locale()
+    var p160dc:VehicleInfo = VehicleCatalogServer.vehicle_list().filter(
+            func(info:VehicleInfo) -> bool: return info.vehicle.ends_with("p160dc"))[0]
+
+    TranslationServer.set_locale("pl")
+    assert_eq(p160dc.category_name(), "Lokomotywy elektryczne")
+    TranslationServer.set_locale("en")
+    assert_eq(p160dc.category_name(), "Electric locos")
+    TranslationServer.set_locale(locale)
 
 
 func test_a_livery_for_each_skin_of_the_index() -> void:
-    var p160dc:VehicleInfo = VehicleCatalogServer.vehicle_list(VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE).filter(
+    var p160dc:VehicleInfo = VehicleCatalogServer.vehicle_list().filter(
             func(info:VehicleInfo) -> bool: return info.vehicle.ends_with("p160dc"))[0]
     var names:Array[String] = []
     for livery:VehicleLivery in VehicleCatalogServer.livery_list(p160dc):
@@ -45,15 +58,15 @@ func test_a_livery_for_each_skin_of_the_index() -> void:
     assert_eq(names, ["146_226-6", "480_002-9"] as Array[String])
 
 
-func test_a_carriage_is_of_the_kind_of_its_series_letter() -> void:
+func test_a_carriage_is_of_the_category_of_its_series_letter() -> void:
     var carriage:MaszynaVehiclesBank.Vehicle = MaszynaVehiclesBank.Vehicle.new("/dynamic/test", "wagon")
-    var kinds:Dictionary[String, VehicleInfo.VehicleCategory] = {
-        "B": VehicleInfo.VehicleCategory.PASSENGER_CAR,
-        "*": VehicleInfo.VehicleCategory.PASSENGER_CAR,
-        "E": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-        "Z": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-        "X": VehicleInfo.VehicleCategory.SPECIAL,
-        "A": VehicleInfo.VehicleCategory.OTHER,
+    var kinds:Dictionary[String, String] = {
+        "B": "passenger_cars",
+        "*": "passenger_cars",
+        "E": "freight_cars",
+        "Z": "freight_cars",
+        "X": "special_cars",
+        "A": "carriages",
     }
     for code:String in kinds:
         carriage.category_code = code
@@ -74,10 +87,11 @@ func test_the_maszyna_data_of_a_vehicle_is_its_name_and_livery() -> void:
 
 
 ## The index's types of vehicle of [param category] as "<model> <groups>: <vehicle names>"
-func _classes(category:VehicleInfo.VehicleCategory) -> Array[String]:
+func _classes(category:String) -> Array[String]:
     var classes:Array[String] = []
-    for vehicle_class:VehicleClass in VehicleCatalogServer.class_list(category):
-        if not vehicle_class.vehicle_provider == MaszynaVehicleData.VEHICLE_PROVIDER:
+    for vehicle_class:VehicleClass in VehicleCatalogServer.class_list():
+        if not vehicle_class.vehicle_provider == MaszynaVehicleData.VEHICLE_PROVIDER \
+                or not vehicle_class.category == category:
             continue
         var names:PackedStringArray = []
         for vehicle:VehicleData in vehicle_class.vehicles:
@@ -90,7 +104,7 @@ func _classes(category:VehicleInfo.VehicleCategory) -> Array[String]:
 func test_a_type_for_each_model_and_texture_group_named_as_its_first_line_writes_them() -> void:
     # p160dc's first line writes it "P160DC", its second "p160dc"; a skin of a description is named
     # after it
-    assert_eq(_classes(VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE), [
+    assert_eq(_classes("electric_locos"), [
             "f140ms E186: E186_240",
             "f140ms E186B: Siemens ą",
             "P160DC E186: 146-226,480_002-9",
@@ -98,7 +112,7 @@ func test_a_type_for_each_model_and_texture_group_named_as_its_first_line_writes
 
 
 func test_a_types_vehicle_is_maszynas_vehicle_in_its_skin() -> void:
-    var p160dc:VehicleClass = VehicleCatalogServer.class_list(VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE).filter(
+    var p160dc:VehicleClass = VehicleCatalogServer.class_list().filter(
             func(vehicle_class:VehicleClass) -> bool: return vehicle_class.manufacturer_designation == "P160DC")[0]
     var vehicle:MaszynaVehicleData = p160dc.vehicles[1] as MaszynaVehicleData
 
@@ -108,8 +122,9 @@ func test_a_types_vehicle_is_maszynas_vehicle_in_its_skin() -> void:
 
 func test_the_search_is_the_launchers_on_the_vehicles_skins() -> void:
     var vehicles:Array[VehicleData] = []
-    for vehicle_class:VehicleClass in VehicleCatalogServer.class_list(VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE):
-        vehicles.append_array(vehicle_class.vehicles)
+    for vehicle_class:VehicleClass in VehicleCatalogServer.class_list():
+        if vehicle_class.category == "electric_locos":
+            vehicles.append_array(vehicle_class.vehicles)
     var unlisted:MaszynaVehicleData = MaszynaVehicleData.new()
     unlisted.vehicle = "dynamic/pkp/e186_v1/p160dc"
     unlisted.skin = "no_such_skin"

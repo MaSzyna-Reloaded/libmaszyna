@@ -15,45 +15,114 @@ class_name MaszynaVehicleCatalogProvider
 ## group, of whatever directory, are of one type; the player's search is the launcher's
 ## (MaszynaVehiclesBank.parse_search()).
 ##
-## A vehicle's kind is its index's category code (MaszynaVehiclesBank) - operator, 2026-10-19: a
-## carriage, which the launcher does not tell apart, by its series letter; any other code is OTHER.
-## People and animals are no rolling stock and are not listed.
+## A vehicle's category is the launcher's, by its index's category code (MaszynaVehiclesBank), named
+## in the languages of the original's own (CATEGORY_NAMES) - a carriage, which the launcher does not
+## tell apart, by its series letter (operator, 2026-10-19), and one of no known letter is a carriage.
 
-## The index's categories that are no rolling stock
-const UNLISTED_CATEGORIES:Array[MaszynaVehiclesBank.Category] = [
-    MaszynaVehiclesBank.Category.PEOPLE,
-    MaszynaVehiclesBank.Category.ANIMALS,
-]
-const CATEGORIES:Dictionary[MaszynaVehiclesBank.Category, VehicleInfo.VehicleCategory] = {
-    MaszynaVehiclesBank.Category.ELECTRIC_LOCOS: VehicleInfo.VehicleCategory.ELECTRIC_LOCOMOTIVE,
-    MaszynaVehiclesBank.Category.DIESEL_LOCOS: VehicleInfo.VehicleCategory.DIESEL_LOCOMOTIVE,
-    MaszynaVehiclesBank.Category.STEAM_LOCOS: VehicleInfo.VehicleCategory.STEAM_LOCOMOTIVE,
-    MaszynaVehiclesBank.Category.EMU: VehicleInfo.VehicleCategory.MULTIPLE_UNIT,
-    MaszynaVehiclesBank.Category.RAILCARS: VehicleInfo.VehicleCategory.RAILCAR,
-    MaszynaVehiclesBank.Category.TRAMS: VehicleInfo.VehicleCategory.TRAM,
-    MaszynaVehiclesBank.Category.DRAISINES: VehicleInfo.VehicleCategory.DRAISINE,
-    MaszynaVehiclesBank.Category.UTILITY: VehicleInfo.VehicleCategory.UTILITY_VEHICLE,
-    MaszynaVehiclesBank.Category.TRUCKS: VehicleInfo.VehicleCategory.ROAD_TRUCK,
-    MaszynaVehiclesBank.Category.BUSES: VehicleInfo.VehicleCategory.ROAD_BUS,
-    MaszynaVehiclesBank.Category.CARS: VehicleInfo.VehicleCategory.ROAD_CAR,
+## The catalogue's category of each of the index's (VehicleInfo.category)
+const CATEGORIES:Dictionary[MaszynaVehiclesBank.Category, String] = {
+    MaszynaVehiclesBank.Category.ELECTRIC_LOCOS: "electric_locos",
+    MaszynaVehiclesBank.Category.DIESEL_LOCOS: "diesel_locos",
+    MaszynaVehiclesBank.Category.STEAM_LOCOS: "steam_locos",
+    MaszynaVehiclesBank.Category.RAILCARS: "railcars",
+    MaszynaVehiclesBank.Category.EMU: "emu",
+    MaszynaVehiclesBank.Category.UTILITY: "utility",
+    MaszynaVehiclesBank.Category.DRAISINES: "draisines",
+    MaszynaVehiclesBank.Category.TRAMS: "trams",
+    MaszynaVehiclesBank.Category.CARRIAGES: "carriages",
+    MaszynaVehiclesBank.Category.TRUCKS: "trucks",
+    MaszynaVehiclesBank.Category.BUSES: "buses",
+    MaszynaVehiclesBank.Category.CARS: "cars",
+    MaszynaVehiclesBank.Category.PEOPLE: "people",
+    MaszynaVehiclesBank.Category.ANIMALS: "animals",
+    MaszynaVehiclesBank.Category.UNKNOWN: "unknown",
 }
-## The carriages' series letters, and "*" the index gives carriages of mixed classes
-const CARRIAGE_CATEGORIES:Dictionary[String, VehicleInfo.VehicleCategory] = {
-    "B": VehicleInfo.VehicleCategory.PASSENGER_CAR,
-    "W": VehicleInfo.VehicleCategory.PASSENGER_CAR,
-    "*": VehicleInfo.VehicleCategory.PASSENGER_CAR,
-    "E": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "Z": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "S": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "F": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "U": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "R": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "G": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "T": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "L": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "I": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "H": VehicleInfo.VehicleCategory.FREIGHT_CAR,
-    "X": VehicleInfo.VehicleCategory.SPECIAL,
+## The carriages' categories by series letter, and "*" the index gives carriages of mixed classes
+const CARRIAGE_CATEGORIES:Dictionary[String, String] = {
+    "B": "passenger_cars",
+    "W": "passenger_cars",
+    "*": "passenger_cars",
+    "E": "freight_cars",
+    "Z": "freight_cars",
+    "S": "freight_cars",
+    "F": "freight_cars",
+    "U": "freight_cars",
+    "R": "freight_cars",
+    "G": "freight_cars",
+    "T": "freight_cars",
+    "L": "freight_cars",
+    "I": "freight_cars",
+    "H": "freight_cars",
+    "X": "special_cars",
+}
+## The categories of vehicles that run on roads
+const ROAD_CATEGORIES:PackedStringArray = ["trucks", "buses", "cars"]
+## The names of the categories by language code, in the order the launcher lists them - the
+## carriages split where it lists them
+const CATEGORY_NAMES:Dictionary[String, Dictionary] = {
+    "electric_locos": {
+        "en": "Electric locos", "pl": "Lokomotywy elektryczne", "cz": "Elektrické lokomotivy",
+        "hu": "Villamosmozdonyok", "zh": "电力机车",
+    },
+    "diesel_locos": {
+        "en": "Diesel locos", "pl": "Lokomotywy spalinowe", "cz": "Motorové lokomotivy",
+        "hu": "Dízelmozdonyok", "zh": "内燃机车",
+    },
+    "steam_locos": {
+        "en": "Steam locos", "pl": "Parowozy", "cz": "Parní lokomotivy", "hu": "Gőzmozdonyok",
+        "zh": "蒸汽机车",
+    },
+    "railcars": {
+        "en": "Railcars", "pl": "Wagony silnikowe", "cz": "Motorové vozy", "hu": "Motorkocsik",
+        "zh": "轨道车",
+    },
+    "emu": {
+        "en": "EMU", "pl": "Elektryczne zespoły trakcyjne", "cz": "Elektrické jednotky",
+        "hu": "Villamos motorvonatok", "zh": "电动车组",
+    },
+    "utility": {
+        "en": "Utility", "pl": "Pojazdy specjalne", "cz": "Speciální vozidla",
+        "hu": "Különleges járművek", "zh": "工程车辆",
+    },
+    "draisines": {
+        "en": "Draisines", "pl": "Drezyny", "cz": "Drezíny", "hu": "Hajtányok", "zh": "轨道巡检车",
+    },
+    "trams": {
+        "en": "Trams", "pl": "Tramwaje", "cz": "Tramvaje", "hu": "Villamosok", "zh": "有轨电车",
+    },
+    "passenger_cars": {
+        "en": "Passenger cars", "pl": "Wagony osobowe", "cz": "Osobní vozy", "hu": "Személykocsik",
+        "zh": "客车",
+    },
+    "freight_cars": {
+        "en": "Freight cars", "pl": "Wagony towarowe", "cz": "Nákladní vozy", "hu": "Teherkocsik",
+        "zh": "货车",
+    },
+    "special_cars": {
+        "en": "Special cars", "pl": "Wagony specjalne", "cz": "Speciální vozy",
+        "hu": "Különleges kocsik", "zh": "特种车厢",
+    },
+    "carriages": {
+        "en": "Carriages", "pl": "Wagony", "cz": "Vozy", "hu": "Kocsik", "zh": "车厢",
+    },
+    "trucks": {
+        "en": "Trucks", "pl": "Ciężarówki", "cz": "Nákladní auta", "hu": "Teherautók", "zh": "卡车",
+    },
+    "buses": {
+        "en": "Buses", "pl": "Autobusy", "cz": "Autobusy", "hu": "Buszok", "zh": "公共汽车",
+    },
+    "cars": {
+        "en": "Cars", "pl": "Samochody", "cz": "Automobily", "hu": "Személyautók", "zh": "汽车",
+    },
+    "people": {
+        "en": "People", "pl": "Ludzie", "cz": "Lidé", "hu": "Emberek", "zh": "行人",
+    },
+    "animals": {
+        "en": "Animals", "pl": "Zwierzęta", "cz": "Zvířata", "hu": "Állatok", "zh": "动物",
+    },
+    "unknown": {
+        "en": "Unknown", "pl": "Nieznane", "cz": "Neznámé", "hu": "Ismeretlen", "zh": "未知",
+    },
 }
 
 
@@ -72,41 +141,39 @@ func _exit_tree() -> void:
     GameDataServer.data_reload_requested.disconnect(read_vehicles)
 
 
-## The index read from the game directory again; people and animals are left out
+## The index read from the game directory again
 func read_vehicles() -> void:
     _vehicles.clear()
     for vehicle:MaszynaVehiclesBank.Vehicle in MaszynaVehiclesBank.scan(MaszynaGameDirectory.get_game_dir()):
-        if not vehicle.category in UNLISTED_CATEGORIES:
-            _vehicles[vehicle.data_path.trim_prefix("/").path_join(vehicle.file_name)] = vehicle
+        _vehicles[vehicle.data_path.trim_prefix("/").path_join(vehicle.file_name)] = vehicle
 
 
-func vehicle_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleInfo]:
+func vehicle_list() -> Array[VehicleInfo]:
     var vehicles:Array[VehicleInfo] = []
     for vehicle_name:String in _vehicles:
         var vehicle:MaszynaVehiclesBank.Vehicle = _vehicles[vehicle_name]
-        if not category_of(vehicle) == category:
-            continue
         var info:VehicleInfo = VehicleInfo.new()
         info.vehicle_provider = MaszynaVehicleData.VEHICLE_PROVIDER
         info.vehicle = vehicle_name
         info.title = vehicle.file_name
-        info.category = category
+        info.category = category_of(vehicle)
+        info.category_lang.assign(CATEGORY_NAMES[info.category])
         vehicles.append(info)
     return vehicles
 
 
-## The types of vehicle of [param category]: a type for each model and texture group of the index's
-## skin lines, in the order of the vehicles and their skins, with a vehicle in each of its skins,
-## named after the skin's description - or the skin, without one
-func class_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
+## A type for each model and texture group of the index's skin lines, by category in the launcher's
+## order (CATEGORY_NAMES), then in the order of the vehicles and their skins, with a vehicle in each
+## of its skins, named after the skin's description - or the skin, without one
+func class_list() -> Array[VehicleClass]:
     var classes:Dictionary[String, VehicleClass] = {}
     for vehicle_name:String in _vehicles:
         var indexed:MaszynaVehiclesBank.Vehicle = _vehicles[vehicle_name]
-        if not category_of(indexed) == category:
-            continue
+        var category:String = category_of(indexed)
         for skin:MaszynaVehiclesBank.SkinSet in indexed.skins:
-            # a skin line's separator, which neither the model nor the group holds
-            var key:String = indexed.model_name + "," + skin.group
+            # a skin line's separator, which neither the model nor the group holds; a model of
+            # several categories is a type of each
+            var key:String = ",".join([category, indexed.model_name, skin.group])
             if not classes.has(key):
                 var vehicle_class:VehicleClass = VehicleClass.new()
                 vehicle_class.vehicle_provider = MaszynaVehicleData.VEHICLE_PROVIDER
@@ -114,6 +181,7 @@ func class_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
                 if skin.group:
                     vehicle_class.designations = [skin.group]
                 vehicle_class.category = category
+                vehicle_class.category_lang.assign(CATEGORY_NAMES[category])
                 classes[key] = vehicle_class
             var vehicle:MaszynaVehicleData = MaszynaVehicleData.new()
             vehicle.vehicle = vehicle_name
@@ -121,7 +189,9 @@ func class_list(category:VehicleInfo.VehicleCategory) -> Array[VehicleClass]:
             vehicle.name = skin.title if skin.title else skin.name
             classes[key].vehicles.append(vehicle)
     var listed:Array[VehicleClass] = []
-    listed.assign(classes.values())
+    for category:String in CATEGORY_NAMES:
+        listed.append_array(classes.values().filter(
+                func(vehicle_class:VehicleClass) -> bool: return vehicle_class.category == category))
     return listed
 
 
@@ -197,8 +267,7 @@ func vehicle_get_data(vehicle:RID) -> VehicleData:
     return MaszynaVehicleSystem.vehicle_get_dynamic(vehicle)
 
 
-## The catalogue's kind of a vehicle of the index
-static func category_of(vehicle:MaszynaVehiclesBank.Vehicle) -> VehicleInfo.VehicleCategory:
-    if vehicle.category in CATEGORIES:
-        return CATEGORIES[vehicle.category]
-    return CARRIAGE_CATEGORIES.get(vehicle.category_code, VehicleInfo.VehicleCategory.OTHER)
+## The catalogue's category of a vehicle of the index: a carriage's by its series letter or "*"
+## (CARRIAGE_CATEGORIES) - the launcher's "*" is no carriage - else the index's (CATEGORIES)
+static func category_of(vehicle:MaszynaVehiclesBank.Vehicle) -> String:
+    return CARRIAGE_CATEGORIES.get(vehicle.category_code, CATEGORIES[vehicle.category])
