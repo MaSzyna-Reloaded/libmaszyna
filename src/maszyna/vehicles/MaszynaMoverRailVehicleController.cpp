@@ -527,6 +527,18 @@ namespace godot {
         return mover != nullptr ? mover->Couplers[MaszynaMoverCoupling::end_to_mover(p_end)].adapter_height : 0.0;
     }
 
+    bool MaszynaMoverRailVehicleController::get_end_signals_enabled(const CouplerEnd p_end) const {
+        return mover != nullptr &&
+               Maszyna::TestFlag(
+                       mover->iLights[MaszynaMoverCoupling::end_to_mover(p_end)], Maszyna::light::rearendsignals);
+    }
+
+    void MaszynaMoverRailVehicleController::end_signals(const CouplerEnd p_end, const bool p_enabled) {
+        ASSERT_MOVER(mover);
+        int &lights = mover->iLights[MaszynaMoverCoupling::end_to_mover(p_end)];
+        lights = p_enabled ? lights | Maszyna::light::rearendsignals : lights & ~Maszyna::light::rearendsignals;
+    }
+
     bool MaszynaMoverRailVehicleController::is_coupled(const CouplerEnd p_end) const {
         return mover != nullptr && mover->Couplers[MaszynaMoverCoupling::end_to_mover(p_end)].Connected != nullptr;
     }

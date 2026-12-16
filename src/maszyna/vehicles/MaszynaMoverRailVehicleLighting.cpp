@@ -434,6 +434,21 @@ namespace godot {
         return false;
     }
 
+    // Original engine: TTrain::OnCommand_redmarkerstoggle (Train.cpp:6317) - both markers of the end
+    // put out when both are lit, otherwise both lit
+    void MaszynaMoverRailVehicleLighting::redmarkers_toggle(const RailVehicleController::CouplerEnd p_end) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        const int end = static_cast<int>(
+                light_end_map.at(p_end == RailVehicleController::COUPLER_END_FRONT ? LIGHT_END_FRONT : LIGHT_END_REAR));
+        const int markers = Maszyna::light::redmarker_left | Maszyna::light::redmarker_right;
+        if (Maszyna::TestFlag(mover->iLights[end], markers)) {
+            mover->iLights[end] &= ~markers;
+        } else {
+            mover->iLights[end] |= markers;
+        }
+    }
+
     namespace {
         struct LightSwitchMask {
                 const char *suffix;

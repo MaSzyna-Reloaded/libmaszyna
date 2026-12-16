@@ -96,6 +96,7 @@ namespace godot {
             void light(const String &p_light, bool p_enabled) override;
             bool light_is_enabled(const String &p_light) const override;
             void light_switch(const String &p_light, bool p_enabled) override;
+            void redmarkers_toggle(RailVehicleController::CouplerEnd p_end) override;
             bool get_any_light_enabled() const override;
 
         private:
