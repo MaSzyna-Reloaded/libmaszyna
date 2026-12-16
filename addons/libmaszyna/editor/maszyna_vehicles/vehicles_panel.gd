@@ -38,17 +38,16 @@ func _exit_tree() -> void:
 func load_vehicles() -> void:
     _vehicles.clear()
     _skins.clear()
-    for category:VehicleInfo.VehicleCategory in VehicleInfo.VehicleCategory.values():
-        for info:VehicleInfo in VehicleCatalogServer.vehicle_list(category):
-            if not info.vehicle_provider == MaszynaVehicleData.VEHICLE_PROVIDER:
-                continue
-            _vehicles.append(info)
-            var skins:PackedStringArray = []
-            for livery:VehicleLivery in VehicleCatalogServer.livery_list(info):
-                # a player's livery is not drawn yet
-                if not livery.base:
-                    skins.append(livery.name)
-            _skins[info.vehicle] = skins
+    for info:VehicleInfo in VehicleCatalogServer.vehicle_list():
+        if not info.vehicle_provider == MaszynaVehicleData.VEHICLE_PROVIDER:
+            continue
+        _vehicles.append(info)
+        var skins:PackedStringArray = []
+        for livery:VehicleLivery in VehicleCatalogServer.livery_list(info):
+            # a player's livery is not drawn yet
+            if not livery.base:
+                skins.append(livery.name)
+        _skins[info.vehicle] = skins
     _vehicles.sort_custom(func(a:VehicleInfo, b:VehicleInfo) -> bool: return a.vehicle < b.vehicle)
     search_vehicles()
 
