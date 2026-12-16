@@ -295,6 +295,16 @@ func _build(vehicle:RID, record:Vehicle) -> void:
             geometries.append(geometry.duplicate() as RailVehiclePantograph)
         pantographs.pantographs = geometries
         pantographs.apply_config()
+    # what each end can show the end of a train with, as its model has it: red markers, plates
+    var lighting:RailVehicleLighting = VehicleServer.vehicle_component_get(
+            vehicle, VehicleComponentType.COMPONENT_LIGHTING) as RailVehicleLighting
+    if lighting and mmd_data.redmarkers_fitted:
+        lighting.front_redmarkers_fitted = mmd_data.redmarkers_fitted[RailVehicleController.COUPLER_END_FRONT]
+        lighting.rear_redmarkers_fitted = mmd_data.redmarkers_fitted[RailVehicleController.COUPLER_END_REAR]
+    var rail_controller:RailVehicleController = VehicleServer.vehicle_get_controller(vehicle) as RailVehicleController
+    if rail_controller and mmd_data.end_signals_fitted:
+        rail_controller.front_end_signals_fitted = mmd_data.end_signals_fitted[RailVehicleController.COUPLER_END_FRONT]
+        rail_controller.rear_end_signals_fitted = mmd_data.end_signals_fitted[RailVehicleController.COUPLER_END_REAR]
     # the adapter it hands a neighbour of another coupler type, the original's own without one
     if mmd_data.coupler_adapter:
         var controller:RailVehicleController = VehicleServer.vehicle_get_controller(vehicle) as RailVehicleController

@@ -71,7 +71,7 @@
 		</member>
 	</members>
 	<constants>
-		<constant name="FORMAT_VERSION" value="20261111">
+		<constant name="FORMAT_VERSION" value="20261115">
 			Version of the serialized E3D model cache format.
 		</constant>
 	</constants>

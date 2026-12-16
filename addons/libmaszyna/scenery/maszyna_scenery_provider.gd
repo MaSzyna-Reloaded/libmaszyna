@@ -380,7 +380,8 @@ func instantiate_content(root:SceneryContentNode, compiled:CompiledScenery, trac
 ## The scenery's trainsets, their drivers thinking as the original's (DRIVER_IMPLEMENTATION)
 func instantiate_vehicles(root:SceneryContentNode, compiled:CompiledScenery) -> void:
     _describe_trainsets(root, compiled.trainsets)
-    await SceneryServer.instantiate_trainsets(root, compiled.trainsets, DRIVER_IMPLEMENTATION, _give_timetable)
+    await SceneryServer.instantiate_trainsets(root, compiled.trainsets, DRIVER_IMPLEMENTATION,
+            _trainset_placed.bind(root))
 
 
 ## A trainset's mission and whether the scenario offers it to the player, which only the .scn's
@@ -400,10 +401,23 @@ static func _describe_trainsets(root:SceneryContentNode, trainsets:Array[Trainse
 
 
 ## endtrainset (simulationstateserializer.cpp:839-848): the trainset's driver gets its timetable and
-## the velocity it starts with
-static func _give_timetable(trainset_data:TrainsetData, driver:RID) -> void:
-    if trainset_data.timetable:
+## the velocity it starts with. A trainset with no coupling after its last vehicle - as the load
+## arranges it (root's trainset_override, the player's choice in the starter), else as declared - has
+## that vehicle's trailing end signalled: plates without a driver, Pc5 with one - its red markers,
+## or plates on an engine with no direction set - which the driver puts right as it starts
+## (RaLightsSet(-1, ...), simulationstateserializer.cpp:1411-1418)
+static func _trainset_placed(trainset_data:TrainsetData, trainset:RID, driver:RID, root:SceneryContentNode) -> void:
+    if driver.is_valid() and trainset_data.timetable:
         DriverServer.driver_send_command(driver, TIMETABLE_ORDER + trainset_data.timetable, trainset_data.velocity, 0.0)
+    var last_member:TrainsetMemberData = trainset_data.get_arranged_members(root.trainset_override).back()
+    if not last_member.coupling_mode == RailVehicleController.COUPLING_MODE_NONE:
+        return
+    var last:RID = RailVehicleServer.trainset_get_vehicles(trainset).back()
+    var trailing:RailVehicleController.CouplerEnd = (RailVehicleController.COUPLER_END_FRONT
+            if RailVehicleServer.trainset_vehicle_get_direction(last) == TrackServer.DIRECTION_REVERSED
+            else RailVehicleController.COUPLER_END_REAR)
+    MaszynaDriverLights.set_end(last, trailing, MaszynaDriverLights.end_of_train(last, trailing, MaszynaDriverLights.PC5)
+            if driver.is_valid() else MaszynaDriverLights.REAR_END_SIGNALS)
 
 
 ## Registers the terrain chunks with MaszynaSceneryChunkRenderingServer; they are rendered, and their

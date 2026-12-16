@@ -32,11 +32,11 @@ const ROLLING_AXLES_FIRST:int = 49
 const ROLLING_AXLES_LAST:int = 57
 
 ## Raised whenever read_mmd_data() changes what it puts into the data - the files' mtimes the
-## cache of it is kept by (MaszynaVehicleMmdManager) cannot see it. 37: the destination sign; 36: the model's description alone,
+## cache of it is kept by (MaszynaVehicleMmdManager) cannot see it. 39: the red markers and plates of each end; 37: the destination sign; 36: the model's description alone,
 ## the slider's height from its vertices; 35: the pantographs' geometry; 34: RoadVehicleAppearance of a road vehicle; 33: MaszynaRailVehicleAppearance;
 ## 32: the cabins the MMD defines; 31: coupleradapter:; 30: pantfactors:, a pantograph needs only its
 ## slider; 29: pendulums; 28: doors and door steps; 27: rolling wheels by the axle arrangement
-const MMD_DATA_FORMAT_VERSION:int = 37
+const MMD_DATA_FORMAT_VERSION:int = 39
 
 ## Every MaSzyna-authored piece of a vehicle (exterior, low-poly interior, passengers, cab) lives in
 ## one vehicle-local frame where +Z is the direction of travel: the original draws all of them under
@@ -46,6 +46,13 @@ const MMD_DATA_FORMAT_VERSION:int = 37
 const MASZYNA_VEHICLE_FRAME:Transform3D = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 ## A submodel's light threshold of a submodel never lit (`SelfIllum: false`, Model3d.cpp:343-351)
 const NEVER_LIT:float = -1.0
+## The submodels an end shows the end of a train with: the red markers and the plates of the front
+## and of the rear end, each as a button shown _on or _off (TButton::Init(), DynObj.cpp:2400-2407)
+const FRONT_RED_MARKER_SUBMODELS:PackedStringArray = ["endsignal12", "endsignal13", "endsignals1"]
+const REAR_RED_MARKER_SUBMODELS:PackedStringArray = ["endsignal22", "endsignal23", "endsignals2"]
+const FRONT_END_SIGNAL_SUBMODELS:PackedStringArray = ["endtab1"]
+const REAR_END_SIGNAL_SUBMODELS:PackedStringArray = ["endtab2"]
+const BUTTON_SUFFIXES:PackedStringArray = ["_on", "_off"]
 
 
 ## Reads what the vehicle's MMD says it is built from. This is the expensive half - every call
@@ -116,6 +123,14 @@ static func read_mmd_data(
                     abs_mmd_path, parameters, normalized_data_path)
             mmd_data.destination_sign["submodel"] = sign.resource_name
             mmd_data.destination_sign["lit"] = not sign.lights_on_threshold == NEVER_LIT
+        # what each end can show the end of a train with - the red markers and plates its model has
+        # (iInventory, DynObj.cpp:2421-2428)
+        var end_names:Dictionary[String, MaszynaE3DSubModel] = {}
+        _index_submodels(model.submodels, end_names)
+        mmd_data.redmarkers_fitted = [
+            _has_button(end_names, FRONT_RED_MARKER_SUBMODELS), _has_button(end_names, REAR_RED_MARKER_SUBMODELS)]
+        mmd_data.end_signals_fitted = [
+            _has_button(end_names, FRONT_END_SIGNAL_SUBMODELS), _has_button(end_names, REAR_END_SIGNAL_SUBMODELS)]
     if model and road_appearance:
         var names:Dictionary[String, MaszynaE3DSubModel] = {}
         _index_submodels(model.submodels, names)
@@ -382,6 +397,15 @@ static func apply_wiper_count(vehicle:RID, appearance:MaszynaRailVehicleAppearan
     if wipers:
         wipers.wiper_count = appearance.wiper_arms.size() / WIPER_ELEMENT_SUFFIXES.size()
         wipers.apply_config()
+
+
+## Whether a model has any of the buttons `submodels` names (TButton::Active())
+static func _has_button(names:Dictionary[String, MaszynaE3DSubModel], submodels:PackedStringArray) -> bool:
+    for submodel:String in submodels:
+        for suffix:String in BUTTON_SUFFIXES:
+            if names.has(submodel + suffix):
+                return true
+    return false
 
 
 static func _find_submodel(names:Dictionary[String, MaszynaE3DSubModel], candidates:Array[String]) -> String:

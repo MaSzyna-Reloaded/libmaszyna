@@ -140,8 +140,9 @@ Each needs a catalog entry and, where missing, a vehicle command (with its `type
   mode (`PantEPValveStart`). Remove it once every cab has a way to the master valve.
 * Light presets: `SetLights` runs on a preset change only - the original also runs it on cab
   (de)activation, battery and direction changes (Train.cpp:2924-3137, `2440`, `2463` when
-  `LightsPosNo > 0`). The model's lamp inventory (iInventory) is not known, so a rear end that
-  could show red markers or plates shows the markers (DynObj.cpp:7367).
+  `LightsPosNo > 0`). It walks the Movers of the vehicles joined by control and does not read
+  their RailVehicleLighting's end signal kinds (iInventory), so a rear end that could show red
+  markers or plates shows the markers (DynObj.cpp:7367); the AI driver and the load do read them.
 * `headlights_dimmed` is state only - nothing renders a headlight beam to dim.
 * Distance counter: the double-press start (FIZ `DCMB`/`DCDPP`, not in the vendored Mover), the
   switch-off after the train's length and its sound (Train.cpp:10153).

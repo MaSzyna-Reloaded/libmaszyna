@@ -61,6 +61,10 @@ namespace godot {
                     int64_t coupler_state = -1;
                     TypedDictionary<String, bool> lights;
                     bool headlights_dimmed = false;
+                    /* The end signal plate submodels the model has (TButton::Init(), DynObj.cpp:2406),
+                     * and each end's plates as last shown: 1 up, 0 down, -1 for not yet */
+                    HashSet<String> end_tab_submodels;
+                    int end_tab_states[2] = {-1, -1};
                     /* The level of each low-poly cab's light (cabin_set_light_level()), and the
                      * self-illumination the cab is drawn with, following it */
                     double cab_light_levels[LOW_POLY_CABS.size()] = {};
