@@ -634,11 +634,32 @@ namespace godot {
         RailVehicleBrake::_register_commands();
         register_command(
                 EP_BRAKE_BLENDING_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleBrake::ep_brake_blending));
+        register_command(BRAKE_DELAY_SET_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleBrake::brake_delay_set));
+        register_command(BRAKE_SIGNALLING_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleBrake::brake_signalling));
     }
 
     void MaszynaMoverRailVehicleBrake::_unregister_commands() {
         RailVehicleBrake::_unregister_commands();
         unregister_command(EP_BRAKE_BLENDING_COMMAND);
+        unregister_command(BRAKE_DELAY_SET_COMMAND);
+        unregister_command(BRAKE_SIGNALLING_COMMAND);
+    }
+
+    // set_train_brake_speed() (Train.cpp:1046): BrakeDelaySwitch() takes only a setting the brake has
+    bool MaszynaMoverRailVehicleBrake::brake_delay_set(const int p_setting) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER_BRAKE(mover, false);
+        return mover->BrakeDelaySwitch(p_setting);
+    }
+
+    // OnCommand_mubrakingindicatortoggle (Train.cpp:2577): only an EMU has the braking signal
+    bool MaszynaMoverRailVehicleBrake::brake_signalling(const bool p_enabled) {
+        TMoverParameters *mover = get_mover();
+        if (mover == nullptr || mover->TrainType != Maszyna::dt_EZT) {
+            return false;
+        }
+        mover->Signalling = p_enabled;
+        return true;
     }
 
     // Original engine: the EP share of the ED/EP blending, which the driven vehicle wrote into every
@@ -854,6 +875,11 @@ namespace godot {
         // Train.cpp:8677-8678
         p_state["brake_control_pipe_pressure"] = mover->CntrlPipePress;
         p_state["brake_reservoir_pressure"] = mover->Hamulec ? mover->Hamulec->GetBRP() : 0.0;
+        // the distributor's state bits (GetBrakeStatus()) - bit 1 the second braking stage,
+        // i-brake_delay_r (Train.cpp:9344)
+        p_state["brake_status"] = mover->Hamulec ? mover->Hamulec->GetBrakeStatus() : 0;
+        // an EMU's braking signal of the last car (Signalling, Train.cpp:9370-9392)
+        p_state["brake_signalling"] = mover->Signalling;
     }
 
     void MaszynaMoverRailVehicleBrake::_apply_configuration() {

@@ -88,6 +88,54 @@ namespace godot {
                 get_pantograph_preset_position(RailVehicleController::COUPLER_END_REAR);
         p_state["pantograph_preset_front"] = get_pantograph_preset(RailVehicleController::COUPLER_END_FRONT);
         p_state["pantograph_preset_rear"] = get_pantograph_preset(RailVehicleController::COUPLER_END_REAR);
+        const TMoverParameters *mover = get_mover();
+        p_state["compressor_allow_local"] = mover->CompressorAllowLocal;
+        p_state["converter_allow_local"] = mover->ConverterAllowLocal;
+        p_state["sand_auto_allow"] = mover->SandDoseAutoAllow;
+    }
+
+    void MaszynaMoverRailVehicleSwitches::_register_commands() {
+        RailVehicleSwitches::_register_commands();
+        register_command(
+                COMPRESSOR_ALLOW_LOCAL_COMMAND,
+                callable_mp(this, &MaszynaMoverRailVehicleSwitches::compressor_allow_local));
+        register_command(
+                CONVERTER_ALLOW_LOCAL_COMMAND,
+                callable_mp(this, &MaszynaMoverRailVehicleSwitches::converter_allow_local));
+        register_command(SAND_AUTO_ALLOW_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleSwitches::sand_auto_allow));
+    }
+
+    void MaszynaMoverRailVehicleSwitches::_unregister_commands() {
+        RailVehicleSwitches::_unregister_commands();
+        unregister_command(COMPRESSOR_ALLOW_LOCAL_COMMAND);
+        unregister_command(CONVERTER_ALLOW_LOCAL_COMMAND);
+        unregister_command(SAND_AUTO_ALLOW_COMMAND);
+    }
+
+    // Train.cpp:4799: a compressor of CompressorPower 2 and over has no local switch
+    bool MaszynaMoverRailVehicleSwitches::compressor_allow_local(const bool p_allowed) {
+        TMoverParameters *mover = get_mover();
+        if (mover == nullptr || mover->CompressorPower >= 2) {
+            return false;
+        }
+        mover->CompressorAllowLocal = p_allowed;
+        return true;
+    }
+
+    // Train.cpp:4632: an automatically started converter has no local switch
+    bool MaszynaMoverRailVehicleSwitches::converter_allow_local(const bool p_allowed) {
+        TMoverParameters *mover = get_mover();
+        if (mover == nullptr || mover->ConverterStart == Maszyna::start_t::automatic) {
+            return false;
+        }
+        mover->ConverterAllowLocal = p_allowed;
+        return true;
+    }
+
+    void MaszynaMoverRailVehicleSwitches::sand_auto_allow(const bool p_allowed) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        mover->SandboxAutoAllow(p_allowed);
     }
 
     // Train.cpp:5175 OnCommand_universalrelayreset - the occupied vehicle's own buttons

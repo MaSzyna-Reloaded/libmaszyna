@@ -53,6 +53,17 @@ namespace godot {
         protected:
             void _apply_configuration() override;
             void _fill_config_dictionary(Dictionary &p_config) const override;
+            void _fill_state_dictionary(Dictionary &p_state) const override;
+            void _register_commands() override;
+            void _unregister_commands() override;
+
+        public:
+            /* The resistor fans forced on or let follow the current (RVentForceOn,
+             * OnCommand_coolingfanstoggle, Train.cpp:5177) */
+            static constexpr const char *RESISTOR_FANS_FORCE_COMMAND = "resistor_fans_force";
+            void resistor_fans_force(bool p_forced);
+            /* What the evoltage: gauge shows - the voltage of one motor (Train.cpp:9201-9225) */
+            double get_motor_voltage_gauge() const;
 
         private:
             double winding_resistance = 0.0;

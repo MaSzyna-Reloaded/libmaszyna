@@ -103,6 +103,13 @@ const CONTROL_FALLBACK_SOUNDS:Dictionary[String, String] = {
     "scndctrl": "ctrlscnd",
     "dirkey": "reverserkey",
 }
+## An analog clock's hands: their label, the cab model's submodel and the turn a unit
+## (ggClockSInd, ggClockMInd, ggClockHInd, Train.cpp:12733-12735)
+const CLOCK_HANDS:Array[Array] = [
+    ["clock_seconds", "ClockShand", 1.0 / 60.0],
+    ["clock_minutes", "ClockMhand", 1.0 / 60.0],
+    ["clock_hours", "ClockHhand", 1.0 / 12.0],
+]
 ## the anti-slip button pressed: the pneumatic switch on an electro-pneumatic brake (Train.cpp:2236-2262)
 const ANTISLIP_LABEL:String = "antislip_bt"
 ## internaldata:'s labels of those sounds
@@ -221,7 +228,19 @@ static func parse(
                         and models_index + 1 < tokens.size():
                     cab_data[n]["model_relpath"] = _resolve_model_relpath(tokens[models_index + 1])
             "clock:":
-                i += 1 # analog/digital clock type, not an instrument definition
+                # an analog clock's hands are the cab model's ClockShand, ClockMhand and
+                # ClockHhand, turned a 60th and a 12th of a turn a unit (Train.cpp:12727-12737)
+                var clock_kind:String = tokens[i].to_lower() if i < end_index else ""
+                i += 1
+                if clock_kind == "analog":
+                    for hand:Array in CLOCK_HANDS:
+                        var hand_descriptor := MmdInstrumentDescriptor.new()
+                        hand_descriptor.label = hand[0]
+                        hand_descriptor.submodel_name = hand[1]
+                        hand_descriptor.animation_type = "rot"
+                        hand_descriptor.scale = hand[2]
+                        hand_descriptor.source_file = abs_mmd_path
+                        instruments.append(hand_descriptor)
             "pyscreen:":
                 # TTrain::screen_entry::deserialize_mapping() (Train.cpp:93): either
                 # "{ script target: x updatetime: n parameters: a=1&b=2 }" or the legacy

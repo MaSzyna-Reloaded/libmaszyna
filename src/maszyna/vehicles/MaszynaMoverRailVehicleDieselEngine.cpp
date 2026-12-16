@@ -91,6 +91,20 @@ namespace godot {
         return diesel_engine_unit_impl.get_retarder_rpm();
     }
 
+    void MaszynaMoverRailVehicleDieselEngine::_fill_state_dictionary(Dictionary &p_state) const {
+        RailVehicleDieselEngine::_fill_state_dictionary(p_state);
+        const TMoverParameters *mover = get_mover();
+        if (mover == nullptr) {
+            return;
+        }
+        // the clutch engaged (dizel_engagestate) and the torque converter locked up
+        // (hydro_TC_Lockup) - the gear lamps (Train.cpp:9367-9369)
+        p_state["diesel_engage_state"] = mover->dizel_engagestate;
+        p_state["diesel_hydro_lockup"] = mover->hydro_TC_Lockup;
+        // the automatic gearbox changing (dizel_automaticgearstatus), maingearstatus: (Train.cpp:9248-9254)
+        p_state["diesel_automatic_gear_status"] = mover->dizel_automaticgearstatus;
+    }
+
     bool MaszynaMoverRailVehicleDieselEngine::get_retarder_driven() const {
         return diesel_engine_unit_impl.get_retarder_driven();
     }

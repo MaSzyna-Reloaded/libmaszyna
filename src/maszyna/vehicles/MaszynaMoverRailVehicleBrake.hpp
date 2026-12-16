@@ -173,6 +173,14 @@ namespace godot {
              * is held (LocalBrakeTraxx) - 0..1 (eim_localbrake, Mover.cpp:6734) */
             double get_time_controlled_local_brake() const;
             void ep_brake_blending(const Dictionary &p_share);
+            /* The brake's delay setting, p1 a BrakeDelaySetting - the cab's brake profile switches
+             * (OnCommand_brakeactingspeed*, set_train_brake_speed(), Train.cpp:1046-1066) */
+            static constexpr const char *BRAKE_DELAY_SET_COMMAND = "brake_delay_set";
+            bool brake_delay_set(int p_setting);
+            /* The braking signal of an EMU's last car switched on or off (Signalling,
+             * OnCommand_mubrakingindicatortoggle, Train.cpp:2577) */
+            static constexpr const char *BRAKE_SIGNALLING_COMMAND = "brake_signalling";
+            bool brake_signalling(bool p_enabled);
 
         private:
             /* How long the trainset has braked with no ED force, for the EP velocity correction
