@@ -205,7 +205,7 @@ static func build_into(target: VehicleController, fiz_path: String) -> void:
         target.add_component(MaszynaMoverRailVehicleRadio.new())
 
 ## The vehicle the .fiz at fiz_path describes, parsed - not cached: MaszynaFizManager keeps the
-## descriptions
+## descriptions, and reads only a file that is there
 static func create_description(fiz_path: String) -> VehicleController:
     var description: VehicleController = null
     # what the file describes is its Param. Category= (LoadFIZ_Param, Mover.cpp:10256), a train
@@ -214,9 +214,7 @@ static func create_description(fiz_path: String) -> VehicleController:
     # original drives a car
     var road: RoadVehicleController = RoadVehicleController.new()
     road.category = VehicleController.CATEGORY_TRAIN
-    # a file that is not there is reported once, by the Mover's read below
-    if FileAccess.file_exists(fiz_path):
-        parse_into(road, fiz_path, create_road_sections())
+    parse_into(road, fiz_path, create_road_sections())
     if road.category & VehicleController.CATEGORY_ROAD:
         road.following_gap = CAR_FOLLOWING_GAP
         road.acceleration_limit = CAR_ACCELERATION_LIMIT

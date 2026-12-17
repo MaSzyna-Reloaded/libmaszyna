@@ -1,0 +1,14 @@
+[remap]
+
+importer="libmaszyna.fiz"
+type="Resource"
+uid="uid://b18kncunonwx2"
+path="res://.godot/imported/mismatch.fiz-0c9d1a0b719335838fc612e528338590.res"
+
+[deps]
+
+source_file="res://tests/fixtures/dynamic/test/synthetic_v1/mismatch.fiz"
+dest_files=["res://.godot/imported/mismatch.fiz-0c9d1a0b719335838fc612e528338590.res"]
+
+[params]
+

@@ -16,6 +16,10 @@ const REPEATED_IDS_SCENERY:String = "trainsets_repeated_ids.scn"
 const MOVING_REVERSED_SCENERY:String = "trainset_moving_reversed.scn"
 ## A trainset of one vehicle, its coupling 0
 const SINGLE_SCENERY:String = "trainset_single.scn"
+## A trainset "express" of `first`, `missing` - whose .fiz is not there - and `second`
+const MISSING_FIZ_SCENERY:String = "trainset_missing_fiz.scn"
+## A trainset "express" of `first`, `mismatch` - whose parameters do not fit together - and `second`
+const PARAMETERS_MISMATCH_SCENERY:String = "trainset_parameters_mismatch.scn"
 ## An entry of the arrangement standing for a vehicle added to the trainset
 const ADDED:int = -1
 ## couplingdata 3 of the fixtures: the coupler and the brake hose
@@ -299,6 +303,27 @@ func test_a_vehicle_added_to_a_trainset_of_one_couples_to_it() -> void:
     assert_eq(_coupled_through(), 2, "the two coupled")
 
 
+## A vehicle whose .fiz is not there is left out, as the original's reader deletes it
+## (DynObj.cpp:2050-2057, simulationstateserializer.cpp:1631-1641). Built, it had no mass and its
+## coupler's force sent the trainset to NaN (#518)
+func test_a_vehicle_without_its_fiz_is_left_out_of_its_trainset() -> void:
+    _scenery.filename = MISSING_FIZ_SCENERY
+    await _scenery.load()
+
+    _assert_middle_one_left_out()
+
+
+## A vehicle whose parameters do not fit together is left out as well (CheckLocomotiveParameters(),
+## DynObj.cpp:2064-2071)
+func test_a_vehicle_whose_parameters_do_not_fit_is_left_out_of_its_trainset() -> void:
+    _scenery.filename = PARAMETERS_MISMATCH_SCENERY
+    await _scenery.load()
+
+    _assert_middle_one_left_out()
+    assert_false(VehicleServer.vehicle_is_simulation_ready(VehicleServer.vehicle_get_rid_by_id("mismatch")),
+            "the vehicle left out has no simulation")
+
+
 func test_unloading_frees_the_vehicles_and_the_trainsets() -> void:
     await _scenery.load()
     var vehicles:Array[RID] = _scenery.get_vehicles().duplicate()
@@ -311,6 +336,24 @@ func test_unloading_frees_the_vehicles_and_the_trainsets() -> void:
     for vehicle:RID in vehicles:
         assert_false(MaszynaVehicleSystem.vehicle_exists(vehicle))
     assert_false(VehicleServer.vehicle_get_rid_by_id("first").is_valid())
+
+
+## The first trainset is `first` and `second` alone: the vehicle between them left out, the second
+## standing in its place and coupled to the first by the first's own coupling - the coupler and the
+## brake hose, not the left out one's coupler alone (simulationstateserializer.cpp:1388-1395, 1631-1641)
+func _assert_middle_one_left_out() -> void:
+    var vehicles:Array[RID] = []
+    vehicles.assign(RailVehicleServer.trainset_get_vehicles(_scenery.get_trainsets()[0]))
+    assert_eq(_ids(vehicles), ["first", "second"], "the vehicle in the middle left out")
+    assert_eq(_coupled_through(), 2, "the second coupled to the first")
+    assert_eq(RailVehicleServer.vehicle_get_coupled(
+            vehicles[0], RailVehicleController.COUPLER_END_FRONT, RailVehicleController.COUPLING_FLAG_BRAKEHOSE).size(),
+            2, "by the first's coupling, its brake hose among it")
+    assert_almost_eq(
+            VehicleServer.vehicle_get_transform(vehicles[0]).origin.distance_to(
+                    VehicleServer.vehicle_get_transform(vehicles[1]).origin),
+            VehicleServer.vehicle_get_dimensions(vehicles[0]).z, PLACEMENT_TOLERANCE,
+            "the second stands where the left out one would have")
 
 
 ## How many vehicles the first trainset's front one is coupled through to, itself among them

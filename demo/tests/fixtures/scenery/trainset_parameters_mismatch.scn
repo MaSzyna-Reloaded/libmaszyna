@@ -1,0 +1,16 @@
+// a trainset of three, the one in the middle a vehicle whose parameters do not fit together,
+// coupled to the next by the coupler alone - the others by the coupler and the brake hose
+// (CheckLocomotiveParameters(), MaSzyna-Reloaded/libmaszyna#518)
+node -1 0 main_track track normal 300.0 1.435 0.15 25.0 20 0 flat vis
+ rail_screw_used1 6 1435mm/tpbps-new2 0.2 0.5 1.1
+0.0 0.2 0.0  0.0  //point 1
+0.0 0.0 0.0  //control vector 1
+0.0 0.0 0.0  //control vector 2
+0.0 0.2 300.0  0.0  //point 2
+0
+endtrack
+trainset express main_track 150 0
+node -1 0 first dynamic test/synthetic_v1 none synthetic 0 headdriver 3 0 enddynamic
+node -1 0 mismatch dynamic test/synthetic_v1 none mismatch 0 nobody 1 0 enddynamic
+node -1 0 second dynamic test/synthetic_v1 none synthetic 0 nobody 3 0 enddynamic
+endtrainset

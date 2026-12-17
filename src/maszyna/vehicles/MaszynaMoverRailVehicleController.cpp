@@ -195,8 +195,18 @@ namespace godot {
         }
         mover->ComputeMass();
         // the original's Dir (velocity sign x cab x direction, DynObj.cpp:2036-2039) sets DirActive
-        // of a vehicle moving at load; here no cab is active yet (see below), so it is 0
-        mover->CheckLocomotiveParameters(get_initial_velocity() != 0.0, 0);
+        // of a vehicle moving at load; here no cab is active yet (see below), so it is 0.
+        // Parameters that do not fit together make no vehicle: Init() returns the length 0 and the
+        // scenery's reader deletes it (DynObj.cpp:2064-2071, simulationstateserializer.cpp:1631-1641);
+        // here it is left without its simulation, which its builder unbinds and its trainset
+        // stands without (MaszynaVehicleSystem._build()). The components let go of the Mover first.
+        if (!mover->CheckLocomotiveParameters(get_initial_velocity() != 0.0, 0)) {
+            UtilityFunctions::push_warning(
+                    vformat("Parameters mismatch: dynamic object %s from \"%s\"", get_vehicle_id(), get_type_name()));
+            _attach_implementation(ObjectID());
+            _free_mover(implementation);
+            return;
+        }
         initialize_mover_state();
 
         // Original engine: Load() (Mover.cpp:11692) calls ComputeConstans() once, after every
@@ -254,7 +264,11 @@ namespace godot {
                 neighbour->emit_signal(trainset_changed_signal);
             }
         }
-        implementation->mover_free(mover_vehicle);
+        _free_mover(implementation);
+    }
+
+    void MaszynaMoverRailVehicleController::_free_mover(MaszynaMoverVehicleServer *p_implementation) {
+        p_implementation->mover_free(mover_vehicle);
         mover = nullptr;
         mover_vehicle = RID();
         mover_implementation = ObjectID();

@@ -14,14 +14,14 @@
 			<param index="0" name="data_path" type="String" />
 			<param index="1" name="fiz_filename" type="String" />
 			<description>
-				Returns the vehicle the [code].fiz[/code] of [param data_path]/[param fiz_filename] in the game's data describes.
+				Returns the vehicle the [code].fiz[/code] of [param data_path]/[param fiz_filename] in the game's data describes; null without the file.
 			</description>
 		</method>
 		<method name="load_description_at">
 			<return type="VehicleController" />
 			<param index="0" name="fiz_path" type="String" />
 			<description>
-				Returns the vehicle the [code].fiz[/code] at [param fiz_path] describes; null without a reader.
+				Returns the vehicle the [code].fiz[/code] at [param fiz_path] describes; null without the file or a reader.
 			</description>
 		</method>
 		<method name="set_description_reader">
