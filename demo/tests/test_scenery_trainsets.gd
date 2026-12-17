@@ -16,6 +16,10 @@ const REPEATED_IDS_SCENERY:String = "trainsets_repeated_ids.scn"
 const MOVING_REVERSED_SCENERY:String = "trainset_moving_reversed.scn"
 ## A trainset of one vehicle, its coupling 0
 const SINGLE_SCENERY:String = "trainset_single.scn"
+## A trainset "express" of `first`, `missing` - whose .fiz is not there - and `second`
+const MISSING_FIZ_SCENERY:String = "trainset_missing_fiz.scn"
+## The .fiz of MISSING_FIZ_SCENERY's `missing`, as the game directory has it
+const MISSING_FIZ:String = "dynamic/test/missing_v1/missing.fiz"
 ## An entry of the arrangement standing for a vehicle added to the trainset
 const ADDED:int = -1
 ## couplingdata 3 of the fixtures: the coupler and the brake hose
@@ -297,6 +301,27 @@ func test_a_vehicle_added_to_a_trainset_of_one_couples_to_it() -> void:
     await _scenery.load()
 
     assert_eq(_coupled_through(), 2, "the two coupled")
+
+
+## A vehicle whose .fiz is not there is left out, as the original's reader deletes it
+## (simulationstateserializer.cpp:1619-1641): the next one stands in its place and couples to the
+## one before it. Built, it had no mass and its coupler's force sent the trainset to NaN (#518)
+func test_a_vehicle_without_its_fiz_is_left_out_of_its_trainset() -> void:
+    _scenery.filename = MISSING_FIZ_SCENERY
+    await _scenery.load()
+
+    var vehicles:Array[RID] = []
+    vehicles.assign(RailVehicleServer.trainset_get_vehicles(_scenery.get_trainsets()[0]))
+    assert_eq(_ids(vehicles), ["first", "second"], "the vehicle without its .fiz left out")
+    assert_eq(_coupled_through(), 2, "the second coupled to the first")
+    assert_almost_eq(
+            VehicleServer.vehicle_get_transform(vehicles[0]).origin.distance_to(
+                    VehicleServer.vehicle_get_transform(vehicles[1]).origin),
+            VehicleServer.vehicle_get_dimensions(vehicles[0]).z, PLACEMENT_TOLERANCE,
+            "the second stands where the left out one would have")
+    var told:bool = _scenery.get_missing_files().keys().any(func(path:String) -> bool:
+        return path.to_lower().ends_with(MISSING_FIZ))
+    assert_true(told, "its .fiz told as missing")
 
 
 func test_unloading_frees_the_vehicles_and_the_trainsets() -> void:
