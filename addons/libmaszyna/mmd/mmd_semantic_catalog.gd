@@ -1124,16 +1124,14 @@ static func _static_init() -> void:
             "mesh_path_field": "target_mesh_path",
             "mmd_scale_multiplier": 0.1,
         },
-        # Confirmed against the original engine's own source (Train.cpp:10487-10492, "hvoltage:"
-        # loads a gauge and binds it to fHVoltage, itself computed as
-        # max(PantographVoltage, GetTrainsetHighVoltage()) - Train.cpp:6944-6946, see
-        # RailVehicleElectricEngine.cpp's own comment on current_collector_voltage). Not in the
-        # pressure-family mmd_scale_multiplier list above, so default mul=1.0 like tachometer/
-        # enrot/oilpress.
+        # ggHVoltage: the controlled vehicle's fHVoltage (Train.cpp:8895-8904, 12747-12753) - the
+        # motor car's in an EMU's cab car. Not in the pressure-family mmd_scale_multiplier list
+        # above, so default mul=1.0 like tachometer/enrot/oilpress.
         "hvoltage": {
+            "target": CabinState.Target.CONTROLLED,
             "widget_class": CabinGauge,
             "fixed_fields": {
-                "state_property": "current_collector_voltage",
+                "state_property": "high_voltage_gauge",
                 "max_value": 1.0,
             },
             "config_max_property": "",

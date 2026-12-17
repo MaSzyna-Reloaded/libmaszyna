@@ -134,6 +134,24 @@ func test_the_motor_cars_active_cab_follows_the_control_cars_rear_cab() -> void:
     CabinSystem.vehicle_attach_cab_logic(cab_car.get_rid(), null)
 
 
+## The control car has no current collector of its own (6ba.fiz has no Power:): its high voltage
+## gauge reads the motor car's line voltage, fHVoltage of mvControlled (Train.cpp:8895-8904,
+## 12747-12753) - it stood at 0 kV with the motor car's pantographs on the wire (#516)
+func test_the_control_cars_high_voltage_gauge_reads_the_motor_cars_line_voltage() -> void:
+    var cars:Array[VehicleController] = await _build_unit()
+    var cab_car:VehicleController = cars[0]
+    var motor_car:VehicleController = cars[1]
+    var power_source:RailVehicleEnginePowerSource = motor_car.get_rail_component(
+            RailVehicleComponentType.COMPONENT_ENGINE_POWER_SOURCE)
+    power_source.set_collector_voltage(WIRE_VOLTAGE)
+    var gauge:Dictionary = MmdSemanticCatalog.get_entry("hvoltage")
+
+    var read:RID = CabinState.vehicle_of(cab_car.get_rid(), gauge["target"])
+    assert_eq(read, motor_car.get_rid(), "the gauge reads the motor car")
+    assert_almost_eq(float(motor_car.get_state()[gauge["fixed_fields"]["state_property"]]), WIRE_VOLTAGE, 1.0)
+    CabinSystem.vehicle_attach_cab_logic(cab_car.get_rid(), null)
+
+
 ## The unit stands under a live overhead wire (_build_wire()): the motor car's raised pantograph
 ## reads its voltage, so RailVehicleServer.vehicle_is_preparable() lets the driver prepare the
 ## engine. The line breaker's own hint (MaszynaCabinMainSwitch.KEY) needs the cab's real MMD wiring

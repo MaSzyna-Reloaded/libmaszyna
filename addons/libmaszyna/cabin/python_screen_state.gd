@@ -95,9 +95,6 @@ const LIGHT_BITS:Dictionary[String, int] = {
 const BRAKE_PRESSURE_THRESHOLD:float = 0.2
 ## Train.cpp:762 dir_brake - the share of electrodynamic braking (fEIMParams[0][5]) that counts
 const ED_BRAKE_SHARE_THRESHOLD:float = 0.01
-## Train.cpp:8617 - the engines whose own voltage is the high voltage fHVoltage shows
-const ENGINE_VOLTAGE_TYPES:Array[RailVehicleEngine.EngineType] = [
-    RailVehicleEngine.DIESEL_ELECTRIC, RailVehicleEngine.ELECTRIC_INDUCTION_MOTOR]
 ## Train.cpp:8699 - a compressor that turns
 const COMPRESSOR_SPEED_THRESHOLD:float = 0.00001
 ## Train.cpp:858, 8707 eimc[eimc_p_Pmax] > 1 - an induction motor car with power of its own; the
@@ -157,11 +154,8 @@ static func compose(vehicle:RID, parameters:Dictionary) -> Dictionary:
     # Train.cpp:717-718 and fHVoltage (Train.cpp:8617-8626)
     var main_countdown:float = controlled.get("main_switch_time", 0.0)   # MainsInitTimeCountdown
     result["main_init"] = main_countdown < controlled_config.get("main_init_time", 0.0) and main_countdown > 0.0
-    var high_voltage:float = controlled.get("engine_voltage", 0.0)
-    if not controlled.get("engine_type", RailVehicleEngine.NONE) in ENGINE_VOLTAGE_TYPES:
-        high_voltage = maxf(controlled.get("current_collector_voltage", 0.0),
-                controlled.get("current_collector_trainset_high_voltage", 0.0))
-    result["main_ready"] = not controlled.get("main_switch_enabled", false) and high_voltage > 0.0 \
+    result["main_ready"] = not controlled.get("main_switch_enabled", false) \
+            and controlled.get("high_voltage_gauge", 0.0) > 0.0 \
             and main_countdown <= 0.0
     # the train row (Train.cpp:8778-8787): the occupied vehicle's power, the controlled one's force
     var power_share:float = state.get("eimic_real", 0.0)

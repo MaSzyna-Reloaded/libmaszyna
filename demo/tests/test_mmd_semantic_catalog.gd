@@ -243,6 +243,7 @@ func test_every_operable_control_has_a_caption():
 ## 12584-12779): label -> [widget, state key, target, inverted]
 const STATE_BOUND_LABELS:Dictionary = {
     "hvcurrent": [CabinGauge, "current0", CabinState.Target.CONTROLLED, false],
+    "hvoltage": [CabinGauge, "high_voltage_gauge", CabinState.Target.CONTROLLED, false],
     "i-dynamicbrake": [CabinIndicator3D, "dynamic_brake_active", CabinState.Target.CONTROLLED, false],
     "cntrlpress": [CabinGauge, "current_collector_pantograph_tank_pressure", null, false],
     "springbrakepress": [CabinGauge, "spring_brake_cylinder_pressure", null, false],

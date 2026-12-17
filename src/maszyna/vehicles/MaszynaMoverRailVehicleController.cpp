@@ -765,6 +765,20 @@ namespace godot {
         p_config["train_type"] = get_train_type();
     }
 
+    void MaszynaMoverRailVehicleController::_fill_state_dictionary(Dictionary &p_state) const {
+        RailVehicleController::_fill_state_dictionary(p_state);
+        if (mover == nullptr) {
+            return;
+        }
+        // the cab's high voltage gauge (fHVoltage, Train.cpp:8895-8904): the pantographs' or the
+        // trainset line's voltage, the engine's own on a diesel-electric or an induction motor
+        const bool engine_voltage = mover->EngineType == Maszyna::TEngineType::DieselElectric ||
+                                    mover->EngineType == Maszyna::TEngineType::ElectricInductionMotor;
+        p_state["high_voltage_gauge"] = engine_voltage
+                                                ? mover->EngineVoltage
+                                                : std::max(mover->PantographVoltage, mover->GetTrainsetHighVoltage());
+    }
+
     VehicleController::Direction MaszynaMoverRailVehicleController::get_direction_absolute() const {
         return mover != nullptr ? static_cast<Direction>(mover->DirAbsolute) : DIRECTION_NEUTRAL;
     }

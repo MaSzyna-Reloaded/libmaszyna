@@ -82,6 +82,7 @@ namespace godot {
             void _unregister_commands() override;
             void _initialize_simulation() override;
             void _fill_config_dictionary(Dictionary &p_config) const override;
+            void _fill_state_dictionary(Dictionary &p_state) const override;
 
             Direction get_direction_absolute() const override;
             int get_train_damage() const override;
