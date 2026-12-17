@@ -199,11 +199,16 @@ func _read_vehicle(dynamic:VehicleData) -> Dictionary:
     ) as MaszynaVehicleMmdData
     if not mmd_data:
         return read
+    var description:VehicleController = MaszynaFizManager.load_description(mmd_data.data_path, mmd_data.file_name)
+    # a vehicle without its .fiz is no vehicle: LoadFIZ() fails, Init() returns the length 0 and the
+    # scenery's reader deletes it (DynObj.cpp:2050-2057, simulationstateserializer.cpp:1631-1641)
+    if not description:
+        push_warning("Bad vehicle: failed to locate definition file \"%s\"" %
+                mmd_data.data_path.trim_prefix("/").path_join(mmd_data.file_name + ".fiz"))
+        return read
     read["mmd_data"] = mmd_data
-    read["description"] = MaszynaFizManager.load_description(mmd_data.data_path, mmd_data.file_name)
-    var description:VehicleController = read["description"] as VehicleController
-    var load:RailVehicleLoad = description.get_component(VehicleComponentType.COMPONENT_LOAD) as RailVehicleLoad \
-            if description else null
+    read["description"] = description
+    var load:RailVehicleLoad = description.get_component(VehicleComponentType.COMPONENT_LOAD) as RailVehicleLoad
     var accepted_loads:Array[String] = []
     if load:
         accepted_loads.assign(load.accepted_loads)
@@ -285,6 +290,15 @@ func _build(vehicle:RID, record:Vehicle) -> void:
                 TrackServer.track_get_rid_by_name(destination[1]) if destination.size() > 1 else RID())
     VehicleServer.controller_configure(record.controller, description)
     VehicleServer.vehicle_bind_controller(vehicle, record.controller)
+    # parameters that do not fit together start no simulation (MaszynaMoverRailVehicleController):
+    # the original deletes such a vehicle with its driver (simulationstateserializer.cpp:1631-1641),
+    # here it is left unbound and its trainset stands without it (SceneryServer)
+    if not VehicleServer.vehicle_is_simulation_ready(vehicle):
+        VehicleServer.vehicle_bind_controller(vehicle, RID())
+        if record.driver.is_valid():
+            PersonServer.person_free(record.driver)
+            record.driver = RID()
+        return
     # the pantographs' geometry the FIZ does not give, measured from the model's data with the
     # vehicle's type (MaszynaRailVehicle3DInstancer.read_mmd_data())
     var pantographs:RailVehiclePantographs = RailVehicleServer.vehicle_component_get(

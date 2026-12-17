@@ -1,6 +1,5 @@
 #include "MaszynaFizManager.hpp"
 #include "maszyna/MaszynaDataPath.hpp"
-#include "maszyna/MaszynaFileIndexer.hpp"
 #include "maszyna/MaszynaGameDirectory.hpp"
 
 #include <godot_cpp/classes/file_access.hpp>
@@ -47,11 +46,10 @@ namespace godot {
     }
 
     Ref<VehicleController> MaszynaFizManager::load_description_at(const String &p_fiz_path) {
-        // a vehicle whose file is not there is told on every load, its description cached or not
+        // a file that is not there describes no vehicle: LoadFIZ() fails (Mover.cpp:10230-10235) and
+        // whoever builds the vehicle tells it (MaszynaVehicleSystem, as Init() does, DynObj.cpp:2053)
         if (!FileAccess::file_exists(p_fiz_path)) {
-            if (MaszynaFileIndexer *file_indexer = MaszynaFileIndexer::get_instance(); file_indexer != nullptr) {
-                file_indexer->missing_file_add(p_fiz_path, MaszynaFileIndexer::MASZYNA_FILE_FIZ);
-            }
+            return Ref<VehicleController>();
         }
         Callable fiz_reader;
         int version = 0;

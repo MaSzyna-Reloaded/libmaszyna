@@ -35,6 +35,9 @@ namespace godot {
             ObjectID mover_implementation;
             /* That server, or null once it is gone - and the Mover with it */
             class MaszynaMoverVehicleServer *_mover_implementation() const;
+            /* The Mover goes back to p_implementation, which deletes it - nothing of it is left
+             * here (release(), and a vehicle whose parameters do not fit together) */
+            void _free_mover(class MaszynaMoverVehicleServer *p_implementation);
             /* The controller a coupled Mover belongs to - coupled Movers only know each other
              * (TCoupling::Connected) */
             Ref<RailVehicleController> _controller_of(const TMoverParameters *p_mover) const;
