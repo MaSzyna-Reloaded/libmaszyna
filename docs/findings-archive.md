@@ -5011,3 +5011,27 @@ lighting or the trainset.
   (or before) the event's own, and both the table ahead and the scan behind read events through
   it; with it the run went through the whole shunting cycle.
 * **Rule:** an event's position is looked for along the route, not on its own track alone.
+
+
+## 2026-12-17 The SM42s that pressed the buffers forever
+
+* **Symptom:**
+  - reports#110 (`l053_poludnie.scn`): `SM42-2453`, `SM42-468` and `SM42-907`, told to leave
+    their wagons, pressed the buffers and sent `coupler_disconnect` every update for as long as
+    the game ran (263 lines of `SM42-2453`); the wagons never came off (#522).
+* **What proved it:**
+  - a headless run of the scenery at x10 with the uncoupling logged (#523): the coupler gap
+    stopped at 0.016 m (a screw coupler comes undone under 0.01 m, `DettachStatus()`,
+    Mover.cpp:614); 1.5 s into pressing the locomotive's own cylinders passed 2 bar, filled by
+    the train brake applied to uncouple, its pressure switch tripped (`MotorConnectorsCheck()`,
+    Mover.cpp:6478) and `increase()` was refused from then on - no `brake_releaser` was sent.
+  - the original keeps the engine's brakes released while pressing (`control_releaser()`,
+    `movePress && BrakePress > 0.1`) and calls it before `control_braking_force()`, whose return
+    on `movePress` it is not behind (`UpdateSituation()`).
+  - the port's `MaszynaDriverBraking.control()` returned while pressing and called
+    `_control_releaser()` only at its end, so the rule never ran.
+* **Fix:** `MaszynaDriverBraking.control_releaser()` is a step of its own, called by the driver
+  before the traction and the braking force; in the same run the cylinders went down to 0.46 bar,
+  the pressure switch held and each SM42 uncoupled after 3-4 `coupler_disconnect`.
+* **Rule:** a step of the original's update that is a function of its own stays one - folded into
+  another, it inherits that one's early returns.

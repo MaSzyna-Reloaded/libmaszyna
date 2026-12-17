@@ -289,6 +289,11 @@ code belongs to the game's `FINDINGS.md`.
   the next, and the original looks for it on up to 3 tracks after or before its own
   (`GetDistanceToEvent()`, Driver.cpp:58-106). Rounded onto its own track, an end of shunting
   stopped a shunter at the joint. *(12-17 Bałtyk Miasto's shunter left its wagons on a switch)*
+* A step of the original's update that is a function of its own stays one: `control_releaser()`
+  runs before `control_braking_force()` and is not skipped by its return while pressing the
+  buffers. Folded into the braking step behind that return, the SM42s pressing to uncouple kept
+  their cylinders filled, tripped the pressure switch and never uncoupled. *(12-17 the SM42s that
+  pressed the buffers forever)*
 
 ## State, ownership, events
 * A thing enters the world with its first position, not with its construction: drawn before it
