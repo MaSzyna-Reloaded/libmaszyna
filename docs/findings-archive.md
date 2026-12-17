@@ -4989,3 +4989,25 @@ lighting or the trainset.
   `GetFromName()` does.
 * **Rule:** a submodel found by its name is the first of that name, as in the original - names
   repeat in the data; dump the model's tree before calling a light missing.
+
+
+## 2026-12-17 Bałtyk Miasto's shunter left its wagons on a switch
+
+* **Symptom:**
+  - reports#113 (`baltyk_euro2012.scn`): after ~13 minutes the station stood still - `sm42-506`
+    with five coaches stopped past Tm5 and never got the signal to set back, and the trains
+    behind it waited for the station.
+* **What proved it:**
+  - the scenario waits in `mzg_tm5` (a `multiple` looping every 5.5 s) for `balmia_zwr5` to be
+    free; the last coach stood about 7 m on the switch, so `balmia_zwr5:free` never came.
+  - a headless run of the scenery printed the driver's table at the stop: the end of shunting
+    `lineinfo:balmia-plaza` (`OutsideStation`) hangs on `tor0225` as its `event2`, while its
+    position stands 58 m along the next track, `tor0838`. `get_closest_offset()` on `tor0225`
+    put it at the joint, and the shunter stopped there with 3.9 m to it.
+  - the original walks the track towards the event's position and goes on to the connected
+    track while the position is still beyond its end, at most 3 tracks
+    (`GetDistanceToEvent()`, Driver.cpp:58-106).
+* **Fix:** `MaszynaDriverRoute.event_along()` looks for the position on the traced tracks after
+  (or before) the event's own, and both the table ahead and the scan behind read events through
+  it; with it the run went through the whole shunting cycle.
+* **Rule:** an event's position is looked for along the route, not on its own track alone.

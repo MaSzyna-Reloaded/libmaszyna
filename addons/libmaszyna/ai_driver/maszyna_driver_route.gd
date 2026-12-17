@@ -141,6 +141,13 @@ const HOLD_PARITY:int = 2
 ## The event lists of a track, by the way it is driven (CheckTrackEvent(), Driver.cpp:459-470)
 const EVENTS_TOWARD_END:int = MaszynaScenarioEventServer.TRACK_EVENT2
 const EVENTS_TOWARD_START:int = MaszynaScenarioEventServer.TRACK_EVENT1
+## An event's position closest to its track's end within this [m] may stand on the next track: the
+## original walks the track in steps of about a metre and goes on to the next one from the last step
+## (GetDistanceToEvent(), Driver.cpp:64-80)
+const EVENT_TRACK_END_MARGIN:float = 1.0
+## How many tracks past its own an event's position is looked for (GetDistanceToEvent(),
+## Driver.cpp:80 - iter < 3)
+const EVENT_NEXT_TRACKS:int = 3
 ## How far behind the trainset a signal to turn back to is looked for [m] (check_route_behind( 1000 ),
 ## Driver.cpp:7298 - "legacy scan range value")
 const BACKWARD_RANGE:float = 1000.0
@@ -664,8 +671,11 @@ func _update_table(reach:float, trainset:MaszynaDriverTrainset) -> Array[Entry]:
 func _append(segments:Array[TrackRouteSegment], front_along:float) -> void:
     var last_velocity:float = _segments.back().velocity if _segments else NO_LIMIT - 1.0
     var added:Array[Entry] = []
-    for segment:TrackRouteSegment in segments:
-        _segments.append(segment)
+    var first:int = _segments.size()
+    # all of them first: an event's position may stand on a track after its own
+    _segments.append_array(segments)
+    for index:int in range(first, _segments.size()):
+        var segment:TrackRouteSegment = _segments[index]
         # the events first, as the track is entered
         var slot:int = EVENTS_TOWARD_END if segment.toward_end else EVENTS_TOWARD_START
         for event:RID in MaszynaScenarioEventServer.track_get_events(segment.track_rid, slot):
@@ -677,10 +687,7 @@ func _append(segments:Array[TrackRouteSegment], front_along:float) -> void:
             entry.action = action
             entry.segment = segment
             entry.position = action.position
-            # where its position meets the track (GetDistanceToEvent())
-            var curve:Curve3D = TrackServer.track_get_domain_curve(segment.track_rid)
-            var offset:float = curve.get_closest_offset(action.position) if curve else 0.0
-            entry.along = segment.distance + (offset if segment.toward_end else segment.length - offset)
+            entry.along = event_along(_segments, index, action.position)
             entry.passed = entry.along <= front_along
             _read_command(entry)
             added.append(entry)
@@ -712,7 +719,8 @@ func backward_scan(order:int, trainset:MaszynaDriverTrainset) -> BackwardCommand
             trainset.vehicles[0], -trainset.front_direction, BACKWARD_RANGE)
     # the front vehicle's middle is where the trace starts; the rear lies a trainset further on
     var rear_along:float = trainset.length - VehicleServer.vehicle_get_dimensions(trainset.vehicles[0]).z / 2.0
-    for segment:TrackRouteSegment in segments:
+    for index:int in segments.size():
+        var segment:TrackRouteSegment = segments[index]
         if segment.velocity == 0.0:
             return BackwardCommand.NONE
         var slot:int = EVENTS_TOWARD_END if segment.toward_end else EVENTS_TOWARD_START
@@ -723,9 +731,7 @@ func backward_scan(order:int, trainset:MaszynaDriverTrainset) -> BackwardCommand
             # only a memory read (getvalues) - a putvalues says nothing behind (Driver.cpp:5441-5444)
             if not action.source.is_valid():
                 return BackwardCommand.NONE
-            var curve:Curve3D = TrackServer.track_get_domain_curve(segment.track_rid)
-            var offset:float = curve.get_closest_offset(action.position) if curve else 0.0
-            if segment.distance + (offset if segment.toward_end else segment.length - offset) < rear_along:
+            if event_along(segments, index, action.position) < rear_along:
                 return BackwardCommand.NONE
             var command:String = MaszynaScenarioEventServer.memory_get_text(action.source)
             var velocity:float = MaszynaScenarioEventServer.memory_get_value1(action.source)
@@ -745,6 +751,35 @@ func backward_scan(order:int, trainset:MaszynaDriverTrainset) -> BackwardCommand
         if segment.line_end:
             break
     return BackwardCommand.NONE
+
+
+## Where `position` of an event on `segments`[`index`] meets the route, along it [m]
+## (GetDistanceToEvent(), Driver.cpp:58-106): an event may stand off its own track - its position
+## nearest the track's exit is looked for on the tracks after it, nearest its entry on the tracks
+## before it, at most EVENT_NEXT_TRACKS of them, as far as the route is traced. Baltyk Miasto's end of
+## shunting hangs on the track before the one it stands on; taken on its own track, the shunter
+## stopped 58 m short and left its wagons on a switch.
+static func event_along(segments:Array[TrackRouteSegment], index:int, position:Vector3) -> float:
+    var direction:int = 0
+    var at:int = index
+    var along:float = 0.0
+    for _track:int in EVENT_NEXT_TRACKS + 1:
+        var segment:TrackRouteSegment = segments[at]
+        var curve:Curve3D = TrackServer.track_get_domain_curve(segment.track_rid)
+        var offset:float = curve.get_closest_offset(position) if curve else 0.0
+        var from_entry:float = offset if segment.toward_end else segment.length - offset
+        along = segment.distance + from_entry
+        var at_exit:bool = from_entry >= segment.length - EVENT_TRACK_END_MARGIN
+        var at_entry:bool = from_entry <= EVENT_TRACK_END_MARGIN
+        if direction == 0:
+            direction = 1 if at_exit else (-1 if at_entry else 0)
+        # on its own track, or the track it went on to holds it short of the far end
+        if direction == 0 or (at > index and not at_exit) or (at < index and not at_entry):
+            return along
+        if at + direction < 0 or at + direction >= segments.size():
+            return along
+        at += direction
+    return along
 
 
 ## FirstSemaphorDist: how far ahead [m] the nearest signal is, NO_SIGNAL_DISTANCE for none

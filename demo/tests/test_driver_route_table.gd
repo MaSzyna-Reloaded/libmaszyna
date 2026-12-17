@@ -36,6 +36,9 @@ const LINE_SPEED:float = 120.0
 const APPROACH_SPEED_MIN:float = 5.0
 const APPROACH_SPEED_MAX:float = 40.0
 const APPROACH_SPEED_STEP:float = 0.01
+## Baltyk Miasto's end of shunting (lineinfo:balmia-plaza): hung on the track before the one it
+## stands on, this far past the joint [m]
+const BEYOND_ITS_TRACK:float = 58.0
 
 var _tracks:Array[RID] = []
 var _events:Array[RID] = []
@@ -264,6 +267,31 @@ func test_a_stop_ahead_is_not_lost_to_the_speed_given_after_it() -> void:
         speed += APPROACH_SPEED_STEP
 
     assert_eq(lost.size(), 0, "the stop ahead is the next speed at every speed, lost at %s" % [lost])
+
+
+## reports#113: Baltyk Miasto's shunter stopped at the joint before its end of shunting, which hangs
+## on the track before the one it stands on - its wagons stayed on a switch and the station waited
+## for the switch forever. The original looks for an event's position on the tracks after its own
+## (GetDistanceToEvent(), Driver.cpp:58-106)
+func test_an_event_standing_past_its_track_is_read_where_it_stands() -> void:
+    var line:RID = _track(Vector3.ZERO, Vector3(LINE_LENGTH / 2.0, 0.0, 0.0), null, LINE_VELOCITY, "line")
+    _track(Vector3(LINE_LENGTH / 2.0, 0.0, 0.0), Vector3(LINE_LENGTH, 0.0, 0.0), null, LINE_VELOCITY, "")
+    TrackServer.topology_rebuild()
+    var vehicle:RID = await _place("line", LINE_LENGTH / 4.0)
+    var end_of_shunting:Vector3 = Vector3(LINE_LENGTH / 2.0 + BEYOND_ITS_TRACK, 0.0, 0.0)
+    _signal(line, "OutsideStation", end_of_shunting)
+    # driving towards the joint
+    var toward_end:bool = RailVehicleServer.vehicle_trace_route(vehicle, 1, LINE_LENGTH)[0].toward_end
+    var trainset:MaszynaDriverTrainset = _trainset(vehicle, 1 if toward_end else -1)
+    var front:float = VehicleServer.vehicle_get_transform(vehicle).origin.x \
+            + VehicleServer.vehicle_get_dimensions(vehicle).z / 2.0
+    var route:MaszynaDriverRoute = MaszynaDriverRoute.new()
+
+    _update(route, vehicle, trainset, 0.0)
+
+    assert_eq(route.velocity_next, 0.0, "shunting ends at it")
+    assert_almost_eq(route.proximity_distance, end_of_shunting.x - front,
+            MaszynaDriverRoute.EVENT_TRACK_END_MARGIN, "where it stands, past the joint")
 
 
 func _curve(from:Vector3, to:Vector3) -> TrackCurve:

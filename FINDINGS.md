@@ -285,6 +285,10 @@ code belongs to the game's `FINDINGS.md`.
   (the driver closing up, coupling) measures between the couplers, as the original does below
   100 m (`coupler_get_distance()`, Driver.cpp:6672, DynObj.cpp:7577). *(10-12 the SN61
   that stopped against the other and never coupled)*
+* An event's position is not on its track: the scenery hangs an event on one track and places it on
+  the next, and the original looks for it on up to 3 tracks after or before its own
+  (`GetDistanceToEvent()`, Driver.cpp:58-106). Rounded onto its own track, an end of shunting
+  stopped a shunter at the joint. *(12-17 Bałtyk Miasto's shunter left its wagons on a switch)*
 
 ## State, ownership, events
 * A thing enters the world with its first position, not with its construction: drawn before it
