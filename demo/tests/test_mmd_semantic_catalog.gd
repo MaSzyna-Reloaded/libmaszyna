@@ -241,7 +241,7 @@ func test_every_operable_control_has_a_caption():
 
 ## Gauges and lamps the original binds straight to a value of a vehicle (Train.cpp:9329-9456,
 ## 12584-12779): label -> [widget, state key, target, inverted]
-const STATE_BOUND_LABELS:Dictionary = {
+var state_bound_labels:Dictionary = {
     "hvcurrent": [CabinGauge, "current0", CabinState.Target.CONTROLLED, false],
     "hvoltage": [CabinGauge, "high_voltage_gauge", CabinState.Target.CONTROLLED, false],
     "i-dynamicbrake": [CabinIndicator3D, "dynamic_brake_active", CabinState.Target.CONTROLLED, false],
@@ -262,8 +262,8 @@ const STATE_BOUND_LABELS:Dictionary = {
 
 
 func test_gauges_and_lamps_bound_to_a_vehicle_value():
-    for label:String in STATE_BOUND_LABELS:
-        var expected:Array = STATE_BOUND_LABELS[label]
+    for label:String in state_bound_labels:
+        var expected:Array = state_bound_labels[label]
         var entry:Dictionary = MmdSemanticCatalog.get_entry(label)
         assert_eq(entry.get("widget_class"), expected[0], label)
         assert_eq(entry["fixed_fields"]["state_property"], expected[1], label)
@@ -280,7 +280,7 @@ func test_manual_brake_lamp_lights_while_the_brake_is_applied():
 
 ## The cab's computed lamps and gauges (MaszynaCabinIndicators, MaszynaCabinMainSwitch,
 ## MaszynaCabinClock) and the vehicle values of the Mover the rest read: label -> [widget, state key]
-const COMPUTED_LABELS:Dictionary = {
+var computed_labels:Dictionary = {
     "clock_seconds": [CabinGauge, "clock_seconds"],
     "clock_minutes": [CabinGauge, "clock_minutes"],
     "clock_hours": [CabinGauge, "clock_hours"],
@@ -324,8 +324,8 @@ const COMPUTED_LABELS:Dictionary = {
 
 
 func test_computed_and_mover_bound_labels():
-    for label:String in COMPUTED_LABELS:
-        var expected:Array = COMPUTED_LABELS[label]
+    for label:String in computed_labels:
+        var expected:Array = computed_labels[label]
         var entry:Dictionary = MmdSemanticCatalog.get_entry(label)
         assert_eq(entry.get("widget_class"), expected[0], label)
         assert_eq(entry.get("fixed_fields", {}).get("state_property"), expected[1], label)
