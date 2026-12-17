@@ -214,7 +214,7 @@ const BRAKING_FROM:float = 0.1
 var position:float = POSITION_RUNNING
 ## UniversalBrakeButtons' ub_UnlockPipe: the main pipe's lock held open
 var _unlocking_pipe:bool = false
-## The releaser hinted for the old main pipe lock, standing (_control_releaser())
+## The releaser hinted for the old main pipe lock, standing (control_releaser())
 var _releasing_locked_pipe:bool = false
 ## fBrakeTime [s]
 var delay:float = 0.0
@@ -441,7 +441,6 @@ func control(situation:MaszynaDriverTraction.Situation, elapsed:float) -> void:
         # told to turn, the brake left applied in the cab it leaves is let go (Driver.cpp:8171-8175)
         if situation.order & MaszynaAIDriver.Order.CHANGE_DIRECTION:
             MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.INDEPENDENT_BRAKE_RELEASE)
-    _control_releaser(situation, acceleration)
 
 
 ## brakingforcedecrease's action as the wheels slip: the brakes eased once (control_wheelslip(),
@@ -581,8 +580,14 @@ func release_local_brake(vehicle:RID, cabin:RID) -> void:
 ## control_releaser() (Driver.cpp:8191-8250): the releaser held while the driver wants to go and
 ## the pipe is empty - the handle at the position that unlocks the pipe first, where the vehicle
 ## has one - or its own brake overcharged, or pressing the buffers - a locomotive whose control
-## reservoir stayed fuller than the pipe keeps braking otherwise
-func _control_releaser(situation:MaszynaDriverTraction.Situation, acceleration:float) -> void:
+## reservoir stayed fuller than the pipe keeps braking otherwise. A step of its own before the
+## braking force, as the original's (UpdateSituation(): control_releaser() before
+## control_braking_force()): control() leaves the brakes alone while the buffers are pressed, the
+## releaser does not - a locomotive braked by the train brake applied to uncouple trips its pressure
+## switch over 2 bar and cannot press (FINDINGS.md,
+## 2026-12-17 "the SM42s that pressed the buffers forever")
+func control_releaser(situation:MaszynaDriverTraction.Situation) -> void:
+    var acceleration:float = situation.speed.acceleration_desired
     var vehicle:RID = situation.vehicle
     var brake:MaszynaMoverRailVehicleBrake = _brake(vehicle)
     var train_type:MaszynaMoverRailVehicleController.TrainType = (

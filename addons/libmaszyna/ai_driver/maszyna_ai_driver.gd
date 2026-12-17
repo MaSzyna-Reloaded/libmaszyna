@@ -1010,6 +1010,7 @@ func _update(driver:RID) -> void:
         MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.INDEPENDENT_BRAKE_RELEASE_OTHER_END)
     state.braking.control_main_pipe(situation)
     if state.traction.prepare(situation):
+        state.braking.control_releaser(situation)
         state.traction.control(situation)
         state.braking.control(situation, elapsed)
     if in_control:
