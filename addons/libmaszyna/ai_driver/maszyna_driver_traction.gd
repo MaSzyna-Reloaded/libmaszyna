@@ -234,8 +234,13 @@ func control(situation:Situation) -> void:
 func press(situation:Situation) -> void:
     var engine:RailVehicleEngine = VehicleServer.vehicle_component_get(
             situation.controlling, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine
-    if absf(engine.get_tractive_force() if engine else 0.0) < PRESSING_FORCE:
-        increase(situation)
+    var force:float = engine.get_tractive_force() if engine else 0.0
+    var increased:bool = false
+    if absf(force) < PRESSING_FORCE:
+        increased = increase(situation)
+    # the force reached by the power added shows on the next update's line
+    GameLog.get_logger("ai").debug("press %s force=%.0f pressing_force=%.0f increased=%s" % [
+            VehicleServer.vehicle_get_id(situation.vehicle), force, PRESSING_FORCE, increased])
 
 
 ## IncSpeed(): a step of power; true when the controllers moved

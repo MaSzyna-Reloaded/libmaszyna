@@ -17,6 +17,18 @@ func increase(situation:MaszynaDriverTraction.Situation) -> bool:
             situation.controlling, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleDieselElectricEngine
     if engine == null:
         return false
+    # the pressure switch trips over 2.0 bar in the cylinders or under 3.6 bar in the pipe
+    # (MotorConnectorsCheck(), Mover.cpp:6478)
+    var brake:RailVehicleBrake = RailVehicleServer.vehicle_component_get(
+            situation.controlling, RailVehicleComponentType.COMPONENT_BRAKES) as RailVehicleBrake
+    GameLog.get_logger("ai").debug(("increase %s overload_relay_open=%s pressure_switch_tripped=%s"
+            + " brake_pressure=%.3f pipe_pressure=%.3f"
+            + " main_no_power_pos=%s line_contactor_closed=%s ready=%s pressing=%s main_position=%d") % [
+            VehicleServer.vehicle_get_id(situation.vehicle), situation.trainset.motor_overload_relay_open,
+            engine.is_pressure_switch_tripped(), brake.get_air_pressure() if brake else NAN,
+            brake.get_pipe_pressure() if brake else NAN, engine.get_main_no_power_pos(),
+            engine.is_line_contactor_closed(), situation.trainset.ready, situation.pressing,
+            main_powercontroller_position(situation)])
     # not with the overload relay or the pressure switch tripped; past the first position only
     # once the line contactors closed
     if situation.trainset.motor_overload_relay_open or engine.is_pressure_switch_tripped():
