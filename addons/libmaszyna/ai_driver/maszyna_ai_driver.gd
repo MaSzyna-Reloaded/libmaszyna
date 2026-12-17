@@ -238,6 +238,7 @@ class AIDriverState:
 
 
 var _drivers:Dictionary[RID, AIDriverState] = {}
+var _log:GameLogger = GameLog.get_logger("ai")
 
 
 func _init() -> void:
@@ -632,7 +633,7 @@ func _handle_command(driver:RID, command:String, value1:float, value2:float, pos
         return
     var vehicle:RID = VehicleServer.person_get_vehicle(driver)
     # the original writes every order to its log (TController::PutCommand(), Driver.cpp:4470)
-    GameLog.get_logger("ai").debug("%s: %s %s %s (order %s)" % [
+    _log.debug("%s: %s %s %s (order %s)" % [
             VehicleServer.vehicle_get_id(vehicle), command, value1, value2,
             state.orders[state.order_position]])
     if command.begins_with(TIMETABLE_PREFIX):
@@ -1324,6 +1325,11 @@ func _update_disconnect(situation:MaszynaDriverTraction.Situation) -> void:
     var state:AIDriverState = situation.state
     var vehicle:RID = situation.vehicle
     var in_control:bool = DriverServer.vehicle_is_control_active(vehicle)
+    _log.debug("disconnect %s vehicle_count=%d pressing=%s direction=%d direction_order=%d" % [
+            VehicleServer.vehicle_get_id(vehicle), state.vehicle_count, state.pressing, state.direction,
+            state.direction_order]
+            + " trainset_direction=%d braked=%s direction_backup=%d in_control=%s" % [
+            state.trainset.direction, state.trainset.braked, state.direction_backup, in_control])
     if state.vehicle_count >= 0:
         # a player may have uncoupled already, or before the order: as many units left as are to
         # stay, it is done (Driver.cpp:7104-7111) - the units from the driver's vehicle to the end,
@@ -1372,7 +1378,18 @@ func _update_disconnect(situation:MaszynaDriverTraction.Situation) -> void:
                 # refused until the buffers are pressed enough: it presses on
                 if in_control:
                     MaszynaDriverHints.send(decoupled, "coupler_disconnect", end)
-                if not _is_coupled_by(decoupled, end, RailVehicleController.COUPLING_FLAG_COUPLER):
+                # the gap between the couplers held: a screw coupler comes undone only pressed
+                # under 0.01 m (DettachStatus(), Mover.cpp:614). The chain comes from the far end
+                # through `end`, so the neighbour stands right before the vehicle uncoupled
+                var coupled:Array[RID] = RailVehicleServer.vehicle_get_coupled(decoupled, end,
+                        RailVehicleController.COUPLING_FLAG_COUPLER)
+                var position:int = coupled.find(decoupled)
+                var other:RID = coupled[position - 1] if position > 0 else RID()
+                _log.debug("disconnect %s decoupled=%s end=%d other=%s distance=%.3f" % [
+                        VehicleServer.vehicle_get_id(vehicle), VehicleServer.vehicle_get_id(decoupled), end,
+                        VehicleServer.vehicle_get_id(other) if other.is_valid() else "<none>",
+                        RailVehicleServer.coupler_get_distance(decoupled, other) if other.is_valid() else INF])
+                if not other.is_valid():
                     state.vehicle_count = -2
                     # an adapter the front vehicle's end was fitted with comes off (couplingadapterremove,
                     # Driver.cpp:7068-7070; driverhints.cpp:1226-1232)
