@@ -1249,29 +1249,80 @@ func _release_engine(situation:MaszynaDriverTraction.Situation) -> bool:
     return released
 
 
-## Activation() (Driver.cpp:2051-2145), the computer's own: turning a standing vehicle - the controls
-## zeroed, the crew to the cab facing the new way (CabOccupied = iDirection), that cab switched on.
-## The reverser is left to _prepare_direction(), called right after: the original sets it here with
-## DirectionForward(true) - always cab-relative forward, never through the directionforward hint,
-## which (OrderDirectionChange(1, ...)) would instead want DirActive = CabActive and fight the very
-## next PrepareDirection() call over a rear-cab driver. A move to another vehicle of the trainset is
-## not ported (TODO.md).
+## Activation() (Driver.cpp:2445-2532), the computer's own: turning a standing vehicle - the controls
+## zeroed, the brakes of a cab left for another one the control line joins let off and cut off, the
+## crew to the cab facing the new way at the end of the unit that way (CabOccupied = iDirection) -
+## an EN57's other cab car, never the rear of the cab car it sat in - that cab switched on, and the
+## spring brake as it was. The reverser is left to _prepare_direction(), called right after: the
+## original sets it here with DirectionForward(true) - always cab-relative forward, never through
+## the directionforward hint, which (OrderDirectionChange(1, ...)) would instead want DirActive =
+## CabActive and fight the very next PrepareDirection() call over a rear-cab driver. A driver already
+## in the vehicle at that end swaps places with this one.
 func _activation(state:AIDriverState) -> void:
     var driver:RID = state.driver
     var vehicle:RID = VehicleServer.person_get_vehicle(driver)
     state.direction = state.direction_order
     var situation:MaszynaDriverTraction.Situation = _read_situation(state)
+    var spring_brake:RailVehicleSpringBrake = RailVehicleServer.vehicle_component_get(
+            vehicle, RailVehicleComponentType.COMPONENT_SPRING_BRAKE) as RailVehicleSpringBrake
+    var spring_braked:bool = spring_brake and spring_brake.get_active()
     MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.MASTER_CONTROLLER_SET_ZERO_SPEED)
     MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.DIRECTION_NONE)
-    # the crew straight to the cab of the new way, as the original sets CabOccupied = iDirection
-    # (Driver.cpp:2067-2068, 2120) - the cab switched off by the vehicle, not through the cab
-    if not _cabin_direction(driver) == state.direction:
+    # the vehicles the control line joins the new way, the farthest first (FirstFind(),
+    # Driver.cpp:2476)
+    var unit:Array[RID] = RailVehicleServer.vehicle_get_coupled(vehicle,
+            RailVehicleController.COUPLER_END_FRONT if state.direction > 0 else RailVehicleController.COUPLER_END_REAR,
+            RailVehicleController.COUPLING_FLAG_CONTROL)
+    # a cab left for one the control line joins neither brakes its car nor feeds the pipe the other
+    # cab drives (Driver.cpp:2463-2471) - done while the cab is still switched on, as its controls are
+    if unit.size() > 1:
+        state.braking.release_local_brake(vehicle, situation.cabin)
+        if spring_braked:
+            MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.SPRING_BRAKE_OFF)
+        state.braking.cut_off_handle(vehicle, situation.cabin)
+    # the crew straight to the cab of the new way at the end of the unit (Driver.cpp:2472-2497,
+    # 2514) - the cab switched off by the vehicle, not through the cab. A vehicle the other way
+    # round is driven the other way along itself (Driver.cpp:2482-2485), and so is the way ordered:
+    # both are the driver's vehicle's
+    var target:RID = unit[0]
+    if not (target == vehicle and _cabin_direction(driver) == state.direction):
+        var turned:bool = not target == vehicle and not RailVehicleServer.vehicle_is_reversed_in_trainset(target) \
+                == RailVehicleServer.vehicle_is_reversed_in_trainset(vehicle)
+        var direction:int = -state.direction if turned else state.direction
+        # a driver already in the vehicle at the far end - a double traction's - takes this one's
+        # place, in the same cab (Driver.cpp:2477-2494): out first, so that neither waits for the
+        # other's seat, and in again once this one has moved
+        var other:RID = RID() if target == vehicle else DriverServer.vehicle_get_driver(target)
+        var other_cabin:RID = VehicleServer.person_get_cabin(other)
+        var other_role:VehiclePersonRole.Role = VehicleServer.person_get_role(other)
+        if other.is_valid():
+            VehicleServer.cabin_person_leave(other_cabin, other)
         VehicleServer.vehicle_send_command(vehicle, "cab_activation", false)
-        VehicleServer.cabin_person_move(RailVehicleServer.vehicle_get_cabin(vehicle,
-                RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT if state.direction > 0
+        var moved:Error = VehicleServer.cabin_person_move(RailVehicleServer.vehicle_get_cabin(target,
+                RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT if direction > 0
                 else RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR), driver)
+        if moved == OK:
+            state.direction = direction
+            state.direction_order = direction
+        if other.is_valid():
+            # the cab of the same end, or the one this one left where the vehicle has none there
+            # (CabOccupied taken over as it was, Driver.cpp:2490); back where it sat when this one
+            # could not move
+            var seat:RID = other_cabin
+            if moved == OK:
+                seat = RailVehicleServer.vehicle_get_cabin(vehicle, RailVehicleServer.cabin_get_kind(other_cabin))
+                if not seat.is_valid():
+                    seat = situation.cabin
+            VehicleServer.cabin_person_enter(seat, other, other_role)
+    var occupied:RID = VehicleServer.person_get_vehicle(driver)
+    if not occupied == vehicle:
+        # the vehicle its controls drive, from the new one (ControllingSet(), Driver.cpp:2500)
+        state.trainset.update(occupied, state.direction, _has_diesel_engine(occupied))
     situation = _read_situation(state)
     MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.CAB_ACTIVATION)
+    # the spring brake as it was, in the vehicle driven now (Driver.cpp:2517)
+    MaszynaDriverHints.cue(situation,
+            MaszynaDriverHints.Hint.SPRING_BRAKE_ON if spring_braked else MaszynaDriverHints.Hint.SPRING_BRAKE_OFF)
 
 
 ## UpdateConnect() (Driver.cpp:6993-7055): within CONNECT_DISTANCE of the vehicle ahead the front

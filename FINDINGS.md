@@ -294,6 +294,11 @@ code belongs to the game's `FINDINGS.md`.
   buffers. Folded into the braking step behind that return, the SM42s pressing to uncouple kept
   their cylinders filled, tripped the pressure switch and never uncoupled. *(12-17 the SM42s that
   pressed the buffers forever)*
+* A unit is driven from a cab at its end: the Mover sends a cab's commands only behind it
+  (`SendCtrlToNext()`), so a driver turning a unit moves along the control line to the far cab
+  car, as `Activation()` does - never to the rear cab of the car it sat in. From there the doors
+  reached no car of the unit and its train stood at the platform for good. *(12-18 the EN57 that
+  never left Dębica)*
 
 ## State, ownership, events
 * A thing enters the world with its first position, not with its construction: drawn before it
