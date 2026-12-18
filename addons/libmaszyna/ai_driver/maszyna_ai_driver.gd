@@ -627,21 +627,28 @@ func get_internal_state(driver:RID) -> Dictionary:
     }
 
 
-func _handle_command(driver:RID, command:String, value1:float, value2:float, position:Vector3) -> void:
+## An order for the driver (TController::PutCommand(), Driver.cpp:4906): from the place that sent
+## it, or from none - a trainset's, the driver's own from its route (Driver.cpp:1849, 9270-9288)
+func _handle_command(driver:RID, driver_command:DriverCommand) -> void:
     var state:AIDriverState = _drivers.get(driver)
     if not state:
         return
+    var command:String = driver_command.get_command()
+    var value1:float = driver_command.get_value1()
+    var value2:float = driver_command.get_value2()
+    var position:Vector3 = driver_command.get_origin()
     var vehicle:RID = VehicleServer.person_get_vehicle(driver)
     # the original writes every order to its log (TController::PutCommand(), Driver.cpp:4470)
     _log.debug("%s: %s %s %s (order %s)" % [
             VehicleServer.vehicle_get_id(vehicle), command, value1, value2,
             state.orders[state.order_position]])
     if command.begins_with(TIMETABLE_PREFIX):
-        _take_timetable(driver, state, command.trim_prefix(TIMETABLE_PREFIX), value1, value2, position)
+        _take_timetable(driver, state, driver_command)
         return
     match command:
         "SetVelocity":
-            state.command_position = position
+            if driver_command.has_origin():
+                state.command_position = position
             _cue_start_horn(state, vehicle, value1)
             if not value1 == 0.0 and not state.orders[state.order_position] == Order.OBEY_TRAIN:
                 if not state.engine_active:
@@ -652,7 +659,8 @@ func _handle_command(driver:RID, command:String, value1:float, value2:float, pos
             state.velocity = value1
             state.velocity_next = value2
         "ShuntVelocity":
-            state.command_position = position
+            if driver_command.has_origin():
+                state.command_position = position
             _cue_start_horn(state, vehicle, value1)
             if not state.engine_active:
                 _order_next(state, Order.PREPARE_ENGINE)
@@ -681,7 +689,7 @@ func _handle_command(driver:RID, command:String, value1:float, value2:float, pos
                 _order_next(state, Order.PREPARE_ENGINE)
             if value1 == 0.0:
                 state.direction_order = -state.direction
-            else:
+            elif driver_command.has_origin():
                 state.direction_order = _direction_towards(driver, position, value1)
             if not state.direction_order == state.direction:
                 _order_next(state, Order.CHANGE_DIRECTION)
@@ -827,8 +835,8 @@ func _update(driver:RID) -> void:
                 if state.guard_radio and left_channel > 0:
                     state.guard_radio = left_channel
                 state.guard_signal_due = state.guard_signal != null
-    for command:Array in state.route.commands:
-        _handle_command(driver, command[0], command[1], command[2], command[3])
+    for command:DriverCommand in state.route.commands:
+        _handle_command(driver, command)
     # the guard's message, once the way is clear and the stop waited out - to a player's train as
     # much as to its own (UpdateObeyTrain(), Driver.cpp:6850-6884)
     if state.guard_signal_due and state.orders[state.order_position] == Order.OBEY_TRAIN \
@@ -1581,10 +1589,13 @@ static func _power24_available(vehicle:RID) -> bool:
 
 
 ## `Timetable:<name> <velocity> <minutes>` (Driver.cpp:4494-4576): the timetable, the first station
-## to drive to, the direction towards where the order came from and the orders it makes
-func _take_timetable(
-    driver:RID, state:AIDriverState, name:String, velocity:float, minutes:float, position:Vector3
-) -> void:
+## to drive to, the direction towards the place the order came from - a scenery turns a train at its
+## station so, at a place it names, the world's origin as well - with the crew at once in the cab
+## facing that way, and the orders it makes (Driver.cpp:5008-5049)
+func _take_timetable(driver:RID, state:AIDriverState, command:DriverCommand) -> void:
+    var name:String = command.get_command().trim_prefix(TIMETABLE_PREFIX)
+    var velocity:float = command.get_value1()
+    var minutes:float = command.get_value2()
     var timetable:RID = RID()
     if not name == NO_TIMETABLE:
         var directory:String = MaszynaGameDirectory.get_game_dir().path_join(SCENERY_DIRECTORY)
@@ -1624,8 +1635,12 @@ func _take_timetable(
             # its caption beside it (openal_buffer::fetch_caption(), audio.cpp:84-94)
             state.guard_transcript = MaszynaSoundCaption.from_sound_file(path.get_basename())
             state.guard_radio = state.radio_channel if state.radio_channel > 0 else RADIO_CHANNEL_DEFAULT
-    if not position == Vector3.ZERO:
-        state.direction_order = _direction_towards(driver, position, velocity)
+    if command.has_origin():
+        state.direction_order = _direction_towards(driver, command.get_origin(), velocity)
+        if DriverServer.vehicle_is_control_active(VehicleServer.person_get_vehicle(driver)):
+            _activation(state)
+    # the tracks read afresh: the way may have changed and the stops are to be found again (TableClear())
+    state.route.forget()
     _orders_init(state, VehicleServer.person_get_vehicle(driver), absf(velocity))
 
 

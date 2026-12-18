@@ -42,7 +42,7 @@ func test_the_line_breaker_is_left_alone_without_the_line_voltage() -> void:
     if not driver.is_valid():
         return
     var cabin:RID = VehicleServer.person_get_cabin(driver)
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     var worked:Array[String] = []
     var hinted:bool = false
     for _tick:int in ticks(WATCHED_UPDATES * MaszynaAIDriver.PREPARE_TIME):

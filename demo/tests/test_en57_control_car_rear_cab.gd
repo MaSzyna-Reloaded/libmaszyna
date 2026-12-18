@@ -118,7 +118,7 @@ func test_the_motor_cars_active_cab_follows_the_control_cars_rear_cab() -> void:
     var motor_car:VehicleController = cars[1]
     var driver:RID = get_vehicle_driver(cab_car.get_rid())
     attach_driver_implementation(driver, MaszynaAIDriver.new())
-    DriverServer.driver_send_command(driver, "ShuntVelocity", SHUNT_VELOCITY, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("ShuntVelocity", SHUNT_VELOCITY, 0.0))
 
     if not await wait_simulated_until(func() -> bool: return not int(cab_car.get_state()["cabin"]) == 0,
             DRIVE_TIMEOUT, "the control car's own cab active"):
@@ -167,7 +167,7 @@ func test_the_motor_cars_master_controller_steps_from_the_control_cars_rear_cab(
     assert_not_null(master, "the motor car has a master controller")
     var driver:RID = get_vehicle_driver(cab_car.get_rid())
     attach_driver_implementation(driver, MaszynaAIDriver.new())
-    DriverServer.driver_send_command(driver, "ShuntVelocity", SHUNT_VELOCITY, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("ShuntVelocity", SHUNT_VELOCITY, 0.0))
 
     var moved:bool = false
     for _tick:int in ticks(FULL_PREPARE_TIMEOUT):
@@ -308,7 +308,7 @@ func test_the_computer_turning_a_unit_moves_to_the_other_control_car() -> void:
     var other_cab_car:VehicleController = cars[2]
     var driver:RID = get_vehicle_driver(cab_car.get_rid())
     attach_driver_implementation(driver, MaszynaAIDriver.new())
-    DriverServer.driver_send_command(driver, "Change_direction", 0.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Change_direction", 0.0, 0.0))
 
     assert_true(await _drive_until_in(driver, other_cab_car.get_rid(), cars), "the driver in the other control car")
     assert_eq(RailVehicleServer.cabin_get_kind(VehicleServer.person_get_cabin(driver)),
@@ -330,7 +330,7 @@ func test_the_computer_turning_a_unit_swaps_places_with_the_driver_at_its_far_en
     var other:RID = get_vehicle_driver(other_cab_car.get_rid())
     attach_driver_implementation(driver, MaszynaAIDriver.new())
     attach_driver_implementation(other, DriverImplementation.new())
-    DriverServer.driver_send_command(driver, "Change_direction", 0.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Change_direction", 0.0, 0.0))
 
     assert_true(await _drive_until_in(driver, other_cab_car.get_rid(), cars), "the driver in the other control car")
     assert_eq(VehicleServer.person_get_cabin(driver),

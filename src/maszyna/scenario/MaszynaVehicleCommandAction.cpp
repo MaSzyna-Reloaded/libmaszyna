@@ -78,7 +78,8 @@ namespace godot {
         }
         RID driver = drivers->vehicle_get_driver(p_activator);
         if (driver.is_valid()) {
-            drivers->driver_send_command(driver, text, command_value1, command_value2, position);
+            drivers->driver_send_command(
+                    driver, DriverCommand::create_from(text, command_value1, command_value2, position));
             return;
         }
         // nobody aboard: a load is the vehicle's own, anything else goes to the driver of its trainset
@@ -95,7 +96,8 @@ namespace godot {
                 driver = drivers->vehicle_get_driver(vehicles[i]);
             }
             if (driver.is_valid()) {
-                drivers->driver_send_command(driver, text, command_value1, command_value2, position);
+                drivers->driver_send_command(
+                        driver, DriverCommand::create_from(text, command_value1, command_value2, position));
                 return;
             }
         }

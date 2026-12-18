@@ -56,7 +56,7 @@ func test_a_standing_player_is_hinted_the_releaser_for_a_locked_pipe() -> void:
             _vehicle, RailVehicleComponentType.COMPONENT_BRAKES) as MaszynaMoverRailVehicleBrake
     assert_eq(brake.cntrl_brake_handle_type, MaszynaMoverRailVehicleBrake.BRAKE_HANDLE_TYPE_FV4A, "the ET22 has an FV4a")
     assert_eq(brake.valve_type, MaszynaMoverRailVehicleBrake.BRAKE_VALVE_LST, "over an LSt distributor")
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     if not await wait_simulated_until(func() -> bool: return get_driver_internal_state(driver)["engine_active"],
             ENGINE_READY_SECONDS, "the driver's locomotive ready"):
         return

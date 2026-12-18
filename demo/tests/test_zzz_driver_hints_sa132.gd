@@ -185,7 +185,7 @@ func test_releasing_the_train_brakes_shows_the_independent_brakes_key() -> void:
         await _hold(&"local_brake_increase")
         if brake.get_local_position_normalized() == before:
             break
-    DriverServer.driver_send_command(_driver, "ShuntVelocity", SHUNT_VELOCITY, 0.0)
+    DriverServer.driver_send_command(_driver, DriverCommand.create("ShuntVelocity", SHUNT_VELOCITY, 0.0))
     await wait_simulated_until(func() -> bool:
             return _hinted([MaszynaDriverHints.Hint.BRAKING_FORCE_SET_ZERO]).size() > 0,
             DRIVER_UPDATE_SECONDS, "the train brakes' release hinted")
