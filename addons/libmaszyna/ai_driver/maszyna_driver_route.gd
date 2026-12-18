@@ -158,8 +158,6 @@ enum BackwardCommand { NONE, SET_VELOCITY, SHUNT_VELOCITY, COMMAND }
 ## The orders a driver looks behind in - shunting, coupling up, or none at all (Driver.cpp:5413)
 const SHUNTING_ORDERS:int = MaszynaAIDriver.Order.SHUNT | MaszynaAIDriver.Order.LOOSE_SHUNT \
         | MaszynaAIDriver.Order.CONNECT
-## A memory's text that is a speed, not a command for a standing driver (TMemCell::IsVelocity())
-const VELOCITY_COMMANDS:Array[String] = ["SetVelocity", "ShuntVelocity", "OutsideStation", "SetProximityVelocity"]
 
 ## What an entry means (TSpeedPosFlag, Driver.h:127-149)
 ## How far past a cab signalling magnet it still acts [m] (magnetrange, Driver.cpp:1423)
@@ -768,7 +766,10 @@ func backward_scan(order:int, trainset:MaszynaDriverTrainset) -> BackwardCommand
             if pull_up or command == "ShuntVelocity":
                 return (BackwardCommand.SHUNT_VELOCITY if velocity_next == 0.0 and velocity > 0.0
                         else BackwardCommand.NONE)
-            return BackwardCommand.COMMAND if command and not command in VELOCITY_COMMANDS else BackwardCommand.NONE
+            # a command the memory holds to send - not a stop point's, an outside station's nor a cab
+            # signal's (e->is_command(), Driver.cpp:6118; TMemCell::CommandCheck(), MemCell.cpp:52-104)
+            return BackwardCommand.COMMAND if MaszynaScenarioEventServer.memory_has_command(action.source) \
+                    else BackwardCommand.NONE
         if segment.line_end:
             break
     return BackwardCommand.NONE
