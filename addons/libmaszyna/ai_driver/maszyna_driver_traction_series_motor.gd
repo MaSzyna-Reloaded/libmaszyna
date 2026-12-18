@@ -50,6 +50,7 @@ func increase(situation:MaszynaDriverTraction.Situation) -> bool:
             situation.controlling, VehicleComponentType.COMPONENT_ENGINE) as MaszynaMoverRailVehicleElectricSeriesEngine
     if engine == null:
         return false
+    _log(situation, engine, "increase")
     # an engine running off its battery reckons with the battery's voltage (Driver.cpp:3424-3426)
     var controlling:RailVehicleController = VehicleServer.vehicle_get_controller(situation.controlling) as RailVehicleController
     var power_supply:RailVehiclePowerSupply = RailVehicleServer.vehicle_component_get(
@@ -139,6 +140,12 @@ func increase(situation:MaszynaDriverTraction.Situation) -> bool:
         safe_velocity = engine.get_next_position_velocity(not use_field_shunt)
     var step_current:float = engine.get_circuit_imin() \
             if trainset.brake_pressure_max < RELEASED_BRAKE_PRESSURE else float(engine.circuit_imin_low)
+    GameLog.get_logger("ai").debug(("series step %s series=%s high_threshold=%s field_shunt=%s parallel_early=%s"
+            + " current=%.1f step_current=%.1f safe_velocity=%.1f voltage=%.0f series_voltage=%.0f min_voltage=%.0f"
+            + " branches=%d main_delayed=%s") % [
+            VehicleServer.vehicle_get_id(situation.vehicle), use_series, use_high_threshold, use_field_shunt,
+            parallel_early, current, step_current, safe_velocity, voltage, series_mode_voltage, min_voltage, branches,
+            master_controller(situation.vehicle).get_main_delayed()])
     if not (current < step_current or VehicleServer.vehicle_get_speed(situation.controlling) > safe_velocity):
         return false
     var margin:float = (HEAVY_POWER_MARGIN if heavy else POWER_MARGIN) * engines
@@ -160,6 +167,10 @@ func increase(situation:MaszynaDriverTraction.Situation) -> bool:
 
 
 func decrease(situation:MaszynaDriverTraction.Situation, _force:bool = false) -> bool:
+    var series:MaszynaMoverRailVehicleElectricSeriesEngine = VehicleServer.vehicle_component_get(
+            situation.controlling, VehicleComponentType.COMPONENT_ENGINE) as MaszynaMoverRailVehicleElectricSeriesEngine
+    if series:
+        _log(situation, series, "decrease")
     # the field shunt off first
     if second_controller_position(situation) > 0:
         return set_second_controller(situation, 0)
@@ -186,3 +197,26 @@ func decrease(situation:MaszynaDriverTraction.Situation, _force:bool = false) ->
 
 func control_handles(situation:MaszynaDriverTraction.Situation) -> void:
     control_series_motor_handles(situation)
+
+
+## What the power decisions of a series motor go by, for a diagnostic line: the controllers, the
+## current against its thresholds, the relays, the speed and acceleration wanted against the
+## trainset's (control()'s reasons to take power off), the slope, the couplers, the wheels and the
+## brakes
+func _log(situation:MaszynaDriverTraction.Situation, engine:MaszynaMoverRailVehicleElectricSeriesEngine,
+        action:String) -> void:
+    var wheels:RailVehicleWheels = VehicleServer.vehicle_component_get(
+            situation.controlling, VehicleComponentType.COMPONENT_WHEELS) as RailVehicleWheels
+    var trainset:MaszynaDriverTrainset = situation.trainset
+    GameLog.get_logger("ai").debug(("series %s %s main=%d power=%d second=%d current=%.1f imax=%.1f imin=%.1f"
+            + " overload=%s pressure_switch=%s line_contactor=%s ready=%s pressing=%s velocity=%.2f"
+            + " velocity_desired=%.1f acceleration=%.3f acceleration_desired=%.3f gravity=%.3f stretched=%s"
+            + " slipping=%s force=%.0f brake_pressure_max=%.3f") % [
+            action, VehicleServer.vehicle_get_id(situation.vehicle), main_controller_position(situation),
+            main_powercontroller_position(situation), second_controller_position(situation),
+            engine.get_motor_current(), engine.get_circuit_imax(), engine.get_circuit_imin(),
+            trainset.motor_overload_relay_open, engine.is_pressure_switch_tripped(), engine.is_line_contactor_closed(),
+            trainset.ready, situation.pressing, situation.directional_speed, situation.speed.velocity_desired,
+            trainset.acceleration, situation.speed.acceleration_desired, trainset.gravity_acceleration,
+            trainset.coupler_stretched, wheels.get_slipping() if wheels else false, engine.get_tractive_force(),
+            trainset.brake_pressure_max])

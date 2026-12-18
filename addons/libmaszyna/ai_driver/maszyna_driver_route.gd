@@ -134,6 +134,8 @@ const NEXT_STATION_AFTER_PASSING:float = 250.0
 const NEXT_STATION_SHOWN:float = -1.0
 ## No signal read yet (d_to_next_sem, Driver.cpp:877)
 const NO_SIGNAL_DISTANCE:float = 10000.0
+## The entries ahead a diagnostic line describes (describe_ahead())
+const DESCRIBED_ENTRIES:int = 6
 ## Standing still [km/h] (Driver.cpp:921, 1080)
 const STOPPED_SPEED:float = 0.01
 ## An odd first number of a stop keeps the train there until the way is clear (Driver.cpp:1317)
@@ -380,6 +382,8 @@ func update(
     var signal_found:bool = false
     var go:String = ""
     var command_entry:Entry = null
+    # the entry that let it go, for the diagnostic line
+    var go_entry:Entry = null
     var let_go:Array[Entry] = []
     for entry:Entry in _table:
         # a cab signalling magnet sets the signal off while the front is past it by the vehicle's
@@ -443,11 +447,13 @@ func update(
                             velocity = NO_LIMIT
                         elif not velocity == 0.0 and go.is_empty():
                             go = "ShuntVelocity"
+                            go_entry = entry
                             if allowed == 0.0:
                                 allowed = velocity
                     Kind.SEMAPHORE:
                         if (velocity < 0.0 or velocity >= GO_SPEED) and go.is_empty():
                             go = "SetVelocity"
+                            go_entry = entry
                             if allowed == 0.0:
                                 allowed = NO_LIMIT
                     Kind.COMMAND:
@@ -471,6 +477,7 @@ func update(
                 # passed, a Tm letting it go gives its speed and is let go of - the player stands at
                 # the dwarf, often a metre past it (TableUpdateEvent(), Driver.cpp:1649-1665)
                 go = "ShuntVelocity"
+                go_entry = entry
                 allowed = velocity
                 let_go.append(entry)
                 continue
@@ -480,6 +487,7 @@ func update(
                 # behind the train holds nothing - kept, it braked the train hard every time a
                 # signal behind it closed (TableUpdateEvent(), Driver.cpp:1662-1679)
                 go = "SetVelocity"
+                go_entry = entry
                 allowed = NO_LIMIT
                 let_go.append(entry)
                 continue
@@ -582,6 +590,10 @@ func update(
                 commands.append(DriverCommand.create(command_entry.command, command_entry.value1, command_entry.value2))
                 # sent: the memory has no command any more, and says so (send_command(), Event.cpp:645-649)
                 MaszynaScenarioEventServer.memory_command_sent(command_entry.action.source)
+    if commands and go in ["SetVelocity", "ShuntVelocity", "Command"]:
+        GameLog.get_logger("ai").debug("route %s go=%s allowed=%.1f next=%.1f from=%s" % [
+                VehicleServer.vehicle_get_id(vehicle), go, allowed, velocity_next,
+                _describe_entry(command_entry if go == "Command" else go_entry)])
     # the vehicles ahead, from the front of the trainset the way it drives (scan_obstacles(),
     # Driver.cpp:6638-6680)
     obstacle = null
@@ -780,6 +792,29 @@ static func event_along(segments:Array[TrackRouteSegment], index:int, position:V
             return along
         at += direction
     return along
+
+
+## The first DESCRIBED_ENTRIES entries of the table not passed yet, for a diagnostic line: each its
+## kind, its event's name or its track's, how far ahead [m], the speed from there on and the command
+## it carries
+func describe_ahead() -> String:
+    var described:PackedStringArray = []
+    for entry:Entry in _table:
+        if entry.passed:
+            continue
+        described.append(_describe_entry(entry))
+        if described.size() == DESCRIBED_ENTRIES:
+            break
+    return " ".join(described)
+
+
+## One entry of the table for a diagnostic line: its kind, its event's name or its track's, how far
+## ahead [m], the speed from there on and the command it carries
+static func _describe_entry(entry:Entry) -> String:
+    var name:String = ScenarioEventServer.event_get_name(entry.event) if entry.event.is_valid() \
+            else TrackServer.track_get_name(entry.segment.track_rid) if entry.segment else ""
+    return "%s:%s@%.1f v=%.1f%s" % [Kind.find_key(entry.kind), name, entry.distance, entry.velocity,
+            " cmd=%s(%.1f,%.1f)" % [entry.command, entry.value1, entry.value2] if entry.command else ""]
 
 
 ## FirstSemaphorDist: how far ahead [m] the nearest signal is, NO_SIGNAL_DISTANCE for none
