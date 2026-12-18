@@ -5063,3 +5063,30 @@ lighting or the trainset.
   the pressure switch held and each SM42 uncoupled after 3-4 `coupler_disconnect`.
 * **Rule:** a step of the original's update that is a function of its own stays one - folded into
   another, it inherits that one's early returns.
+
+## 2026-12-18 The EN57 that never left Dębica
+
+* **Symptom:**
+  - `l053_poludnie.scn`: the AI `EN57-1797ra` (`ra,s,rb`) opened its right doors at the platform
+    in Dębica and stood there for good, sending `ep_brake` every update and never closing its
+    doors; the line it had taken stayed taken and every train behind it waited (#526).
+  - `gameplay.log` at the change of direction: `cab=rear from_vehicle=en57-1797ra#10
+    from_cab=front` - the driver moved to the rear cab of the same control car.
+* **What proved it** (read from the code; the run's logs were gone):
+  - `MaszynaAIDriver._activation()` moved the crew only between the cabs of its own vehicle - the
+    move along the control line of `Activation()` (`FirstFind()`, Driver.cpp:2472-2497) was not
+    ported.
+  - `SendCtrlToNext()` sends a cab's commands through the coupler behind it only
+    (`d = (1 + Sign(dir)) / 2`, Mover.cpp); from the rear cab of the end car that is its free front
+    coupler, so `DoorOpen` and the door permits reached neither `s` nor `rb`.
+  - `MaszynaMoverRailVehicleLoad` opens the platform side's doors of a car itself
+    (`range_t::local`), but the Mover drops a local opening without the permit where one is needed:
+    the exchange never sped up from 0, `load_exchange_finished` never came, and the dispatch stayed
+    at `DISPATCH_STEP_EXCHANGE` - no `DISPATCH_STEP_CLOSE_DOORS`, no departure.
+* **Fix:** `_activation()` ports the move: the crew to the farthest vehicle the control line joins
+  the new way (`RailVehicleServer.vehicle_get_coupled(..., COUPLING_FLAG_CONTROL)[0]`), the way to
+  drive and the way ordered turned for a vehicle the other way round, a driver already there
+  swapped into the vehicle left, and the cab left with its local brake released, its spring brake
+  off and its train brake cut off (Driver.cpp:2463-2494).
+* **Rule:** a unit is driven from a cab at its end - a port that leaves the crew elsewhere meets
+  every command the Mover sends only behind a cab.
