@@ -855,6 +855,16 @@ func _update(driver:RID) -> void:
             state.shunt_velocity, state.timetable.velocity,
             directional_speed, state.trainset, state.route, EASY_REACTION_TIME, state.braking,
             RailVehicleServer.trainset_get_type(RailVehicleServer.vehicle_get_trainset(vehicle)))
+    # why a driver told to drive stands, and what lies ahead of it
+    if state.orders[state.order_position] & (Order.SHUNT | Order.LOOSE_SHUNT | Order.OBEY_TRAIN | Order.BANK) \
+            and absf(directional_speed) < NO_MOVEMENT_SPEED and state.speed.velocity_desired == 0.0:
+        GameLog.get_logger("ai").debug(("standing %s order=%d stop_reason=%d stop_here=%s velocity=%.1f"
+                + " limit=%.1f signal=%.1f signal_next=%.1f next=%.1f proximity=%.1f obstacle=%.1f ahead=[%s]") % [
+                VehicleServer.vehicle_get_id(vehicle), state.orders[state.order_position], state.speed.stop_reason,
+                state.stop_here, state.velocity,
+                state.route.velocity_limit, state.route.signal_velocity, state.route.signal_velocity_next,
+                state.route.velocity_next, state.route.proximity_distance,
+                state.route.obstacle.distance if state.route.obstacle else NAN, state.route.describe_ahead()])
     state.reaction_time = state.speed.reaction_time
     # check_route_behind() (Driver.cpp:8238-8266, at the end of the speed's pick, Driver.cpp:7298):
     # the way ahead closed, a shunting driver turns back to a signal behind that lets it go - a
