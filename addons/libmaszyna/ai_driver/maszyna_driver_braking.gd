@@ -577,6 +577,17 @@ func release_local_brake(vehicle:RID, cabin:RID) -> void:
     _set_local_brake(vehicle, cabin, LOCAL_BRAKE_RELEASED)
 
 
+## The train brake of a cab the driver leaves cut off (BrakeLevelSet(bh_NP), Driver.cpp:2469): its
+## handle at cut-off, so that it no longer feeds the pipe another cab drives, and the driver's own
+## level lapped with it
+func cut_off_handle(vehicle:RID, cabin:RID) -> void:
+    var brake:MaszynaMoverRailVehicleBrake = _brake(vehicle)
+    if brake == null:
+        return
+    position = POSITION_LAP
+    _set_handle(vehicle, cabin, brake.get_handle_position(RailVehicleBrake.HANDLE_POSITION_CUTOFF))
+
+
 ## control_releaser() (Driver.cpp:8191-8250): the releaser held while the driver wants to go and
 ## the pipe is empty - the handle at the position that unlocks the pipe first, where the vehicle
 ## has one - or its own brake overcharged, or pressing the buffers - a locomotive whose control
