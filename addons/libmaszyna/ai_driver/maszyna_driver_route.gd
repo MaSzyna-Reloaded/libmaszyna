@@ -208,7 +208,7 @@ class Entry:
     var station:String
     var value1:float
     var value2:float
-    ## where the event stands, sent with its command
+    ## where the event stands
     var position:Vector3
     ## where it stands along the table [m], and the track it is on
     var along:float
@@ -239,10 +239,10 @@ var brake_distance:float = 0.0
 ## fVelPlus, fVelMinus [km/h]
 var velocity_plus:float = OTHER_VELOCITY_PLUS
 var velocity_minus:float = OTHER_VELOCITY_MINUS
-## The speed allowed after this update (VelSignal) and the orders it gives itself: [command,
-## value1, value2, position]
+## The speed allowed after this update (VelSignal) and the orders it gives itself - from no place,
+## as the original puts them (PutCommand(..., nullptr), Driver.cpp:1849, 9270-9288)
 var signal_velocity:float = 0.0
-var commands:Array[Array] = []
+var commands:Array[DriverCommand] = []
 ## The nearest vehicle ahead (Obstacle), null for none, and its speed [km/h]
 var obstacle:RailVehicleNeighbour = null
 var obstacle_speed:float = 0.0
@@ -393,7 +393,7 @@ func update(
             var magnet_passed:bool = entry.distance < -(magnet + MAGNET_RANGE)
             if entry.distance < -magnet and (absf(speed) > MaszynaDriverTrainset.NO_MOVEMENT_SPEED or not magnet_passed):
                 VehicleServer.vehicle_send_command(vehicle, "security_cabsignal_lock", human_driving)
-                commands.append([entry.command, entry.value1, entry.value2, entry.position])
+                commands.append(DriverCommand.create(entry.command, entry.value1, entry.value2))
             if magnet_passed:
                 let_go.append(entry)
                 VehicleServer.vehicle_send_command(vehicle, "security_cabsignal_lock", false)
@@ -570,16 +570,16 @@ func update(
     match go:
         "SetVelocity":
             if absf(allowed) >= GO_SPEED and not order & ~TAKES_SPEED:
-                commands.append(["SetVelocity", allowed, velocity_next, Vector3.ZERO])
+                commands.append(DriverCommand.create("SetVelocity", allowed, velocity_next))
         "ShuntVelocity":
             # not while it couples, uncouples or turns: a shunting speed there cancels the uncoupling
             # (vehicle_count reset) - the eszelon drove on with all its wagons
             if not order & ~TAKES_SPEED:
-                commands.append(["ShuntVelocity", allowed, velocity_next, Vector3.ZERO])
+                commands.append(DriverCommand.create("ShuntVelocity", allowed, velocity_next))
         "Command":
             # only in a mode that takes a speed, or waiting for orders (Driver.cpp:8340)
             if not order & ~TAKES_SPEED and absf(speed) < COMMAND_SPEED:
-                commands.append([command_entry.command, command_entry.value1, command_entry.value2, command_entry.position])
+                commands.append(DriverCommand.create(command_entry.command, command_entry.value1, command_entry.value2))
                 # sent: the memory has no command any more, and says so (send_command(), Event.cpp:645-649)
                 MaszynaScenarioEventServer.memory_command_sent(command_entry.action.source)
     # the vehicles ahead, from the front of the trainset the way it drives (scan_obstacles(),

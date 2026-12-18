@@ -16,7 +16,7 @@ func test_the_lamp_codes_are_hinted_on_one_key() -> void:
     if not is_passing():
         return
     var driver:RID = DriverServer.vehicle_get_driver(occupied)
-    DriverServer.driver_send_command(driver, "Obey_train", 0.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Obey_train", 0.0, 0.0))
     await wait_simulated_until(func() -> bool:
             return _entry(driver, MaszynaDriverHints.Hint.HEADCODE_PC1) \
                     and _entry(driver, MaszynaDriverHints.Hint.HEADCODE_PC5), ORDER_SECONDS, "the lamp codes listed")

@@ -32,8 +32,8 @@ class RecordingCabin extends ScenarioScriptCabinImplementation:
 class RecordingDriver extends DriverImplementation:
     var commands:Array = []
 
-    func _handle_command(_driver:RID, command:String, value1:float, value2:float, _position:Vector3) -> void:
-        commands.append([command, value1, value2])
+    func _handle_command(_driver:RID, command:DriverCommand) -> void:
+        commands.append([command.get_command(), command.get_value1(), command.get_value2()])
 
 
 class RecordingSystem extends SignallingImplementation:

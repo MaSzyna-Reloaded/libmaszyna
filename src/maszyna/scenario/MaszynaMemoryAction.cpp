@@ -103,7 +103,9 @@ namespace godot {
                 const RID driver = drivers->vehicle_get_driver(vehicles[v]);
                 if (driver.is_valid()) {
                     drivers->driver_send_command(
-                            driver, memory_text, memory_value1, memory_value2, server->memory_get_position(memory));
+                            driver,
+                            DriverCommand::create_from(
+                                    memory_text, memory_value1, memory_value2, server->memory_get_position(memory)));
                 }
             }
         }

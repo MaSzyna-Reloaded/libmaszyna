@@ -50,7 +50,7 @@ func test_a_driver_state_comes_from_its_implementation() -> void:
     assert_true(DriverServer.driver_get_state(driver).waiting_for_orders)
     assert_null(DriverServer.driver_get_state(bare), "an implementation without a state of its own, no state")
 
-    DriverServer.driver_send_command(driver, "ShuntVelocity", 40.0, -1.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("ShuntVelocity", 40.0, -1.0))
 
     var state:DriverState = DriverServer.driver_get_state(driver)
     assert_false(state.waiting_for_orders)
@@ -61,7 +61,7 @@ func test_shunt_velocity_starts_the_engine_and_then_shunts() -> void:
     var ai:MaszynaAIDriver = MaszynaAIDriver.new()
     var driver:RID = _create_driver(ai)
 
-    DriverServer.driver_send_command(driver, "ShuntVelocity", 40.0, -1.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("ShuntVelocity", 40.0, -1.0))
 
     var state:Dictionary = get_driver_internal_state(driver)
     assert_eq(state["orders"], PackedInt32Array([Order.WAIT_FOR_ORDERS, Order.PREPARE_ENGINE, Order.SHUNT]))
@@ -74,11 +74,11 @@ func test_set_velocity_zero_keeps_it_standing_and_a_speed_makes_it_a_train() -> 
     var ai:MaszynaAIDriver = MaszynaAIDriver.new()
     var driver:RID = _create_driver(ai)
 
-    DriverServer.driver_send_command(driver, "SetVelocity", 0.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("SetVelocity", 0.0, 0.0))
     assert_true(get_driver_internal_state(driver)["stop_here"])
     assert_eq(get_driver_internal_state(driver)["orders"], PackedInt32Array([Order.WAIT_FOR_ORDERS]), "no order for a stop")
 
-    DriverServer.driver_send_command(driver, "SetVelocity", 60.0, 40.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("SetVelocity", 60.0, 40.0))
     var state:Dictionary = get_driver_internal_state(driver)
     assert_eq(state["orders"], PackedInt32Array([Order.WAIT_FOR_ORDERS, Order.PREPARE_ENGINE, Order.OBEY_TRAIN]))
     assert_eq(state["velocity"], 60.0)
@@ -89,7 +89,7 @@ func test_no_timetable_means_shunting() -> void:
     var ai:MaszynaAIDriver = MaszynaAIDriver.new()
     var driver:RID = _create_driver(ai)
 
-    DriverServer.driver_send_command(driver, "Timetable:none", 30.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Timetable:none", 30.0, 0.0))
 
     var state:Dictionary = get_driver_internal_state(driver)
     assert_eq(state["timetable"], RID(), "no timetable")
@@ -98,11 +98,33 @@ func test_no_timetable_means_shunting() -> void:
     assert_eq(state["velocity"], 30.0)
 
 
+## A timetable sent from a place turns the driver towards it (Driver.cpp:5008-5023) - the world's
+## origin too: l053_poludnie turns its EN57 at Debica with `putvalues ... 0 0 0 Timetable:...`, and
+## taken for no place the unit stood facing away from the signal it was let go by (#526)
+func test_a_timetable_from_the_worlds_origin_turns_the_driver_towards_it() -> void:
+    var ai:MaszynaAIDriver = MaszynaAIDriver.new()
+    var driver:RID = _create_driver(ai)
+
+    DriverServer.driver_send_command(driver, DriverCommand.create_from("Timetable:none", 30.0, 0.0, Vector3.ZERO))
+
+    assert_eq(get_driver_internal_state(driver)["direction_order"], -1, "towards the origin, behind it")
+
+
+## A trainset's timetable comes from no place: the driver keeps the way it faces
+func test_a_timetable_from_no_place_keeps_the_way() -> void:
+    var ai:MaszynaAIDriver = MaszynaAIDriver.new()
+    var driver:RID = _create_driver(ai)
+
+    DriverServer.driver_send_command(driver, DriverCommand.create("Timetable:none", 30.0, 0.0))
+
+    assert_eq(get_driver_internal_state(driver)["direction_order"], 1, "the way its cab faces")
+
+
 func test_shunt_with_nothing_coupled_stands() -> void:
     var ai:MaszynaAIDriver = MaszynaAIDriver.new()
     var driver:RID = _create_driver(ai)
 
-    DriverServer.driver_send_command(driver, "Shunt", 0.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Shunt", 0.0, 0.0))
 
     var state:Dictionary = get_driver_internal_state(driver)
     assert_true(state["stop_here"], "nothing on either side: it stands")
@@ -142,14 +164,14 @@ func test_the_engine_is_prepared_and_released_through_the_cab() -> void:
     var driver:RID = get_vehicle_driver(vehicle)
     attach_driver_implementation(driver, ai)
 
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     if not await wait_simulated_until(func() -> bool: return train.get_state()["battery_enabled"], DRIVER_UPDATE,
             "the battery switched on by the driver"):
         return
     assert_true(train.get_state()["battery_enabled"], "the battery is switched on")
     assert_eq(CabinSystem.get_control(RailVehicleServer.vehicle_get_cabin(vehicle, RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT), &"battery_sw"), true, "by its switch in the cab")
 
-    DriverServer.driver_send_command(driver, "Prepare_engine", 0.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 0.0, 0.0))
     if not await wait_simulated_until(func() -> bool: return not train.get_state()["battery_enabled"], DRIVER_UPDATE,
             "the battery switched off by the driver"):
         return
@@ -183,7 +205,7 @@ func test_the_line_breaker_hint_stays_while_an_engine_under_control_has_it_open(
             vehicle, MaszynaCabinLogic.new(func(_cabin:RID) -> MaszynaCabinControls: return controls))
     var driver:RID = get_vehicle_driver(vehicle)
     attach_driver_implementation(driver, MaszynaAIDriver.new())
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     var started:bool = await wait_simulated_until(func() -> bool: return train.get_state()["main_switch_enabled"],
             MaszynaStartupTest.STEP_TIMEOUT, "the driver's own line breaker closed")
     attach_driver_implementation(driver, null)
@@ -257,7 +279,7 @@ func test_a_players_train_closes_the_doors_passengers_close_set_past_idle() -> v
             vehicle, MaszynaCabinLogic.new(func(_cabin:RID) -> MaszynaCabinControls: return controls))
     var driver:RID = get_vehicle_driver(vehicle)
     attach_driver_implementation(driver, MaszynaAIDriver.new())
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     var ready:bool = await wait_simulated_until(
             func() -> bool: return get_driver_internal_state(driver)["engine_active"] and doors.get_left_open(),
             MaszynaStartupTest.STEP_TIMEOUT, "the engine ready and the wagon's left doors open")
@@ -290,7 +312,7 @@ func test_a_driver_not_in_control_touches_nothing() -> void:
 
     # a player in the cab (Player)
     PlayerServer.player_take_over_vehicle(vehicle)
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     if not await wait_simulated_until(func() -> bool: return _hinted(driver, MaszynaDriverHints.Hint.BATTERY_ON),
             DRIVER_UPDATE, "the battery's hint"):
         return
@@ -317,7 +339,7 @@ func test_a_player_gets_the_next_hint_once_one_is_done() -> void:
     var driver:RID = get_vehicle_driver(vehicle)
     attach_driver_implementation(driver, ai)
     PlayerServer.player_take_over_vehicle(vehicle)
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     if not await wait_simulated_until(func() -> bool: return _hinted(driver, MaszynaDriverHints.Hint.BATTERY_ON),
             DRIVER_UPDATE, "the battery's hint"):
         return
@@ -368,7 +390,7 @@ func test_a_pump_not_switched_by_hand_is_never_hinted() -> void:
     var driver:RID = get_vehicle_driver(vehicle)
     attach_driver_implementation(driver, ai)
     PlayerServer.player_take_over_vehicle(vehicle)
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     if not await wait_simulated_until(func() -> bool: return _hinted(driver, MaszynaDriverHints.Hint.BATTERY_ON),
             DRIVER_UPDATE, "the battery's hint"):
         return
@@ -397,7 +419,7 @@ func test_a_diesel_with_a_water_heater_is_hinted_its_water_pump() -> void:
     var driver:RID = get_vehicle_driver(vehicle)
     attach_driver_implementation(driver, ai)
     PlayerServer.player_take_over_vehicle(vehicle)
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     if not await wait_simulated_until(func() -> bool: return _hinted(driver, MaszynaDriverHints.Hint.WATER_PUMP_ON),
             DRIVER_UPDATE, "the water pump's hint"):
         return
@@ -423,7 +445,7 @@ func test_a_driver_created_for_a_vehicle_a_player_drives_touches_nothing() -> vo
     attach_driver_implementation(driver, ai)
     assert_false(DriverServer.vehicle_is_control_active(vehicle), "the player drives it, not its new driver")
 
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     # the driver's next update, which leaves the battery alone
     await step(ticks(MaszynaAIDriver.PREPARE_TIME))
     assert_false(train.get_state()["battery_enabled"], "the order is taken, the battery left alone")

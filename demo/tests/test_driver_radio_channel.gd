@@ -48,7 +48,8 @@ func test_the_next_stations_radio_channel_is_set_once() -> void:
     if not driver.is_valid():
         return
     VehicleServer.vehicle_command_received.connect(_count)
-    DriverServer.driver_send_command(driver, MaszynaSceneryProvider.TIMETABLE_ORDER + TIMETABLE, TIMETABLE_SPEED, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create(
+            MaszynaSceneryProvider.TIMETABLE_ORDER + TIMETABLE, TIMETABLE_SPEED, 0.0))
     var driving:bool = await wait_simulated_until(
             func() -> bool: return get_driver_internal_state(driver)["order"] == MaszynaAIDriver.Order.OBEY_TRAIN,
             ENGINE_READY_SECONDS, "the train's order")

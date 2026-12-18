@@ -57,7 +57,7 @@ func test_the_driver_raises_the_pantographs_of_every_car_and_takes_the_unit_read
     assert_true(driver.is_valid(), "%s has its scenery driver (headdriver)" % DRIVEN)
     if not driver.is_valid():
         return
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     var ready:Callable = func() -> bool: return get_driver_internal_state(driver).get("engine_active", false)
     if not await wait_simulated_until(ready, READY_UPDATE * MaszynaAIDriver.PREPARE_TIME, "the unit ready for its driver"):
         gut.p(_cars())
@@ -77,11 +77,12 @@ func test_the_driver_told_to_go_moves_the_unit_off() -> void:
     assert_true(driver.is_valid(), "%s has its scenery driver (headdriver)" % DRIVEN)
     if not driver.is_valid():
         return
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     var ready:Callable = func() -> bool: return get_driver_internal_state(driver).get("engine_active", false)
     if not await wait_simulated_until(ready, READY_UPDATE * MaszynaAIDriver.PREPARE_TIME, "the unit ready for its driver"):
         return
-    DriverServer.driver_send_command(driver, "SetVelocity", DEPARTURE_VELOCITY, DEPARTURE_VELOCITY)
+    DriverServer.driver_send_command(driver, DriverCommand.create(
+            "SetVelocity", DEPARTURE_VELOCITY, DEPARTURE_VELOCITY))
     var master:RailVehicleMasterController = RailVehicleServer.vehicle_component_get(
             vehicle_rid, RailVehicleComponentType.COMPONENT_MASTER_CONTROLLER) as RailVehicleMasterController
     # the driver's next update puts the controller at driving, the Elf raises its power once the
