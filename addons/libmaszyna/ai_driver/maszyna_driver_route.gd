@@ -747,9 +747,11 @@ func backward_scan(order:int, trainset:MaszynaDriverTrainset) -> BackwardCommand
             var action:MaszynaVehicleCommandAction = ScenarioEventServer.event_get_action(event) as MaszynaVehicleCommandAction
             if not MaszynaScenarioEventServer.event_is_passive(event) or not action:
                 continue
-            # only a memory read (getvalues) - a putvalues says nothing behind (Driver.cpp:5441-5444)
+            # only a memory read (getvalues): a putvalues is passed over and the scan goes on behind it
+            # (CheckTrackEventBackward(), Driver.cpp:5851-5854) - a W4 is one, and stopping at it the
+            # light engine at Sandomierz never saw F6 letting it go just past it
             if not action.source.is_valid():
-                return BackwardCommand.NONE
+                continue
             if event_along(segments, index, action.position) < rear_along:
                 return BackwardCommand.NONE
             var command:String = MaszynaScenarioEventServer.memory_get_text(action.source)
