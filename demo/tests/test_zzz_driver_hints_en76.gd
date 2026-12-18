@@ -76,7 +76,8 @@ func test_a_locked_pipe_is_the_only_brake_hint_of_a_train_told_to_go() -> void:
     _cab_logic = CabinSystem.vehicle_get_cab_logic(occupied)
     await step(ticks(DRIVER_UPDATE_SECONDS))
     await _hold(&"cab_activation_toggle")
-    DriverServer.driver_send_command(_driver, "SetVelocity", DEPARTURE_VELOCITY, DEPARTURE_VELOCITY)
+    DriverServer.driver_send_command(_driver, DriverCommand.create(
+            "SetVelocity", DEPARTURE_VELOCITY, DEPARTURE_VELOCITY))
     await step(ticks(DEPARTURE_SECONDS))
     assert_true(_brake(occupied).get_main_pipe_locked(), "the pipe still locked")
     var listed:Array = []

@@ -627,21 +627,28 @@ func get_internal_state(driver:RID) -> Dictionary:
     }
 
 
-func _handle_command(driver:RID, command:String, value1:float, value2:float, position:Vector3) -> void:
+## An order for the driver (TController::PutCommand(), Driver.cpp:4906): from the place that sent
+## it, or from none - a trainset's, the driver's own from its route (Driver.cpp:1849, 9270-9288)
+func _handle_command(driver:RID, driver_command:DriverCommand) -> void:
     var state:AIDriverState = _drivers.get(driver)
     if not state:
         return
+    var command:String = driver_command.get_command()
+    var value1:float = driver_command.get_value1()
+    var value2:float = driver_command.get_value2()
+    var position:Vector3 = driver_command.get_origin()
     var vehicle:RID = VehicleServer.person_get_vehicle(driver)
     # the original writes every order to its log (TController::PutCommand(), Driver.cpp:4470)
     _log.debug("%s: %s %s %s (order %s)" % [
             VehicleServer.vehicle_get_id(vehicle), command, value1, value2,
             state.orders[state.order_position]])
     if command.begins_with(TIMETABLE_PREFIX):
-        _take_timetable(driver, state, command.trim_prefix(TIMETABLE_PREFIX), value1, value2, position)
+        _take_timetable(driver, state, driver_command)
         return
     match command:
         "SetVelocity":
-            state.command_position = position
+            if driver_command.has_origin():
+                state.command_position = position
             _cue_start_horn(state, vehicle, value1)
             if not value1 == 0.0 and not state.orders[state.order_position] == Order.OBEY_TRAIN:
                 if not state.engine_active:
@@ -652,7 +659,8 @@ func _handle_command(driver:RID, command:String, value1:float, value2:float, pos
             state.velocity = value1
             state.velocity_next = value2
         "ShuntVelocity":
-            state.command_position = position
+            if driver_command.has_origin():
+                state.command_position = position
             _cue_start_horn(state, vehicle, value1)
             if not state.engine_active:
                 _order_next(state, Order.PREPARE_ENGINE)
@@ -681,7 +689,7 @@ func _handle_command(driver:RID, command:String, value1:float, value2:float, pos
                 _order_next(state, Order.PREPARE_ENGINE)
             if value1 == 0.0:
                 state.direction_order = -state.direction
-            else:
+            elif driver_command.has_origin():
                 state.direction_order = _direction_towards(driver, position, value1)
             if not state.direction_order == state.direction:
                 _order_next(state, Order.CHANGE_DIRECTION)
@@ -827,8 +835,8 @@ func _update(driver:RID) -> void:
                 if state.guard_radio and left_channel > 0:
                     state.guard_radio = left_channel
                 state.guard_signal_due = state.guard_signal != null
-    for command:Array in state.route.commands:
-        _handle_command(driver, command[0], command[1], command[2], command[3])
+    for command:DriverCommand in state.route.commands:
+        _handle_command(driver, command)
     # the guard's message, once the way is clear and the stop waited out - to a player's train as
     # much as to its own (UpdateObeyTrain(), Driver.cpp:6850-6884)
     if state.guard_signal_due and state.orders[state.order_position] == Order.OBEY_TRAIN \
@@ -847,6 +855,16 @@ func _update(driver:RID) -> void:
             state.shunt_velocity, state.timetable.velocity,
             directional_speed, state.trainset, state.route, EASY_REACTION_TIME, state.braking,
             RailVehicleServer.trainset_get_type(RailVehicleServer.vehicle_get_trainset(vehicle)))
+    # why a driver told to drive stands, and what lies ahead of it
+    if state.orders[state.order_position] & (Order.SHUNT | Order.LOOSE_SHUNT | Order.OBEY_TRAIN | Order.BANK) \
+            and absf(directional_speed) < NO_MOVEMENT_SPEED and state.speed.velocity_desired == 0.0:
+        GameLog.get_logger("ai").debug(("standing %s order=%d stop_reason=%d stop_here=%s velocity=%.1f"
+                + " limit=%.1f signal=%.1f signal_next=%.1f next=%.1f proximity=%.1f obstacle=%.1f ahead=[%s]") % [
+                VehicleServer.vehicle_get_id(vehicle), state.orders[state.order_position], state.speed.stop_reason,
+                state.stop_here, state.velocity,
+                state.route.velocity_limit, state.route.signal_velocity, state.route.signal_velocity_next,
+                state.route.velocity_next, state.route.proximity_distance,
+                state.route.obstacle.distance if state.route.obstacle else NAN, state.route.describe_ahead()])
     state.reaction_time = state.speed.reaction_time
     # check_route_behind() (Driver.cpp:8238-8266, at the end of the speed's pick, Driver.cpp:7298):
     # the way ahead closed, a shunting driver turns back to a signal behind that lets it go - a
@@ -1249,29 +1267,80 @@ func _release_engine(situation:MaszynaDriverTraction.Situation) -> bool:
     return released
 
 
-## Activation() (Driver.cpp:2051-2145), the computer's own: turning a standing vehicle - the controls
-## zeroed, the crew to the cab facing the new way (CabOccupied = iDirection), that cab switched on.
-## The reverser is left to _prepare_direction(), called right after: the original sets it here with
-## DirectionForward(true) - always cab-relative forward, never through the directionforward hint,
-## which (OrderDirectionChange(1, ...)) would instead want DirActive = CabActive and fight the very
-## next PrepareDirection() call over a rear-cab driver. A move to another vehicle of the trainset is
-## not ported (TODO.md).
+## Activation() (Driver.cpp:2445-2532), the computer's own: turning a standing vehicle - the controls
+## zeroed, the brakes of a cab left for another one the control line joins let off and cut off, the
+## crew to the cab facing the new way at the end of the unit that way (CabOccupied = iDirection) -
+## an EN57's other cab car, never the rear of the cab car it sat in - that cab switched on, and the
+## spring brake as it was. The reverser is left to _prepare_direction(), called right after: the
+## original sets it here with DirectionForward(true) - always cab-relative forward, never through
+## the directionforward hint, which (OrderDirectionChange(1, ...)) would instead want DirActive =
+## CabActive and fight the very next PrepareDirection() call over a rear-cab driver. A driver already
+## in the vehicle at that end swaps places with this one.
 func _activation(state:AIDriverState) -> void:
     var driver:RID = state.driver
     var vehicle:RID = VehicleServer.person_get_vehicle(driver)
     state.direction = state.direction_order
     var situation:MaszynaDriverTraction.Situation = _read_situation(state)
+    var spring_brake:RailVehicleSpringBrake = RailVehicleServer.vehicle_component_get(
+            vehicle, RailVehicleComponentType.COMPONENT_SPRING_BRAKE) as RailVehicleSpringBrake
+    var spring_braked:bool = spring_brake and spring_brake.get_active()
     MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.MASTER_CONTROLLER_SET_ZERO_SPEED)
     MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.DIRECTION_NONE)
-    # the crew straight to the cab of the new way, as the original sets CabOccupied = iDirection
-    # (Driver.cpp:2067-2068, 2120) - the cab switched off by the vehicle, not through the cab
-    if not _cabin_direction(driver) == state.direction:
+    # the vehicles the control line joins the new way, the farthest first (FirstFind(),
+    # Driver.cpp:2476)
+    var unit:Array[RID] = RailVehicleServer.vehicle_get_coupled(vehicle,
+            RailVehicleController.COUPLER_END_FRONT if state.direction > 0 else RailVehicleController.COUPLER_END_REAR,
+            RailVehicleController.COUPLING_FLAG_CONTROL)
+    # a cab left for one the control line joins neither brakes its car nor feeds the pipe the other
+    # cab drives (Driver.cpp:2463-2471) - done while the cab is still switched on, as its controls are
+    if unit.size() > 1:
+        state.braking.release_local_brake(vehicle, situation.cabin)
+        if spring_braked:
+            MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.SPRING_BRAKE_OFF)
+        state.braking.cut_off_handle(vehicle, situation.cabin)
+    # the crew straight to the cab of the new way at the end of the unit (Driver.cpp:2472-2497,
+    # 2514) - the cab switched off by the vehicle, not through the cab. A vehicle the other way
+    # round is driven the other way along itself (Driver.cpp:2482-2485), and so is the way ordered:
+    # both are the driver's vehicle's
+    var target:RID = unit[0]
+    if not (target == vehicle and _cabin_direction(driver) == state.direction):
+        var turned:bool = not target == vehicle and not RailVehicleServer.vehicle_is_reversed_in_trainset(target) \
+                == RailVehicleServer.vehicle_is_reversed_in_trainset(vehicle)
+        var direction:int = -state.direction if turned else state.direction
+        # a driver already in the vehicle at the far end - a double traction's - takes this one's
+        # place, in the same cab (Driver.cpp:2477-2494): out first, so that neither waits for the
+        # other's seat, and in again once this one has moved
+        var other:RID = RID() if target == vehicle else DriverServer.vehicle_get_driver(target)
+        var other_cabin:RID = VehicleServer.person_get_cabin(other)
+        var other_role:VehiclePersonRole.Role = VehicleServer.person_get_role(other)
+        if other.is_valid():
+            VehicleServer.cabin_person_leave(other_cabin, other)
         VehicleServer.vehicle_send_command(vehicle, "cab_activation", false)
-        VehicleServer.cabin_person_move(RailVehicleServer.vehicle_get_cabin(vehicle,
-                RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT if state.direction > 0
+        var moved:Error = VehicleServer.cabin_person_move(RailVehicleServer.vehicle_get_cabin(target,
+                RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT if direction > 0
                 else RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR), driver)
+        if moved == OK:
+            state.direction = direction
+            state.direction_order = direction
+        if other.is_valid():
+            # the cab of the same end, or the one this one left where the vehicle has none there
+            # (CabOccupied taken over as it was, Driver.cpp:2490); back where it sat when this one
+            # could not move
+            var seat:RID = other_cabin
+            if moved == OK:
+                seat = RailVehicleServer.vehicle_get_cabin(vehicle, RailVehicleServer.cabin_get_kind(other_cabin))
+                if not seat.is_valid():
+                    seat = situation.cabin
+            VehicleServer.cabin_person_enter(seat, other, other_role)
+    var occupied:RID = VehicleServer.person_get_vehicle(driver)
+    if not occupied == vehicle:
+        # the vehicle its controls drive, from the new one (ControllingSet(), Driver.cpp:2500)
+        state.trainset.update(occupied, state.direction, _has_diesel_engine(occupied))
     situation = _read_situation(state)
     MaszynaDriverHints.cue(situation, MaszynaDriverHints.Hint.CAB_ACTIVATION)
+    # the spring brake as it was, in the vehicle driven now (Driver.cpp:2517)
+    MaszynaDriverHints.cue(situation,
+            MaszynaDriverHints.Hint.SPRING_BRAKE_ON if spring_braked else MaszynaDriverHints.Hint.SPRING_BRAKE_OFF)
 
 
 ## UpdateConnect() (Driver.cpp:6993-7055): within CONNECT_DISTANCE of the vehicle ahead the front
@@ -1530,10 +1599,13 @@ static func _power24_available(vehicle:RID) -> bool:
 
 
 ## `Timetable:<name> <velocity> <minutes>` (Driver.cpp:4494-4576): the timetable, the first station
-## to drive to, the direction towards where the order came from and the orders it makes
-func _take_timetable(
-    driver:RID, state:AIDriverState, name:String, velocity:float, minutes:float, position:Vector3
-) -> void:
+## to drive to, the direction towards the place the order came from - a scenery turns a train at its
+## station so, at a place it names, the world's origin as well - with the crew at once in the cab
+## facing that way, and the orders it makes (Driver.cpp:5008-5049)
+func _take_timetable(driver:RID, state:AIDriverState, command:DriverCommand) -> void:
+    var name:String = command.get_command().trim_prefix(TIMETABLE_PREFIX)
+    var velocity:float = command.get_value1()
+    var minutes:float = command.get_value2()
     var timetable:RID = RID()
     if not name == NO_TIMETABLE:
         var directory:String = MaszynaGameDirectory.get_game_dir().path_join(SCENERY_DIRECTORY)
@@ -1573,8 +1645,12 @@ func _take_timetable(
             # its caption beside it (openal_buffer::fetch_caption(), audio.cpp:84-94)
             state.guard_transcript = MaszynaSoundCaption.from_sound_file(path.get_basename())
             state.guard_radio = state.radio_channel if state.radio_channel > 0 else RADIO_CHANNEL_DEFAULT
-    if not position == Vector3.ZERO:
-        state.direction_order = _direction_towards(driver, position, velocity)
+    if command.has_origin():
+        state.direction_order = _direction_towards(driver, command.get_origin(), velocity)
+        if DriverServer.vehicle_is_control_active(VehicleServer.person_get_vehicle(driver)):
+            _activation(state)
+    # the tracks read afresh: the way may have changed and the stops are to be found again (TableClear())
+    state.route.forget()
     _orders_init(state, VehicleServer.person_get_vehicle(driver), absf(velocity))
 
 

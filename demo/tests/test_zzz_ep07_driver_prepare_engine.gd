@@ -54,7 +54,7 @@ func test_the_driver_prepares_an_electric_locomotive_to_the_converter() -> void:
         return
     assert_false(engine.get_main_switch_enabled(), "the locomotive stands cold, the line breaker open")
 
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     if not await wait_simulated_until(power_supply.get_converter_enabled,
             CONVERTER_UPDATE * MaszynaAIDriver.PREPARE_TIME + SLICE_MARGIN, "the converter the driver starts"):
         return

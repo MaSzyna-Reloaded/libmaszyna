@@ -134,6 +134,8 @@ const NEXT_STATION_AFTER_PASSING:float = 250.0
 const NEXT_STATION_SHOWN:float = -1.0
 ## No signal read yet (d_to_next_sem, Driver.cpp:877)
 const NO_SIGNAL_DISTANCE:float = 10000.0
+## The entries ahead a diagnostic line describes (describe_ahead())
+const DESCRIBED_ENTRIES:int = 6
 ## Standing still [km/h] (Driver.cpp:921, 1080)
 const STOPPED_SPEED:float = 0.01
 ## An odd first number of a stop keeps the train there until the way is clear (Driver.cpp:1317)
@@ -156,8 +158,6 @@ enum BackwardCommand { NONE, SET_VELOCITY, SHUNT_VELOCITY, COMMAND }
 ## The orders a driver looks behind in - shunting, coupling up, or none at all (Driver.cpp:5413)
 const SHUNTING_ORDERS:int = MaszynaAIDriver.Order.SHUNT | MaszynaAIDriver.Order.LOOSE_SHUNT \
         | MaszynaAIDriver.Order.CONNECT
-## A memory's text that is a speed, not a command for a standing driver (TMemCell::IsVelocity())
-const VELOCITY_COMMANDS:Array[String] = ["SetVelocity", "ShuntVelocity", "OutsideStation", "SetProximityVelocity"]
 
 ## What an entry means (TSpeedPosFlag, Driver.h:127-149)
 ## How far past a cab signalling magnet it still acts [m] (magnetrange, Driver.cpp:1423)
@@ -208,7 +208,7 @@ class Entry:
     var station:String
     var value1:float
     var value2:float
-    ## where the event stands, sent with its command
+    ## where the event stands
     var position:Vector3
     ## where it stands along the table [m], and the track it is on
     var along:float
@@ -239,10 +239,10 @@ var brake_distance:float = 0.0
 ## fVelPlus, fVelMinus [km/h]
 var velocity_plus:float = OTHER_VELOCITY_PLUS
 var velocity_minus:float = OTHER_VELOCITY_MINUS
-## The speed allowed after this update (VelSignal) and the orders it gives itself: [command,
-## value1, value2, position]
+## The speed allowed after this update (VelSignal) and the orders it gives itself - from no place,
+## as the original puts them (PutCommand(..., nullptr), Driver.cpp:1849, 9270-9288)
 var signal_velocity:float = 0.0
-var commands:Array[Array] = []
+var commands:Array[DriverCommand] = []
 ## The nearest vehicle ahead (Obstacle), null for none, and its speed [km/h]
 var obstacle:RailVehicleNeighbour = null
 var obstacle_speed:float = 0.0
@@ -380,6 +380,8 @@ func update(
     var signal_found:bool = false
     var go:String = ""
     var command_entry:Entry = null
+    # the entry that let it go, for the diagnostic line
+    var go_entry:Entry = null
     var let_go:Array[Entry] = []
     for entry:Entry in _table:
         # a cab signalling magnet sets the signal off while the front is past it by the vehicle's
@@ -393,7 +395,7 @@ func update(
             var magnet_passed:bool = entry.distance < -(magnet + MAGNET_RANGE)
             if entry.distance < -magnet and (absf(speed) > MaszynaDriverTrainset.NO_MOVEMENT_SPEED or not magnet_passed):
                 VehicleServer.vehicle_send_command(vehicle, "security_cabsignal_lock", human_driving)
-                commands.append([entry.command, entry.value1, entry.value2, entry.position])
+                commands.append(DriverCommand.create(entry.command, entry.value1, entry.value2))
             if magnet_passed:
                 let_go.append(entry)
                 VehicleServer.vehicle_send_command(vehicle, "security_cabsignal_lock", false)
@@ -428,12 +430,21 @@ func update(
                 if _is_proper_semaphore(entry.kind, obey_train):
                     signal_distance = minf(distance, signal_distance)
                 if _is_proper_semaphore(entry.kind, obey_train) and not signal_found:
-                    # the nearest signal (TableUpdateEvent(), Driver.cpp:1585-1602)
+                    # the nearest signal (TableUpdateEvent(), Driver.cpp:1585-1602) - with a vehicle
+                    # nearer to it, that one's and a stop for this driver (isforsomeoneelse,
+                    # Driver.cpp:1976-1983): the vehicle ahead as the last update found it, the
+                    # obstacles being looked for after the route (scan_obstacles(), Driver.cpp:5471).
+                    # Taken for its own, a light engine behind a train at Sandomierz shunted on the
+                    # train's Ms2 into the wagons before it (#526)
                     signal_found = true
-                    signal_velocity_next = entry.velocity
-                    if velocity < 0.0:
-                        velocity = velocity_max
-                        allowed = velocity_max
+                    if obstacle and obstacle.distance < distance:
+                        signal_velocity_next = 0.0
+                        velocity = 0.0
+                    else:
+                        signal_velocity_next = entry.velocity
+                        if velocity < 0.0:
+                            velocity = velocity_max
+                            allowed = velocity_max
                 match entry.kind:
                     Kind.OUTSIDE_STATION:
                         # a train goes on past it; shunting ends there
@@ -443,11 +454,13 @@ func update(
                             velocity = NO_LIMIT
                         elif not velocity == 0.0 and go.is_empty():
                             go = "ShuntVelocity"
+                            go_entry = entry
                             if allowed == 0.0:
                                 allowed = velocity
                     Kind.SEMAPHORE:
                         if (velocity < 0.0 or velocity >= GO_SPEED) and go.is_empty():
                             go = "SetVelocity"
+                            go_entry = entry
                             if allowed == 0.0:
                                 allowed = NO_LIMIT
                     Kind.COMMAND:
@@ -471,6 +484,7 @@ func update(
                 # passed, a Tm letting it go gives its speed and is let go of - the player stands at
                 # the dwarf, often a metre past it (TableUpdateEvent(), Driver.cpp:1649-1665)
                 go = "ShuntVelocity"
+                go_entry = entry
                 allowed = velocity
                 let_go.append(entry)
                 continue
@@ -480,6 +494,7 @@ func update(
                 # behind the train holds nothing - kept, it braked the train hard every time a
                 # signal behind it closed (TableUpdateEvent(), Driver.cpp:1662-1679)
                 go = "SetVelocity"
+                go_entry = entry
                 allowed = NO_LIMIT
                 let_go.append(entry)
                 continue
@@ -570,18 +585,22 @@ func update(
     match go:
         "SetVelocity":
             if absf(allowed) >= GO_SPEED and not order & ~TAKES_SPEED:
-                commands.append(["SetVelocity", allowed, velocity_next, Vector3.ZERO])
+                commands.append(DriverCommand.create("SetVelocity", allowed, velocity_next))
         "ShuntVelocity":
             # not while it couples, uncouples or turns: a shunting speed there cancels the uncoupling
             # (vehicle_count reset) - the eszelon drove on with all its wagons
             if not order & ~TAKES_SPEED:
-                commands.append(["ShuntVelocity", allowed, velocity_next, Vector3.ZERO])
+                commands.append(DriverCommand.create("ShuntVelocity", allowed, velocity_next))
         "Command":
             # only in a mode that takes a speed, or waiting for orders (Driver.cpp:8340)
             if not order & ~TAKES_SPEED and absf(speed) < COMMAND_SPEED:
-                commands.append([command_entry.command, command_entry.value1, command_entry.value2, command_entry.position])
+                commands.append(DriverCommand.create(command_entry.command, command_entry.value1, command_entry.value2))
                 # sent: the memory has no command any more, and says so (send_command(), Event.cpp:645-649)
                 MaszynaScenarioEventServer.memory_command_sent(command_entry.action.source)
+    if commands and go in ["SetVelocity", "ShuntVelocity", "Command"]:
+        GameLog.get_logger("ai").debug("route %s go=%s allowed=%.1f next=%.1f from=%s" % [
+                VehicleServer.vehicle_get_id(vehicle), go, allowed, velocity_next,
+                _describe_entry(command_entry if go == "Command" else go_entry)])
     # the vehicles ahead, from the front of the trainset the way it drives (scan_obstacles(),
     # Driver.cpp:6638-6680)
     obstacle = null
@@ -728,9 +747,11 @@ func backward_scan(order:int, trainset:MaszynaDriverTrainset) -> BackwardCommand
             var action:MaszynaVehicleCommandAction = ScenarioEventServer.event_get_action(event) as MaszynaVehicleCommandAction
             if not MaszynaScenarioEventServer.event_is_passive(event) or not action:
                 continue
-            # only a memory read (getvalues) - a putvalues says nothing behind (Driver.cpp:5441-5444)
+            # only a memory read (getvalues): a putvalues is passed over and the scan goes on behind it
+            # (CheckTrackEventBackward(), Driver.cpp:5851-5854) - a W4 is one, and stopping at it the
+            # light engine at Sandomierz never saw F6 letting it go just past it
             if not action.source.is_valid():
-                return BackwardCommand.NONE
+                continue
             if event_along(segments, index, action.position) < rear_along:
                 return BackwardCommand.NONE
             var command:String = MaszynaScenarioEventServer.memory_get_text(action.source)
@@ -747,7 +768,10 @@ func backward_scan(order:int, trainset:MaszynaDriverTrainset) -> BackwardCommand
             if pull_up or command == "ShuntVelocity":
                 return (BackwardCommand.SHUNT_VELOCITY if velocity_next == 0.0 and velocity > 0.0
                         else BackwardCommand.NONE)
-            return BackwardCommand.COMMAND if command and not command in VELOCITY_COMMANDS else BackwardCommand.NONE
+            # a command the memory holds to send - not a stop point's, an outside station's nor a cab
+            # signal's (e->is_command(), Driver.cpp:6118; TMemCell::CommandCheck(), MemCell.cpp:52-104)
+            return BackwardCommand.COMMAND if MaszynaScenarioEventServer.memory_has_command(action.source) \
+                    else BackwardCommand.NONE
         if segment.line_end:
             break
     return BackwardCommand.NONE
@@ -780,6 +804,29 @@ static func event_along(segments:Array[TrackRouteSegment], index:int, position:V
             return along
         at += direction
     return along
+
+
+## The first DESCRIBED_ENTRIES entries of the table not passed yet, for a diagnostic line: each its
+## kind, its event's name or its track's, how far ahead [m], the speed from there on and the command
+## it carries
+func describe_ahead() -> String:
+    var described:PackedStringArray = []
+    for entry:Entry in _table:
+        if entry.passed:
+            continue
+        described.append(_describe_entry(entry))
+        if described.size() == DESCRIBED_ENTRIES:
+            break
+    return " ".join(described)
+
+
+## One entry of the table for a diagnostic line: its kind, its event's name or its track's, how far
+## ahead [m], the speed from there on and the command it carries
+static func _describe_entry(entry:Entry) -> String:
+    var name:String = ScenarioEventServer.event_get_name(entry.event) if entry.event.is_valid() \
+            else TrackServer.track_get_name(entry.segment.track_rid) if entry.segment else ""
+    return "%s:%s@%.1f v=%.1f%s" % [Kind.find_key(entry.kind), name, entry.distance, entry.velocity,
+            " cmd=%s(%.1f,%.1f)" % [entry.command, entry.value1, entry.value2] if entry.command else ""]
 
 
 ## FirstSemaphorDist: how far ahead [m] the nearest signal is, NO_SIGNAL_DISTANCE for none

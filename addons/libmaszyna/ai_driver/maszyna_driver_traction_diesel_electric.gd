@@ -21,14 +21,22 @@ func increase(situation:MaszynaDriverTraction.Situation) -> bool:
     # (MotorConnectorsCheck(), Mover.cpp:6478)
     var brake:RailVehicleBrake = RailVehicleServer.vehicle_component_get(
             situation.controlling, RailVehicleComponentType.COMPONENT_BRAKES) as RailVehicleBrake
+    var wheels:RailVehicleWheels = VehicleServer.vehicle_component_get(
+            situation.controlling, VehicleComponentType.COMPONENT_WHEELS) as RailVehicleWheels
     GameLog.get_logger("ai").debug(("increase %s overload_relay_open=%s pressure_switch_tripped=%s"
             + " brake_pressure=%.3f pipe_pressure=%.3f"
-            + " main_no_power_pos=%s line_contactor_closed=%s ready=%s pressing=%s main_position=%d") % [
+            + " main_no_power_pos=%s line_contactor_closed=%s ready=%s pressing=%s main_position=%d"
+            + " second=%d velocity=%.2f velocity_desired=%.1f acceleration=%.3f acceleration_desired=%.3f"
+            + " gravity=%.3f stretched=%s slipping=%s force=%.0f rpm=%.0f") % [
             VehicleServer.vehicle_get_id(situation.vehicle), situation.trainset.motor_overload_relay_open,
             engine.is_pressure_switch_tripped(), brake.get_air_pressure() if brake else NAN,
             brake.get_pipe_pressure() if brake else NAN, engine.get_main_no_power_pos(),
             engine.is_line_contactor_closed(), situation.trainset.ready, situation.pressing,
-            main_powercontroller_position(situation)])
+            main_powercontroller_position(situation), second_controller_position(situation),
+            situation.directional_speed, situation.speed.velocity_desired, situation.trainset.acceleration,
+            situation.speed.acceleration_desired, situation.trainset.gravity_acceleration,
+            situation.trainset.coupler_stretched, wheels.get_slipping() if wheels else false,
+            engine.get_tractive_force(), engine.get_rpm_count()])
     # not with the overload relay or the pressure switch tripped; past the first position only
     # once the line contactors closed
     if situation.trainset.motor_overload_relay_open or engine.is_pressure_switch_tripped():

@@ -118,7 +118,7 @@ func test_the_motor_cars_active_cab_follows_the_control_cars_rear_cab() -> void:
     var motor_car:VehicleController = cars[1]
     var driver:RID = get_vehicle_driver(cab_car.get_rid())
     attach_driver_implementation(driver, MaszynaAIDriver.new())
-    DriverServer.driver_send_command(driver, "ShuntVelocity", SHUNT_VELOCITY, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("ShuntVelocity", SHUNT_VELOCITY, 0.0))
 
     if not await wait_simulated_until(func() -> bool: return not int(cab_car.get_state()["cabin"]) == 0,
             DRIVE_TIMEOUT, "the control car's own cab active"):
@@ -167,7 +167,7 @@ func test_the_motor_cars_master_controller_steps_from_the_control_cars_rear_cab(
     assert_not_null(master, "the motor car has a master controller")
     var driver:RID = get_vehicle_driver(cab_car.get_rid())
     attach_driver_implementation(driver, MaszynaAIDriver.new())
-    DriverServer.driver_send_command(driver, "ShuntVelocity", SHUNT_VELOCITY, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("ShuntVelocity", SHUNT_VELOCITY, 0.0))
 
     var moved:bool = false
     for _tick:int in ticks(FULL_PREPARE_TIMEOUT):
@@ -242,3 +242,105 @@ func test_the_motor_car_brakes_by_the_rear_cabs_ep_brake() -> void:
     assert_gt(float(motor_car.get_state()["pipe_pressure"]), CHARGED_PIPE_PRESSURE,
             "the train pipe still charged - the EP brake braked, not the pipe")
     CabinSystem.vehicle_attach_cab_logic(cab_car.get_rid(), null)
+
+
+## A whole unit, as a scenery's `ra,s,rb`: the control car with its driver in its front cab, the
+## motor car, and the other control car the other way round at the far end - every coupling with
+## the control line; `other_driver` seats a driver in the other control car's front cab as well
+func _build_whole_unit(other_driver:bool = false) -> Array[VehicleController]:
+    var cab_car:VehicleController = build_vehicle("TestEn57CabCar",
+            _battery_switchable(MaszynaFizManager.load_description_at(CAB_CAR_PATH)), 0.0,
+            MaszynaVehicleData.DriverType.DRIVER_HEAD)
+    var motor_car:VehicleController = build_vehicle("TestEn57MotorCar",
+            _battery_switchable(MaszynaFizManager.load_description_at(MOTOR_CAR_PATH)))
+    var other_cab_car:VehicleController = build_vehicle("TestEn57OtherCabCar",
+            _battery_switchable(MaszynaFizManager.load_description_at(CAB_CAR_PATH)), 0.0,
+            MaszynaVehicleData.DriverType.DRIVER_HEAD if other_driver else MaszynaVehicleData.DriverType.DRIVER_NOBODY)
+    var cars:Array[VehicleController] = [cab_car, motor_car, other_cab_car]
+    for car:VehicleController in cars:
+        var controls:MaszynaCabinControls = MaszynaCabinControls.new()
+        CabinSystem.vehicle_attach_cab_logic(
+                car.get_rid(), MaszynaCabinLogic.new(func(_cabin:RID) -> MaszynaCabinControls: return controls))
+    var cab_length:float = VehicleServer.vehicle_get_dimensions(cab_car.get_rid()).z
+    var motor_length:float = VehicleServer.vehicle_get_dimensions(motor_car.get_rid()).z
+    RailVehicleServer.vehicle_set_track(cab_car.get_rid(), _track, TRACK_OFFSET, TrackServer.DIRECTION_NORMAL)
+    RailVehicleServer.vehicle_set_track(motor_car.get_rid(), _track,
+            TRACK_OFFSET - (cab_length + motor_length) / 2.0, TrackServer.DIRECTION_NORMAL)
+    RailVehicleServer.vehicle_set_track(other_cab_car.get_rid(), _track,
+            TRACK_OFFSET - cab_length - motor_length, TrackServer.DIRECTION_REVERSED)
+    await wait_idle_frames(2)
+    var coupling:int = RailVehicleController.COUPLING_FLAG_COUPLER | RailVehicleController.COUPLING_FLAG_CONTROL \
+            | RailVehicleController.COUPLING_FLAG_BRAKEHOSE | RailVehicleController.COUPLING_FLAG_MAINHOSE \
+            | RailVehicleController.COUPLING_FLAG_POWER_24V | RailVehicleController.COUPLING_FLAG_POWER_110V
+    cab_car.couple(motor_car, RailVehicleController.COUPLER_END_REAR, RailVehicleController.COUPLER_END_FRONT, coupling)
+    motor_car.couple(other_cab_car, RailVehicleController.COUPLER_END_REAR, RailVehicleController.COUPLER_END_REAR,
+            coupling)
+    for car:VehicleController in cars:
+        VehicleServer.vehicle_send_command(car.get_rid(), "battery", true)
+    return cars
+
+
+## The engine the unit's line breaker and converters need, while the driver gets the unit ready
+## and turns it, until it sits in `vehicle` - the bare fixture's cab cannot switch them itself, as in
+## test_the_motor_cars_master_controller_steps_from_the_control_cars_rear_cab()
+func _drive_until_in(driver:RID, vehicle:RID, cars:Array[VehicleController]) -> bool:
+    for _tick:int in ticks(FULL_PREPARE_TIMEOUT):
+        VehicleServer.vehicle_send_command(cars[1].get_rid(), "main_switch", true)
+        VehicleServer.vehicle_send_command(cars[1].get_rid(), "converter", true)
+        VehicleServer.vehicle_send_command(cars[0].get_rid(), "converter", true)
+        VehicleServer.vehicle_send_command(cars[0].get_rid(), "compressor", true)
+        if VehicleServer.person_get_vehicle(driver) == vehicle:
+            return true
+        SimulationServer.simulation_advance(TICK)
+        await Engine.get_main_loop().process_frame
+    return false
+
+
+## The computer turning a unit moves to the cab of the other control car - FirstFind() along the
+## control line, Activation() (Driver.cpp:2472-2497) - and drives the same way from its front cab:
+## left in the rear cab of the control car it sat in, the doors it opened and permitted at a
+## platform reached none of the cars behind (SendCtrlToNext() sends only behind a cab), their
+## passengers never got off nor on, and the train stood there for good (#526)
+func test_the_computer_turning_a_unit_moves_to_the_other_control_car() -> void:
+    _build_wire()
+    var cars:Array[VehicleController] = await _build_whole_unit()
+    var cab_car:VehicleController = cars[0]
+    var other_cab_car:VehicleController = cars[2]
+    var driver:RID = get_vehicle_driver(cab_car.get_rid())
+    attach_driver_implementation(driver, MaszynaAIDriver.new())
+    DriverServer.driver_send_command(driver, DriverCommand.create("Change_direction", 0.0, 0.0))
+
+    assert_true(await _drive_until_in(driver, other_cab_car.get_rid(), cars), "the driver in the other control car")
+    assert_eq(RailVehicleServer.cabin_get_kind(VehicleServer.person_get_cabin(driver)),
+            RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT, "its front cab, the end of the unit")
+    attach_driver_implementation(driver, null)
+    for car:VehicleController in cars:
+        CabinSystem.vehicle_attach_cab_logic(car.get_rid(), null)
+
+
+## A driver already in the cab at the far end swaps places with the one turning the unit, into the
+## cab of the same end of the vehicle left (Activation(), Driver.cpp:2477-2494) - the very cab the
+## turning one sits in, so neither could move while the other kept its seat
+func test_the_computer_turning_a_unit_swaps_places_with_the_driver_at_its_far_end() -> void:
+    _build_wire()
+    var cars:Array[VehicleController] = await _build_whole_unit(true)
+    var cab_car:VehicleController = cars[0]
+    var other_cab_car:VehicleController = cars[2]
+    var driver:RID = get_vehicle_driver(cab_car.get_rid())
+    var other:RID = get_vehicle_driver(other_cab_car.get_rid())
+    attach_driver_implementation(driver, MaszynaAIDriver.new())
+    attach_driver_implementation(other, DriverImplementation.new())
+    DriverServer.driver_send_command(driver, DriverCommand.create("Change_direction", 0.0, 0.0))
+
+    assert_true(await _drive_until_in(driver, other_cab_car.get_rid(), cars), "the driver in the other control car")
+    assert_eq(VehicleServer.person_get_cabin(driver),
+            RailVehicleServer.vehicle_get_cabin(other_cab_car.get_rid(), RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT),
+            "in the front cab the other driver sat in")
+    assert_eq(VehicleServer.person_get_cabin(other),
+            RailVehicleServer.vehicle_get_cabin(cab_car.get_rid(), RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT),
+            "the other driver in the front cab of the control car left")
+    assert_eq(VehicleServer.person_get_role(other), VehiclePersonRole.VEHICLE_PERSON_ROLE_DRIVER, "still a driver")
+    attach_driver_implementation(driver, null)
+    attach_driver_implementation(other, null)
+    for car:VehicleController in cars:
+        CabinSystem.vehicle_attach_cab_logic(car.get_rid(), null)
