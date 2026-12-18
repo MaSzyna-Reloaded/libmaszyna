@@ -408,7 +408,8 @@ static func _describe_trainsets(root:SceneryContentNode, trainsets:Array[Trainse
 ## (RaLightsSet(-1, ...), simulationstateserializer.cpp:1411-1418)
 static func _trainset_placed(trainset_data:TrainsetData, trainset:RID, driver:RID, root:SceneryContentNode) -> void:
     if driver.is_valid() and trainset_data.timetable:
-        DriverServer.driver_send_command(driver, TIMETABLE_ORDER + trainset_data.timetable, trainset_data.velocity, 0.0)
+        DriverServer.driver_send_command(driver, DriverCommand.create(
+                TIMETABLE_ORDER + trainset_data.timetable, trainset_data.velocity, 0.0))
     var last_member:TrainsetMemberData = trainset_data.get_arranged_members(root.trainset_override).back()
     if not last_member.coupling_mode == RailVehicleController.COUPLING_MODE_NONE:
         return

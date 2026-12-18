@@ -71,7 +71,7 @@ func test_shunt_couples_by_what_the_couplers_have_and_drives_on() -> void:
     assert_true(_driver.is_valid(), "the scenery's driver is seated in SN61-02")
     if not is_passing():
         return
-    DriverServer.driver_send_command(_driver, "Shunt", SHUNT_VEHICLES, SHUNT_COUPLER)
+    DriverServer.driver_send_command(_driver, DriverCommand.create("Shunt", SHUNT_VEHICLES, SHUNT_COUPLER))
     var started:int = Time.get_ticks_msec()
     while not _connected and not _asked_beyond_joinable:
         if Time.get_ticks_msec() - started > HANG_GUARD_SECONDS * MSEC_PER_SECOND:

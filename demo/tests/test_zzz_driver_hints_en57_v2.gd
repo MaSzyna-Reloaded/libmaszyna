@@ -34,7 +34,7 @@ func test_an_ep_brake_released_at_ep_releasing_is_not_hinted_back_to_driving() -
     await key_tap(&"brake_level_drive")
     await step(ticks(BRAKE_FILL_SECONDS))
     assert_gt(brake.get_air_pressure(), RELEASED_PRESSURE, "the driving position holds the EP brake applied")
-    DriverServer.driver_send_command(driver, "ShuntVelocity", SHUNT_VELOCITY, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("ShuntVelocity", SHUNT_VELOCITY, 0.0))
     if not await wait_simulated_until(
             func() -> bool: return _hint(driver, MaszynaDriverHints.Hint.BRAKING_FORCE_DECREASE).size() > 0,
             DRIVER_UPDATE_SECONDS, "the hint to reduce the braking force"):

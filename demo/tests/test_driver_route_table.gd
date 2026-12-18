@@ -210,8 +210,10 @@ func test_a_shunting_signal_reached_at_stop_lets_go_when_it_opens() -> void:
 
     assert_eq(route.velocity_limit, SHUNT_SPEED, "open, its speed is the limit")
     assert_eq(route.signal_velocity, SHUNT_SPEED, "and the speed allowed")
-    assert_eq(route.commands, [["ShuntVelocity", SHUNT_SPEED, route.velocity_next, Vector3.ZERO]],
-            "and it tells the driver to go")
+    var told:Array = route.commands.map(func(command:DriverCommand) -> Array:
+            return [command.get_command(), command.get_value1(), command.get_value2(), command.has_origin()])
+    assert_eq(told, [["ShuntVelocity", SHUNT_SPEED, route.velocity_next, false]],
+            "and it tells the driver to go, from no place")
 
 
 ## Driver.cpp:1549-1553: a player passed a signal at stop and drove on - far enough behind it holds
@@ -371,8 +373,11 @@ func test_a_cab_signal_magnet_passed_sets_the_signal_off_once() -> void:
     var route:MaszynaDriverRoute = MaszynaDriverRoute.new()
 
     _update(route, vehicle, trainset, MOVING_SPEED)
-    assert_has(route.commands.map(func(command:Array) -> String: return command[0]), "CabSignal",
-            "the magnet passed moving")
+    assert_has(_command_names(route), "CabSignal", "the magnet passed moving")
     _update(route, vehicle, trainset, MOVING_SPEED)
-    assert_does_not_have(route.commands.map(func(command:Array) -> String: return command[0]), "CabSignal",
-            "let go of once past its range")
+    assert_does_not_have(_command_names(route), "CabSignal", "let go of once past its range")
+
+
+## The commands the route's last update gave the driver, by name
+static func _command_names(route:MaszynaDriverRoute) -> Array:
+    return route.commands.map(func(command:DriverCommand) -> String: return command.get_command())

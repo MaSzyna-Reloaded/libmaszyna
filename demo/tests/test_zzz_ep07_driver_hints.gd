@@ -53,7 +53,7 @@ func test_a_player_with_the_pantograph_tank_cut_off_is_hinted_to_turn_the_valve(
     var power_source:RailVehicleEnginePowerSource = RailVehicleServer.vehicle_component_get(
             _vehicle, RailVehicleComponentType.COMPONENT_ENGINE_POWER_SOURCE) as RailVehicleEnginePowerSource
     assert_false(power_source.cntrl_pantograph_auto_valve, "the EP07's three-way valve is turned by hand")
-    DriverServer.driver_send_command(driver, "Prepare_engine", 1.0, 0.0)
+    DriverServer.driver_send_command(driver, DriverCommand.create("Prepare_engine", 1.0, 0.0))
     if not await wait_simulated_until(func() -> bool: return get_driver_internal_state(driver)["engine_active"],
             ENGINE_READY_SECONDS, "the driver's locomotive ready"):
         return
@@ -87,7 +87,8 @@ func test_the_horn_a_scenery_asks_for_is_hinted() -> void:
     var driver:RID = DriverServer.vehicle_get_driver(_vehicle)
     PlayerServer.player_take_over_vehicle(_vehicle)
 
-    DriverServer.driver_send_command(driver, "Warning_signal", WARNING_DURATION, float(MaszynaDriverHints.HORN_LOW))
+    DriverServer.driver_send_command(driver, DriverCommand.create(
+            "Warning_signal", WARNING_DURATION, float(MaszynaDriverHints.HORN_LOW)))
     assert_true(_hinted(driver, MaszynaDriverHints.Hint.HORN_ON), "the player is hinted to sound the horn")
 
     VehicleServer.vehicle_send_command(_vehicle, "horn_low", true)
