@@ -432,12 +432,21 @@ func update(
                 if _is_proper_semaphore(entry.kind, obey_train):
                     signal_distance = minf(distance, signal_distance)
                 if _is_proper_semaphore(entry.kind, obey_train) and not signal_found:
-                    # the nearest signal (TableUpdateEvent(), Driver.cpp:1585-1602)
+                    # the nearest signal (TableUpdateEvent(), Driver.cpp:1585-1602) - with a vehicle
+                    # nearer to it, that one's and a stop for this driver (isforsomeoneelse,
+                    # Driver.cpp:1976-1983): the vehicle ahead as the last update found it, the
+                    # obstacles being looked for after the route (scan_obstacles(), Driver.cpp:5471).
+                    # Taken for its own, a light engine behind a train at Sandomierz shunted on the
+                    # train's Ms2 into the wagons before it (#526)
                     signal_found = true
-                    signal_velocity_next = entry.velocity
-                    if velocity < 0.0:
-                        velocity = velocity_max
-                        allowed = velocity_max
+                    if obstacle and obstacle.distance < distance:
+                        signal_velocity_next = 0.0
+                        velocity = 0.0
+                    else:
+                        signal_velocity_next = entry.velocity
+                        if velocity < 0.0:
+                            velocity = velocity_max
+                            allowed = velocity_max
                 match entry.kind:
                     Kind.OUTSIDE_STATION:
                         # a train goes on past it; shunting ends there
