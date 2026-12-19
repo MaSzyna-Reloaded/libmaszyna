@@ -22,11 +22,24 @@ const LONE_COUPLING:String = "3"
 ## offset == -1.0 is also the original's sentinel for "place this vehicle reversed"
 ## (simulationstateserializer.cpp:983, `vehicle->Init(..., ( offset == -1.0 ), params)`, and
 ## DynObj.cpp:1807, `iDirection = (Reversed ? 0 : 1)`).
+##
+## A vehicle whose .fiz is not there is no vehicle: the original's Init() returns the length 0
+## (DynObj.cpp:2050-2057) and the reader deletes it, leaving the trainset's offset and couplings as
+## they were (simulationstateserializer.cpp:1619-1641) - so the next vehicle stands in its place and
+## couples to the one before it. Null for it; its file is told as missing.
 func import(p:MaszynaParser, context: MaszynaImporterContext, vehicle_name:String) -> MaszynaVehicleData:
+    var game_dir:String = MaszynaGameDirectory.get_game_dir()
     var data_folder:String = _resolve_data_path(p.next_token().replace("\\", "/"))
-    data_folder = MaszynaDataPath.resolve(MaszynaGameDirectory.get_game_dir(), data_folder)
+    data_folder = MaszynaDataPath.resolve(game_dir, data_folder)
     var skin_file:String = p.next_token()
     var mmd_file:String = p.next_token()
+    var fiz_path:String = game_dir.path_join(MaszynaDataPath.resolve(game_dir, data_folder.path_join(mmd_file + ".fiz")))
+    if not FileAccess.file_exists(fiz_path):
+        MaszynaFileIndexer.missing_file_add(fiz_path, MaszynaFileIndexer.MASZYNA_FILE_FIZ)
+        push_warning("%s: %s: no definition file %s, the vehicle left out"
+                % [context.get_current_file(), vehicle_name, fiz_path])
+        p.get_tokens_until("enddynamic")
+        return null
     var trainset:TrainsetData = context.trainset
     if not trainset:
         trainset = TrainsetData.new()

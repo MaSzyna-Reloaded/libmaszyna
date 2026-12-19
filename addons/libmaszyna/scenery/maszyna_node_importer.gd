@@ -88,8 +88,9 @@ func import(p:MaszynaParser, context: MaszynaImporterContext):
 
         "dynamic":
             var dynamic:MaszynaVehicleData = dynamic_importer.import(p, context, written_name)
-            dynamic.vehicle_id = name
-            dynamic.name = written_name
+            if dynamic:
+                dynamic.vehicle_id = name
+                dynamic.name = written_name
 
         "memcell":
             var memcell:MaszynaMemcellData = memcell_importer.import(p, context)
