@@ -1,6 +1,7 @@
 #include "MaszynaE3DInstanceTypes.hpp"
 #include "MaszynaE3DLightFactory.hpp"
 #include "MaszynaE3DNodesBackend.hpp"
+#include "MaszynaE3DSubModelMesh.hpp"
 #include "rendering/ModelRenderingServer.hpp"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -9,6 +10,12 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
+    namespace {
+        /// The depth, in metres, one submodel is drawn after the one before it in the model's tree:
+        /// above the rounding of the boxes' common centre, and a few centimetres for a whole cab
+        constexpr float DRAW_ORDER_STEP = 0.0001F;
+    } // namespace
+
     MaszynaE3DNodesBackend::MaszynaE3DNodesBackend(const bool p_editable) : editable(p_editable) {}
 
     void
@@ -203,10 +210,17 @@ namespace godot {
                 if (submodel->get_material_colored()) {
                     geometry->set_instance_shader_parameter("albedo_color", submodel->get_diffuse_color());
                 }
+                // The original draws a model's translucent submodels in the order of its tree - each,
+                // then its children, then the next (opengl33renderer.cpp:5562-5808): a lit copy of a
+                // cab's dials lies under the needles that come after it. Every submodel's box is
+                // centred on the model's origin (_visibility_aabb()), so Godot sorts them all at one
+                // depth and in no set order; submodel_nodes, filled in the same order, numbers them.
+                float sorting_offset = static_cast<float>(p_instance.submodel_nodes.size()) * DRAW_ORDER_STEP;
                 if (Object::cast_to<MeshInstance3D>(child) != nullptr &&
                     _requires_alpha_depth_prepass_sorting(material)) {
-                    geometry->set_sorting_offset(-1.0);
+                    sorting_offset -= 1.0F;
                 }
+                geometry->set_sorting_offset(sorting_offset);
                 if (submodel->get_mesh().is_valid()) {
                     geometry->set_custom_aabb(_visibility_aabb(submodel->get_mesh()->get_aabb(), model_transform));
                 }
@@ -255,6 +269,9 @@ namespace godot {
             } else {
                 child->set_transform(transform);
             }
+            if (auto *mesh = Object::cast_to<MaszynaE3DSubModelMesh>(child); mesh != nullptr) {
+                mesh->follow_model(p_instance.node_id, p_instance.node_transform);
+            }
 
             if (is_editor) {
                 child->set_owner(editable ? p_target->get_owner() : p_target);
@@ -267,14 +284,15 @@ namespace godot {
     }
 
     Node3D *MaszynaE3DNodesBackend::_create_submodel_node(
-            const MaszynaE3DInstanceData &p_instance, MaszynaE3DSubModel *p_submodel) {
+            const MaszynaE3DInstanceData &p_instance, MaszynaE3DSubModel *p_submodel) const {
         Node3D *node = nullptr;
         switch (p_submodel->get_submodel_type()) {
             case MaszynaE3DSubModel::SUBMODEL_TRANSFORM:
                 node = memnew(Node3D);
                 break;
             case MaszynaE3DSubModel::SUBMODEL_GL_TRIANGLES: {
-                MeshInstance3D *mesh_instance = memnew(MeshInstance3D);
+                // an editable tree is saved with its scene, which cannot hold an internal class
+                MeshInstance3D *mesh_instance = editable ? memnew(MeshInstance3D) : memnew(MaszynaE3DSubModelMesh);
                 mesh_instance->set_mesh(p_submodel->get_mesh());
                 mesh_instance->set_visibility_range_begin(p_submodel->get_visibility_range_begin());
                 mesh_instance->set_visibility_range_end(p_submodel->get_visibility_range_end());

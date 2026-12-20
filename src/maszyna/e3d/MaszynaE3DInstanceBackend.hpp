@@ -207,8 +207,13 @@ namespace godot {
             HashMap<MaszynaE3DSubModel *, ObjectID> submodel_nodes;
     };
 
+    class MaszynaE3DSubModelMesh;
+
     /// Builds and updates the content of MaszynaE3DRenderingServer instances.
     class MaszynaE3DInstanceBackend {
+            // centres its box again as _visibility_aabb() does, when a cab's control turns it
+            friend class MaszynaE3DSubModelMesh;
+
         public:
             /// What a light shows: its "_on", its "_xon" while dimmed (the "_on" when it has none -
             /// TButton::TurnxOnWithOnAsFallback(), DynObj.cpp:1218), its "_off" while out

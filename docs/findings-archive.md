@@ -6,6 +6,34 @@ and the rule. Headings keep their date and title, because comments in the code c
 Entries wholly about libreloaded's code are in libreloaded's own
 `docs/findings-archive.md`.
 
+## 2026-12-20 - The cab needles under a lit dial
+
+* **Symptom:** in the evening the ET21 (`3e1m`) cab showed the needles of the pipe and the brake
+  cylinder gauges not at all; the main reservoir's needle beside them stood where it should
+  (maszyna-reloaded's reports#117, libmaszyna#533).
+* **What proved it:** the cab's E3D (`kabinaa_oerlikon.e3d`): the three needles (`zgknob`,
+  `pgknob`, `cylhamknob`) are one submodel shape with one material, all translucent, and their
+  values were right. The lit copy of the dials (`manometry_zal` under `podswietlenie_on`, shown
+  with the instrument light) is one translucent mesh across all three, behind the needles. A cab
+  is built with `force_alpha`, so both are alpha-blended and write no depth, and every submodel's
+  box is centred on the model's origin (`_visibility_aabb()`, 2026-10-04): Godot sorted them all at
+  one depth, in no set order, and the dial drawn after a needle covered it. The original draws a
+  model's translucent submodels in the order of its tree - each, its children, the next
+  (`Render_Alpha(TSubModel *)`, opengl33renderer.cpp:5562-5808) - so the dial (submodel 115) always
+  comes before the needles (222-224).
+  The order alone helped only the brake cylinder's needle, standing near zero: a cab's controls
+  (`CabinGauge`, `CabinKnob`, ...) turn the submodel's node itself, and the box built on the rest
+  pose turns with it - a needle turned by 110° had its box centred metres from the model's origin
+  and was sorted by that. The player's test proved it: after the first fix the cylinder's needle
+  showed, the others not, and none once the brake was applied.
+* **Fix:** `MaszynaE3DNodesBackend` gives every submodel a sorting offset growing with its place in
+  the tree, `DRAW_ORDER_STEP` apart, and builds its meshes as `MaszynaE3DSubModelMesh`, which
+  centres its box (and those below it) on the model's origin again whenever its own transform
+  changes; the optimized backend draws nothing blended.
+* **Rule:** Godot sorts a model's translucent submodels at one depth, as their boxes share its
+  origin; their order is the original's, the order of the model's tree, and a node a control
+  turns keeps its box on the model's origin.
+
 ## 2026-11-11 - The timetable that went out with its backlight
 
 * **Symptom:** a cab screen replaced the texture of a copy of its target submodel's material: the

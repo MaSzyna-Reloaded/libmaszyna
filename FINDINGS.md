@@ -374,6 +374,11 @@ code belongs to the game's `FINDINGS.md`.
   model's origin for every submodel: an E3D submodel's box is centred on the model's origin
   (`MaszynaE3DInstanceBackend::_visibility_aabb()`), or two LODs with meshes of their own centres
   leave a gap around their common bound. *(10-04 34WE's body missing at 80 m)*
+* Godot sorts a model's translucent submodels at one depth, as their boxes share its origin: the
+  original draws them in the order of the model's tree (opengl33renderer.cpp:5562-5808), and the
+  nodes backend gives each a sorting offset in that order. A cab's control turns a submodel's node
+  and its box with it: the node centres its box again (`MaszynaE3DSubModelMesh`). *(12-20 cab
+  needles under a lit dial)*
 * An extension that creates or frees objects off the main thread is not `reloadable`: Godot
   tracks a reloadable extension's instances in a set it does not lock (`_track_instance()`), in
   the editor only - the editor crashed in the engine at ever different places of ours, the game

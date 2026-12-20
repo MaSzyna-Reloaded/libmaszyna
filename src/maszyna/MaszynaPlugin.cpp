@@ -12,6 +12,7 @@
 #include "maszyna/e3d/MaszynaE3DModelSmokeSourceDefinition.hpp"
 #include "maszyna/e3d/MaszynaE3DRenderingServer.hpp"
 #include "maszyna/e3d/MaszynaE3DSubModel.hpp"
+#include "maszyna/e3d/MaszynaE3DSubModelMesh.hpp"
 #include "maszyna/e3d/e3d_parser.hpp"
 #include "maszyna/e3d/t3d_parser.hpp"
 #include "maszyna/parsers/maszyna_parser.hpp"
@@ -129,6 +130,7 @@ namespace godot {
         GDREGISTER_CLASS(MaszynaE3DModelLightDefinition);
         GDREGISTER_CLASS(MaszynaE3DModelSmokeSourceDefinition);
         GDREGISTER_CLASS(MaszynaE3DRenderingServer);
+        GDREGISTER_INTERNAL_CLASS(MaszynaE3DSubModelMesh);
         GDREGISTER_CLASS(MaszynaRailVehicleAppearance);
         GDREGISTER_CLASS(MaszynaE3DRailVehicleRenderingServer);
         GDREGISTER_ABSTRACT_CLASS(MaszynaPantographGeometryReader);
