@@ -21,8 +21,8 @@ namespace godot {
                     const HashMap<MaszynaE3DSubModel *, LightRole> &p_light_roles, const String &p_parent_light_name,
                     const Vector<MaszynaE3DSubModel *> &p_force_alpha_submodels, int p_parent_translucency,
                     MaszynaE3DMaterialResolver &p_material_resolver);
-            static Node3D *
-            _create_submodel_node(const MaszynaE3DInstanceData &p_instance, MaszynaE3DSubModel *p_submodel);
+            Node3D *
+            _create_submodel_node(const MaszynaE3DInstanceData &p_instance, MaszynaE3DSubModel *p_submodel) const;
             static void
             _configure_spotlight(SpotLight3D *p_spotlight, const String &p_light_name, MaszynaE3DSubModel *p_submodel);
             static void _set_node_visible(const ObjectID &p_node_id, bool p_visible);
