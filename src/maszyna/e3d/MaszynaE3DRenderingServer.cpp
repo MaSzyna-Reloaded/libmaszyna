@@ -581,6 +581,8 @@ namespace godot {
         MaszynaE3DInstanceData *instance = instances.getptr(p_instance);
         ERR_FAIL_NULL(instance);
         instance->layer_mask = p_mask;
+        // a node hands its own layers over whenever it builds an instance: the default is no say
+        instance->layer_mask_set = p_mask != MaszynaE3DInstanceData::DEFAULT_LAYER_MASK;
         _update_if_built(*instance);
     }
 
@@ -1263,7 +1265,8 @@ namespace godot {
         // Only this layer: Godot casts when (layer_mask & shadow_caster_mask) is non-zero
         // (renderer_scene_cull.cpp:2427), so any layer kept beside it would still cast. A passenger
         // interior (its lights come first, MaszynaE3DLightFactory) goes on the layer its lights light.
-        if (p_instance_data.light_objects.is_empty()) {
+        // Layers its owner set (a cab's, say) stay: the owner leaves the model out of what it wants left out.
+        if (p_instance_data.light_objects.is_empty() || p_instance_data.layer_mask_set) {
             return;
         }
         const Vector<MaszynaE3DModelLightPlacement> &placements = p_instance_data.model_lights.placements;

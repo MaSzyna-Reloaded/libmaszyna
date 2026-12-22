@@ -17,6 +17,9 @@ namespace godot {
     /// State of a single MaszynaE3DRenderingServer instance. Settings are written by the server,
     /// the rest belongs to the backend that built the instance.
     struct MaszynaE3DInstanceData {
+            /// The layers of a node's default (VisualInstance3D.layers): the owner says nothing of them
+            static constexpr uint32_t DEFAULT_LAYER_MASK = 1;
+
             struct LightSubmodels {
                     MaszynaE3DSubModel *on = nullptr;
                     MaszynaE3DSubModel *off = nullptr;
@@ -114,7 +117,13 @@ namespace godot {
             RID scenario;
             Transform3D transform;
             bool visible = true;
-            uint32_t layer_mask = 1;
+            /// The layers the instance is drawn on; a model that owns a light is put on its own layer
+            /// unless its owner set others (layer_mask_set)
+            uint32_t layer_mask = DEFAULT_LAYER_MASK;
+            /// Whether the owner of the instance set layers other than the default
+            /// (instance_set_layer_mask()): they are the owner's say, so the light owner's layer never
+            /// replaces them
+            bool layer_mask_set = false;
             float visibility_range_begin = 0.0;
             float visibility_range_end = 0.0;
             /// Light name -> enabled, resolved by MaszynaE3DRenderingServer out of light_declarations,
