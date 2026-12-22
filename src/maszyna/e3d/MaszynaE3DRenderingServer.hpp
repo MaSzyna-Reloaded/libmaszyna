@@ -419,7 +419,7 @@ namespace godot {
             void instance_set_scenario(const RID &p_instance, const RID &p_scenario) override;
             void instance_set_transform(const RID &p_instance, const Transform3D &p_transform) override;
             void instance_set_visible(const RID &p_instance, bool p_visible) override;
-            void instance_set_layer_mask(const RID &p_instance, uint32_t p_mask);
+            void instance_set_layer_mask(const RID &p_instance, uint32_t p_mask) override;
             void instance_set_visibility_range(const RID &p_instance, float p_begin, float p_end);
             void instance_set_material_overlay(const RID &p_instance, const Ref<Material> &p_material) override;
             void instance_set_shader_parameter(

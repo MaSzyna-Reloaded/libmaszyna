@@ -375,8 +375,7 @@ namespace godot {
         // the passengers light nothing themselves: the interior's lights light them (#333), on its layer
         if (visual->passengers.is_valid()) {
             models->instance_set_emission_energy(visual->passengers, 0.0);
-            MaszynaE3DRenderingServer::get_instance()->instance_set_layer_mask(
-                    visual->passengers, MaszynaE3DRenderingServer::VEHICLE_INTERIOR_LAYER);
+            models->instance_set_layer_mask(visual->passengers, MaszynaE3DRenderingServer::VEHICLE_INTERIOR_LAYER);
         }
         maszyna->interior_light_intensity = -1.0F;
         _update_interior_lights(p_vehicle, *visual, *maszyna);

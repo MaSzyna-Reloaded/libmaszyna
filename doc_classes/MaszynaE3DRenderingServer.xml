@@ -105,14 +105,6 @@
 				The offset [param submodel] of [param instance] is moved to now by [method instance_set_submodel_translation], zero for a submodel no event animated ([code]TAnimContainer::vTranslation[/code]).
 			</description>
 		</method>
-		<method name="instance_set_layer_mask">
-			<return type="void" />
-			<param index="0" name="instance" type="RID" />
-			<param index="1" name="mask" type="int" />
-			<description>
-				Render layers of an [constant ModelRenderingServer.INSTANCER_OPTIMIZED] instance.
-			</description>
-		</method>
 		<method name="instance_set_light_blink">
 			<return type="void" />
 			<param index="0" name="instance" type="RID" />
