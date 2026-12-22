@@ -103,6 +103,7 @@
 #include "maszyna/vehicles/MaszynaTrainsetClassifier.hpp"
 #include "maszyna/vehicles/MaszynaVehicleMmdManager.hpp"
 #include "plugins/ReloadedPluginServer.hpp"
+#include "plugins/RuntimePluginServer.hpp"
 #include "vehicles/base/VehiclePhysicsNode.hpp"
 #include "vehicles/base/VehicleServer.hpp"
 #include "vehicles/rail/RailVehicleServer.hpp"
@@ -234,6 +235,11 @@ namespace godot {
     }
 
     void MaszynaPlugin::create_servers() {
+        // what a plugin taken at run time requires of libmaszyna is checked against this
+        RuntimePluginServer *runtime_plugin_server = RuntimePluginServer::get_instance();
+        if (runtime_plugin_server != nullptr) {
+            runtime_plugin_server->component_register(COMPONENT_NAME, LIBMASZYNA_VERSION);
+        }
         // after UserSettings, GameDataServer and ReloadedTranslationServer: the constructor follows
         // the settings, hands the translations the data's catalogues and reloads the data on a
         // change; before every server that reads the game directory

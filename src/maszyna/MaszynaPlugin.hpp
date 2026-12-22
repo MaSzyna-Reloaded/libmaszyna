@@ -27,6 +27,8 @@ namespace godot {
             GDCLASS(MaszynaPlugin, ReloadedPlugin)
 
         private:
+            /* The name a plugin taken at run time requires it by (RuntimePluginServer) */
+            static constexpr const char *COMPONENT_NAME = "libmaszyna";
             static constexpr const char *LOGO_PATH = "res://addons/libmaszyna/logo.png";
             /* The plugin's part of the game: the providers it gives the core (ReloadedRuntimePlugin) */
             static constexpr const char *RUNTIME_SCRIPT_PATH = "res://addons/libmaszyna/libmaszyna_runtime.gd";
