@@ -242,7 +242,7 @@ func _create_instance() -> void:
     MaszynaE3DRenderingServer.instance_set_scenario(_rid, get_world_3d().scenario)
     MaszynaE3DRenderingServer.instance_set_transform(_rid, global_transform)
     MaszynaE3DRenderingServer.instance_set_visible(_rid, is_visible_in_tree())
-    MaszynaE3DRenderingServer.instance_set_layer_mask(_rid, layers)
+    ModelRenderingServer.instance_set_layer_mask(_rid, layers)
     set_model_instance(_rid)
     # the lights set on the node, on its new instance
     lights_state = lights_state
