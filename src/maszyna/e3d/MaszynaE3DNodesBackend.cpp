@@ -72,7 +72,13 @@ namespace godot {
                 const Transform3D rest = p_instance.root_nodes.has(*node_id)
                                                  ? p_instance.node_transform * pose.key->get_transform()
                                                  : pose.key->get_transform();
-                node->set_transform(rest * pose.value);
+                // a part at rest - the wheels, doors and bogies of the hundreds of standing
+                // vehicles - is posed every frame as it was: set again, it notified and propagated
+                // its transform for nothing
+                const Transform3D transform = rest * pose.value;
+                if (node->get_transform() != transform) {
+                    node->set_transform(transform);
+                }
             }
         }
     }
