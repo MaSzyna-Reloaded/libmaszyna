@@ -10,7 +10,6 @@ namespace godot {
 
     void MaszynaMoverRailVehicleWheels::_bind_methods() {
         ClassDB::bind_method(D_METHOD("get_truck_hunting"), &MaszynaMoverRailVehicleWheels::get_truck_hunting);
-        ClassDB::bind_method(D_METHOD("get_axle_count"), &MaszynaMoverRailVehicleWheels::get_axle_count);
     }
 
 

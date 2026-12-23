@@ -35,7 +35,7 @@ namespace godot {
             bool get_slipping() const override;
             double get_flat() const override;
             /* The vehicle's axles (NAxles), as the axle arrangement gives them */
-            int get_axle_count() const;
+            int get_axle_count() const override;
             /* The bogies hunt at speed (TruckHunting) */
             bool get_truck_hunting() const;
 
