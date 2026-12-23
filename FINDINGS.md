@@ -308,6 +308,9 @@ code belongs to the game's `FINDINGS.md`.
 * A hot path takes a vehicle's component once and calls its getters; the state dump is rebuilt
   after every step or command and the config dump on every call, so one value read from either
   costs the whole dictionary. *(09-30 the sound system's dump per frame)*
+* A cab control's handler is a hot path too: the computer drivers act through it on every update,
+  each after a command of their own, so a state value it reads composes the whole state again.
+  *(12-24 the joint controller's step that cost a state)*
 * An action that needs two things is spent only when both exist: a call with an invalid handle is
   ignored silently, and the flag that said "still to do" is gone. *(09-30 the vehicles stood off
   their tracks in the editor)*
