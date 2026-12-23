@@ -372,6 +372,8 @@ func test_detail_parallax_specgloss_shader_binds_detail_and_specgloss_textures()
 
 
 func test_rain_windscreen_shader_binds_textures_and_grid_size() -> void:
+    # the wet glass: in clear weather it is drawn dry (test_rain_windscreen_is_dry_while_nothing_falls)
+    MaszynaMaterialManager.weather = SimulationServer.WEATHER_RAIN
     var material: ShaderMaterial = MaszynaMaterialManager.get_material("", "rain_windscreen_manager") as ShaderMaterial
 
     assert_eq(material.shader.resource_path, "res://addons/libmaszyna/materials/types/rain_windscreen.gdshader")
@@ -379,6 +381,29 @@ func test_rain_windscreen_shader_binds_textures_and_grid_size() -> void:
     assert_not_null(material.get_shader_parameter("raindrops_atlas"))
     assert_not_null(material.get_shader_parameter("wiper_mask"))
     assert_almost_eq(float(material.get_shader_parameter("raindrop_grid_size")), 150.0, 0.00001)
+
+
+## While nothing falls the windscreen is drawn without reading the screen (VARIANT_DRY): the copy of
+## the whole screen it costs took 2.3 ms of the iGPU on Wrzosy
+func test_rain_windscreen_is_dry_while_nothing_falls() -> void:
+    var material: ShaderMaterial = MaszynaMaterialManager.get_material("", "rain_windscreen_manager") as ShaderMaterial
+
+    assert_eq(material.shader.resource_path, "res://addons/libmaszyna/materials/types/rain_windscreen_dry.gdshader")
+    assert_false(material.shader.code.contains(SCREEN_TEXTURE_HINT), "the dry glass reads no screen")
+    assert_not_null(material.get_shader_parameter("diffuse_texture"))
+
+
+func test_rain_windscreen_turns_wet_and_dry_with_the_weather() -> void:
+    var material: ShaderMaterial = MaszynaMaterialManager.get_material("", "rain_windscreen_manager") as ShaderMaterial
+
+    MaszynaMaterialManager.weather = SimulationServer.WEATHER_RAIN
+    assert_eq(material.shader.resource_path, "res://addons/libmaszyna/materials/types/rain_windscreen.gdshader",
+            "the same material is wet in the rain")
+    assert_not_null(material.get_shader_parameter("raindrops_atlas"))
+
+    MaszynaMaterialManager.weather = SimulationServer.WEATHER_CLEAR
+    assert_eq(material.shader.resource_path, "res://addons/libmaszyna/materials/types/rain_windscreen_dry.gdshader",
+            "and dry again once nothing falls")
 
 
 ## The keys in lower case, as the original reads them (material.cpp:296): "Shader:", "Texture_Diffuse:",

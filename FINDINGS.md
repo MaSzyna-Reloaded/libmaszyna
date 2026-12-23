@@ -372,6 +372,9 @@ code belongs to the game's `FINDINGS.md`.
   announced to nobody. *(10-05 cab change in RailVehicleServer)*
 
 ## Godot / GDExtension
+* A visible material that reads `hint_screen_texture` costs a copy of the screen and its mipmaps
+  every frame, whatever it does with it: a variant without the read is drawn while the effect is
+  off. *(12-23 the windscreen that copied the screen in dry weather)*
 * A mesh drawn far from the world's origin keeps its vertices relative to its instance's origin:
   the double build passes only the instance's origin in double precision, and vertices in the
   world's coordinates shake by millimetres as the camera moves. *(10-30 the ballast that shook)*
