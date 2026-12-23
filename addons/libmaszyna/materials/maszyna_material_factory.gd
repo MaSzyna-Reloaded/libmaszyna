@@ -80,6 +80,8 @@ const LOW_POLY_INTERIOR_DEPTH_BEHIND: float = 0.02
 const VARIANT_BLEND: int = 1
 const VARIANT_CULL: int = 2
 const VARIANT_SPECGLOSS: int = 4
+## Nothing falls: a type shader whose rain reads the screen draws without it (rain_windscreen_dry)
+const VARIANT_DRY: int = 8
 ## The variants of the type shaders by their base shader's path, by their VARIANT_* flags: each a
 ## file of its own (the type's code in types/<type>.gdshaderinc, the render_mode and the defines the
 ## variant's), so that the export's shader baker bakes them - built from the code at run time, every
@@ -265,6 +267,10 @@ func _enter_tree() -> void:
         "res://addons/libmaszyna/materials/types/rain_windscreen.gdshader": {
             VARIANT_CULL: load("res://addons/libmaszyna/materials/types/rain_windscreen_cull.gdshader"),
             VARIANT_BLEND | VARIANT_CULL: load("res://addons/libmaszyna/materials/types/rain_windscreen_cull.gdshader"),
+            VARIANT_DRY: load("res://addons/libmaszyna/materials/types/rain_windscreen_dry.gdshader"),
+            VARIANT_BLEND | VARIANT_DRY: load("res://addons/libmaszyna/materials/types/rain_windscreen_dry.gdshader"),
+            VARIANT_CULL | VARIANT_DRY: load("res://addons/libmaszyna/materials/types/rain_windscreen_dry_cull.gdshader"),
+            VARIANT_BLEND | VARIANT_CULL | VARIANT_DRY: load("res://addons/libmaszyna/materials/types/rain_windscreen_dry_cull.gdshader"),
         },
         "res://addons/libmaszyna/materials/types/shadowlessnormalmap.gdshader": {
             VARIANT_BLEND: load("res://addons/libmaszyna/materials/types/shadowlessnormalmap_blend.gdshader"),
@@ -312,6 +318,7 @@ func create(
         shader_meta,
         shader_meta.texture_map,
         model_path,
+        weather,
         options,
     )
     return material
@@ -334,6 +341,7 @@ func apply(
         shader_meta,
         shader_meta.texture_map,
         model_path,
+        weather,
         options,
     )
 
@@ -377,6 +385,7 @@ func _apply(
     shader_meta: MaszynaShaderMeta,
     texture_map: TextureMap,
     model_path: String,
+    weather: SimulationServer.Weather,
     options: MaszynaMaterialManager.MaterialOptions,
 ) -> void:
 
@@ -385,7 +394,7 @@ func _apply(
     var target_shader_material: ShaderMaterial = material as ShaderMaterial
     var source_shader_material: ShaderMaterial = shader_meta.base_material as ShaderMaterial
     shader_meta.apply_base(
-        target_shader_material, _get_shader_variant(source_shader_material.shader, variant, texture_map, options)
+        target_shader_material, _get_shader_variant(source_shader_material.shader, variant, texture_map, weather, options)
     )
 
     shader_meta.factory.call(mmat, variant, material, texture_map, model_path, options)
@@ -429,6 +438,7 @@ func _get_shader_variant(
     base_shader: Shader,
     variant: MaszynaMaterial.MaszynaMaterialVariant,
     texture_map: TextureMap,
+    weather: SimulationServer.Weather,
     options: MaszynaMaterialManager.MaterialOptions,
 ) -> Shader:
     var variants: Dictionary = SHADER_VARIANTS.get(base_shader.resource_path, {})
@@ -439,7 +449,22 @@ func _get_shader_variant(
         flags |= VARIANT_CULL
     if variants.has(VARIANT_SPECGLOSS) and not _texture_path(variant, texture_map, texture_map.specgloss) == "":
         flags |= VARIANT_SPECGLOSS
+    # MaszynaMaterialManager's weather is rain whenever anything falls (_on_weather_changed())
+    if variants.has(VARIANT_DRY) and not weather == SimulationServer.WEATHER_RAIN:
+        flags |= VARIANT_DRY
     return variants.get(flags, base_shader)
+
+
+## Whether the material changes with the weather although it declares no variant for it: its
+## type shader has a dry variant (VARIANT_DRY)
+func follows_weather(mmat: MaszynaMaterial) -> bool:
+    for variant: MaszynaMaterial.MaszynaMaterialVariant in [mmat.default] + mmat.variants.values():
+        var shader_meta: MaszynaShaderMeta = _get_shader_meta(variant)
+        if shader_meta.base_material is ShaderMaterial:
+            var base_shader: Shader = (shader_meta.base_material as ShaderMaterial).shader
+            if SHADER_VARIANTS.get(base_shader.resource_path, {}).has(VARIANT_DRY):
+                return true
+    return false
 
 
 func _apply_default_material(

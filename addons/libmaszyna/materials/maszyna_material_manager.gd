@@ -430,8 +430,9 @@ func get_material(
     var output: ShaderMaterial = MaszynaMaterialFactory.create(mmat, model_path, season, weather, options)
     _managed_materials[material_key] = {
         "material_ref": weakref(output),
-        # most materials declare no season or weather variant and never change with them
-        "has_variants": mmat.variants.size() > 0,
+        # most materials declare no season or weather variant and never change with them; a rain
+        # windscreen does, drawn without the screen while nothing falls
+        "has_variants": mmat.variants.size() > 0 or MaszynaMaterialFactory.follows_weather(mmat),
         "model_path": model_path,
         "material_path": material_path,
         "options": options,

@@ -5090,3 +5090,21 @@ lighting or the trainset.
   off and its train brake cut off (Driver.cpp:2463-2494).
 * **Rule:** a unit is driven from a cab at its end - a port that leaves the crew elsewhere meets
   every command the Mover sends only behind a cab.
+
+
+## 2026-12-23 The windscreen that copied the screen in dry weather
+
+* **Symptom:**
+  - Wrzosy (`wrzosy_eie2620.scn`, EP09-028) ran at 17.5 FPS with the laptop's iGPU 99-100 % busy;
+    `--gpu-profile` gave 2.3 ms to *Copy Screen Texture* and 8.3 ms to the transparent pass, in
+    weather with nothing falling (`atmo ... 0.37`).
+* **What proved it:**
+  - the only visible 3D material reading `hint_screen_texture` was the cab's `rain_windscreen`;
+    with its screen reads stubbed the copy was gone and the transparent pass fell to 3.6 ms - the
+    droplet, rivulet and film code ran over the whole glass, all of it zero at no rain.
+  - A/B in one series: wet 17.5 FPS / GPU 57.1 ms, dry 20.1 FPS / GPU 48.4 ms.
+* **Fix:** `rain_windscreen_dry` (`RAIN_WINDSCREEN_DRY`): the glass alone, the same formulas the wet
+  one gives at zero rain, without the screen; `MaszynaMaterialFactory.VARIANT_DRY` takes it while
+  the manager's weather is not rain, and the manager refreshes the windscreens with the weather.
+* **Rule:** a material reading the screen costs a copy of it (and its mipmaps) every frame it is
+  visible, whatever its shader does with it - draw without the read when the effect is off.

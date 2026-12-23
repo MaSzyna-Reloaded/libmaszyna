@@ -10,8 +10,12 @@ uniform sampler2D raindrops_atlas : source_color, filter_linear_mipmap, repeat_e
 // angle of the arm - read raw, the wiped edge runs far away from the blade.
 uniform sampler2D wiper_mask : source_color, hint_default_black, filter_linear, repeat_enable;
 
-// stands in for the "ambient" of the original, see fragment()
+#ifndef RAIN_WINDSCREEN_DRY
+// stands in for the "ambient" of the original, see fragment(). Read by any visible material, it
+// costs a copy of the whole screen and its mipmaps every frame (2.3 ms of the iGPU on Wrzosy),
+// hence the dry variant without it (RAIN_WINDSCREEN_DRY).
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap, repeat_disable;
+#endif
 
 uniform float raindrop_grid_size = 1.0;
 uniform float specular : hint_range(0.0, 1.0, 0.01) = 0.5;
@@ -366,6 +370,13 @@ void fragment() {
         discard;
     }
 
+#ifdef RAIN_WINDSCREEN_DRY
+    // Nothing falls (MaszynaMaterialFactory.VARIANT_DRY): every droplet, rivulet, bead and the
+    // film grow with reloaded_rain_intensity and are all zero without it, so the glass alone is
+    // drawn - what the wet variant draws at no rain - without reading the screen.
+    vec3 water_color = vec3(0.0);
+    float water_alpha = 0.0;
+#else
     float grid_size = ceil(raindrop_grid_size);
 
     // The droplets of the original are not lit: their colour (a white rim in the atlas) is scaled
@@ -439,6 +450,7 @@ void fragment() {
     water_alpha = lens_alpha + water_alpha * (1.0 - lens_alpha);
     water_color = drop_layer * drop_alpha + water_color * (1.0 - drop_alpha);
     water_alpha = drop_alpha + water_alpha * (1.0 - drop_alpha);
+#endif
 
     // Overlay windshield texture with alpha
     // glass over water over the view: blend_mix multiplies by ALPHA, so both are divided by it
