@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverRouteCore" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The AI driver's speed table: what lies on the tracks ahead; read through [code]MaszynaDriverRoute[/code].
+	</brief_description>
+	<description>
+		The original's speed table ([code]TController::TableTraceRoute()[/code], [code]TableUpdate()[/code], [code]TableUpdateEvent()[/code], Driver.cpp:190-1727): the track limits, the switches, the end of the line and the passive events ahead of the trainset, and what the driver makes of them - the next speed and how far it is, the speed at the next signal, a limit of the speed wanted and the orders it gives itself. The table is kept between updates, as the original's. Ported to C++ from [code]MaszynaDriverRoute[/code], which extends it with the constants and the enums the AI's GDScript reads. The passenger stops are driven by a [code]MaszynaDriverTimetable[/code] and the braking distances by a [code]MaszynaDriverBraking[/code], both called by name.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="backward_scan" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="order" type="int" />
+			<param index="1" name="trainset" type="MaszynaDriverTrainsetCore" />
+			<description>
+				BackwardScan() (Driver.cpp:5313-5579): the first signal's memory behind the trainset, as far as 1000 m, and whether it asks a driver of [param order] to turn back - a [code]MaszynaDriverRoute.BackwardCommand[/code].
+			</description>
+		</method>
+		<method name="describe_ahead" qualifiers="const">
+			<return type="String" />
+			<description>
+				The first six entries of the table not passed yet, for a diagnostic line: each its kind, its event's or its track's name, how far ahead [m], the speed from there on and the command it carries.
+			</description>
+		</method>
+		<method name="forget">
+			<return type="void" />
+			<description>
+				What was read of the tracks is forgotten and read afresh on the next update - a player drove the vehicle (TakeControl(), Driver.cpp:5707-5708).
+			</description>
+		</method>
+		<method name="get_first_semaphore_distance" qualifiers="const">
+			<return type="float" />
+			<description>
+				FirstSemaphorDist: how far ahead [m] the nearest signal is, [code]MaszynaDriverRoute.NO_SIGNAL_DISTANCE[/code] for none.
+			</description>
+		</method>
+		<method name="update">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="order" type="int" />
+			<param index="2" name="stop_here" type="bool" />
+			<param index="3" name="allowed" type="float" />
+			<param index="4" name="speed" type="float" />
+			<param index="5" name="acceleration" type="float" />
+			<param index="6" name="velocity_max" type="float" />
+			<param index="7" name="trainset" type="MaszynaDriverTrainsetCore" />
+			<param index="8" name="timetable" type="Object" />
+			<param index="9" name="hours" type="float" />
+			<param index="10" name="shunt_velocity" type="float" />
+			<param index="11" name="velocity_desired" type="float" />
+			<param index="12" name="coupling" type="bool" />
+			<param index="13" name="braking" type="Object" />
+			<param index="14" name="human_driving" type="bool" />
+			<description>
+				One reading of the tracks ahead (TableCheck(), TableUpdate(), check_route_ahead()) for the driver of [param vehicle]: [param allowed] is the speed allowed now (VelSignal), [param speed] the trainset's along the way it drives [km/h], [param acceleration] the one preferred [m/s²]; [param timetable] (a [code]MaszynaDriverTimetable[/code]) how far it got, at [param hours] of the day; [param shunt_velocity] and [param velocity_desired] the driver's [km/h], [param coupling] whether it is coupling up now, [param braking] its [code]MaszynaDriverBraking[/code], [param human_driving] whether a player drives it. The speed allowed afterwards is [member signal_velocity], the orders it gives itself [member commands] and [member stop_orders].
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="announcement_files" type="PackedStringArray[]" setter="set_announcement_files" getter="get_announcement_files" default="[]">
+			By the index of [member announcements], the files of the names each says, taken as it is announced.
+		</member>
+		<member name="announcements" type="int[]" setter="set_announcements" getter="get_announcements" default="[]">
+			What its train announces on this update ([code]MaszynaVehicleSoundServer.Announcement[/code]); none from a cargo train (TController::announce()).
+		</member>
+		<member name="at_passenger_stop" type="bool" setter="set_at_passenger_stop" getter="get_at_passenger_stop" default="false">
+			IsAtPassengerStop - standing at its passenger stop.
+		</member>
+		<member name="brake_distance" type="float" setter="set_brake_distance" getter="get_brake_distance" default="0.0">
+			fBrakeDist - the braking distance [m] (determine_braking_distance()).
+		</member>
+		<member name="commands" type="DriverCommand[]" setter="set_commands" getter="get_commands" default="[]">
+			The orders it gives itself on this update, from no place (PutCommand(..., nullptr)).
+		</member>
+		<member name="exchange_platform" type="int" setter="set_exchange_platform" getter="get_exchange_platform" default="2">
+			The side of the platform ([code]RailVehicleLoad.PlatformSide[/code]) its passengers get off and on at, asked by [code]StopOrder.LOAD_EXCHANGE[/code].
+		</member>
+		<member name="max_proximity" type="float" setter="set_max_proximity" getter="get_max_proximity" default="10.0">
+			fMaxProximityDist [m] (determine_proximity_ranges()).
+		</member>
+		<member name="min_proximity" type="float" setter="set_min_proximity" getter="get_min_proximity" default="5.0">
+			fMinProximityDist [m] (determine_proximity_ranges()).
+		</member>
+		<member name="obstacle" type="RailVehicleNeighbour" setter="set_obstacle" getter="get_obstacle">
+			Obstacle - the nearest vehicle ahead, null for none.
+		</member>
+		<member name="obstacle_speed" type="float" setter="set_obstacle_speed" getter="get_obstacle_speed" default="0.0">
+			The speed of [member obstacle] [km/h].
+		</member>
+		<member name="proximity_distance" type="float" setter="set_proximity_distance" getter="get_proximity_distance" default="750.0">
+			ActualProximityDist - how far [m] [member velocity_next] is.
+		</member>
+		<member name="reach" type="float" setter="set_reach" getter="get_reach" default="750.0">
+			How far ahead [m] it read on the last update.
+		</member>
+		<member name="signal_velocity" type="float" setter="set_signal_velocity" getter="get_signal_velocity" default="0.0">
+			VelSignal - the speed allowed after this update [km/h].
+		</member>
+		<member name="signal_velocity_last" type="float" setter="set_signal_velocity_last" getter="get_signal_velocity_last" default="-1.0">
+			VelSignalLast - the speed of the last signal passed [km/h], -1 for none.
+		</member>
+		<member name="signal_velocity_next" type="float" setter="set_signal_velocity_next" getter="get_signal_velocity_next" default="0.0">
+			VelSignalNext - the speed at the next signal [km/h].
+		</member>
+		<member name="stop_orders" type="int[]" setter="set_stop_orders" getter="get_stop_orders" default="[]">
+			What its passenger stop asked of the orders on this update ([code]MaszynaDriverRoute.StopOrder[/code]), in the order asked.
+		</member>
+		<member name="velocity_limit" type="float" setter="set_velocity_limit" getter="get_velocity_limit" default="-1.0">
+			fVelDes - the limit the reading puts on the speed wanted [km/h], -1 for none.
+		</member>
+		<member name="velocity_limit_last" type="float" setter="set_velocity_limit_last" getter="get_velocity_limit_last" default="-1.0">
+			VelLimitLastDist's speed: the speed wanted on the last update [km/h].
+		</member>
+		<member name="velocity_limit_last_distance" type="float" setter="set_velocity_limit_last_distance" getter="get_velocity_limit_last_distance" default="-1.0">
+			VelLimitLastDist - how far [m] the current limit under [member velocity_limit_last] lasts, -1 while none holds.
+		</member>
+		<member name="velocity_minus" type="float" setter="set_velocity_minus" getter="get_velocity_minus" default="5.0">
+			fVelMinus - the speed [km/h] run under a limit before adding power.
+		</member>
+		<member name="velocity_next" type="float" setter="set_velocity_next" getter="get_velocity_next" default="-1.0">
+			VelNext - the next speed ahead [km/h], -1 for none.
+		</member>
+		<member name="velocity_plus" type="float" setter="set_velocity_plus" getter="get_velocity_plus" default="2.0">
+			fVelPlus - the speed [km/h] run over a limit before braking.
+		</member>
+		<member name="waiting_for_departure" type="bool" setter="set_waiting_for_departure" getter="get_waiting_for_departure" default="false">
+			Standing at its passenger stop before the departure time, read afresh on every update.
+		</member>
+	</members>
+</class>
