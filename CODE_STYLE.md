@@ -561,6 +561,59 @@ value; `CabinSystem.vehicle_state_value()`), an MMD sound trigger, the console, 
 diagnostic. A value a hot path needs and no component exposes gets a bound getter in C++ - never a
 dump read "for now".
 
+### Making a hot path fast
+
+**Measure first, and measure the same way after.** Build with `make compile-profiling` (Wrzosy,
+`wrzosy_eie2620.scn`, loads the CPU: some 350 vehicles, 260 AI drivers) and record the game under
+`perf`; the main thread's samples, summed per frame, are its busy time. `perf` names no GDScript
+function - a GDScript cost is found by a temporary probe that sums `Time.get_ticks_usec()` per
+section and prints it per frame, never committed. A frame bound by the GPU (an integrated GPU at 100
+%) does not get faster when the CPU does: compare the main thread's busy time, before and after, in
+one series on one build - a run of another day or build differs on its own.
+
+**Do no work whose result has not changed.** Setting a node's transform to the one it has, parsing
+the same id on every call, walking the same trainset three times in one check, copying a whole
+dictionary for one of its values - each looks cheap and runs hundreds of times a frame:
+
+```gdscript
+# not this - every vehicle's state copied for one value, per cab control, per frame
+var pressure:float = VehicleServer.vehicle_dump_state(vehicle)["brake_pressure"]
+
+# this - the one value
+var pressure:float = VehicleServer.vehicle_get_state_value(vehicle, &"brake_pressure", 0.0)
+```
+
+**Build no string a hot path does not need.** A lamp's name put together as `prefix + name` on every
+check is a table of the whole names, made once.
+
+**A long `match` in GDScript is a chain of comparisons.** GDScript tests the patterns in turn:
+`MaszynaDriverHints.is_done()`'s `match` of 120 hints took 18 µs for a hint near its end on Wrzosy,
+a fifth of the AI's time; the same checks as a `switch` in `MaszynaDriverHintsCore` take a fraction
+of it. A dispatch over many constants that runs dozens of times an update belongs in C++.
+
+**Port the computing half to C++, keep the GDScript class.** GDScript pays for every call it makes
+into a server or a component; code that is mostly such calls, run on every update of something
+numerous, is ported to C++ as it is - the same steps, in the same order, citing the same sources
+(`MaszynaDriverTrainsetCore`, `MaszynaDriverRouteCore`, `MaszynaDriverLightsCore`,
+`MaszynaDriverHintsCore`). The GDScript class stays with its API, constants and enums, extending the
+C++ class or calling its static methods, so nothing that reads it changes; an enum both keep is
+checked alike by a test (its names in order). The port is proved before the GDScript code is
+deleted: the old code, copied aside, runs beside the new on a real scenery, its side effects left
+out, and every output is compared on every call - thousands of calls, none different. The shadow is
+never committed.
+
+**Many independent objects in one step run on threads.** Group what touches each other (coupled
+vehicles, neighbours), run the groups on `WorkerThreadPool` and the members of a group in order. A
+worker touches only its group's objects - never the tree, a signal, a server's shared state - and
+whatever is random takes its own object's generator, seeded in the order the objects were made, so
+that the result does not depend on which thread ran which group. What does touch the tree runs on
+the main thread after the workers are done.
+
+**A shader that reads the screen costs a copy of it.** Each material with `hint_screen_texture`
+in sight makes the renderer copy the screen that frame. Only the variant that needs the screen
+reads it (a dry windscreen draws without it); the material picks the variant when its reason
+changes.
+
 ### A vehicle is commanded, not called
 
 A vehicle offers two ways to make it do something: a **command** -

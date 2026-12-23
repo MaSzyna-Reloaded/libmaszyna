@@ -208,6 +208,33 @@ Code generation:
 * `_process` is a last resort in C++ as much as in GDScript - prefer event-driven code. What lands
   there is minimal: no loops, allocations or lookups, nothing while idle; an unavoidable loop is
   bounded by a budget or the nearest N - see `CODE_STYLE.md`
+* REQUIRED: **an optimisation starts from a measurement and ends with one** - the profiling build
+  (`make compile-profiling`) on a scenery that loads the CPU (Wrzosy, `wrzosy_eie2620.scn`): the
+  main thread's busy time per frame under `perf`, and for GDScript, which `perf` cannot name, a
+  probe of sections (`Time.get_ticks_usec()` summed per frame), never committed. Before and after
+  are one series on one build; a frame bound by the GPU shows a CPU saving in the main thread's
+  time, not in its FPS - see `CODE_STYLE.md`
+* a hot path does no work whose result has not changed: a transform set only when it differs, a name
+  or an id parsed once and kept by its key, a collection walked once per call and handed on, never
+  copied for one of its values (`VehicleServer.vehicle_get_state_value()`) - see `CODE_STYLE.md`
+* a hot path builds no string it does not need: a name put together from parts on every call is a
+  table of the whole names, made once - see `CODE_STYLE.md`
+* PROHIBITED: **no long `match` in a hot GDScript path** - GDScript tests a `match` pattern by
+  pattern, so the last of a hundred constants costs a hundred comparisons; a check run dozens of
+  times an update over many constants is a C++ `switch` - see `CODE_STYLE.md`
+* GDScript run on every update of something numerous, mostly calls into servers and components, is
+  ported to C++ as it is (`MaszynaDriverTrainsetCore`, `MaszynaDriverRouteCore`,
+  `MaszynaDriverHintsCore`): its computing half to a C++ class, the GDScript class keeping its API,
+  constants and enums (extending the class or calling its static methods), so that nothing reading
+  it changes; an enum both keep is checked alike by a test. Before the GDScript code goes, both run
+  side by side on a real scenery with every output compared (a shadow run, never committed) - see
+  `CODE_STYLE.md`
+* work done for many independent objects in one step runs on `WorkerThreadPool`, in groups of the
+  objects that touch each other; a worker touches only its group, never the tree or a signal, and
+  anything random takes its object's own generator, so that no result depends on the thread that
+  ran it - see `CODE_STYLE.md`
+* a shader reads the screen (`hint_screen_texture`) only in the variant that needs it: every
+  material reading it costs a copy of the screen each frame - see `CODE_STYLE.md`
 
 General guidelines:
 
