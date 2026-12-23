@@ -57,6 +57,22 @@ namespace godot {
                 /// A value of the state with the types the original passes (dictionary_source:
                 /// floats, integers, bools, strings and lists of 2D points); false, and nothing
                 /// written, for any other type
+                /// Whether put_value() takes a value of this type
+                static bool is_sendable(const Variant &p_value) {
+                    switch (p_value.get_type()) {
+                        case Variant::BOOL:
+                        case Variant::INT:
+                        case Variant::FLOAT:
+                        case Variant::STRING:
+                        case Variant::STRING_NAME:
+                        case Variant::VECTOR2:
+                        case Variant::ARRAY:
+                            return true;
+                        default:
+                            return false;
+                    }
+                }
+
                 bool put_value(const Variant &p_value) {
                     switch (p_value.get_type()) {
                         case Variant::BOOL:
@@ -100,11 +116,29 @@ namespace godot {
                     }
                 }
 
-                /// The state's keys with a value of a type put_value() takes; the rest is left out
-                void put_state(const Dictionary &p_state) {
+                /// The state's keys with a value of a type put_value() takes; the rest is left out. The
+                /// defaults go first and the state's keys after them, which the host sets in turn - each
+                /// key where its default put it, of the state's value, as Dictionary::merge() of the
+                /// state over them would; a key whose value of the state cannot be sent is left out
+                /// with its default, as it would be of the merged one
+                void put_state(const Dictionary &p_state, const Dictionary &p_defaults = Dictionary()) {
                     const int64_t count_offset = data.size();
                     uint32_t count = 0;
                     put(count);
+                    const Array default_keys = p_defaults.keys();
+                    for (int64_t i = 0; i < default_keys.size(); i++) {
+                        const Variant &key = default_keys[i];
+                        if (p_state.has(key) && !is_sendable(p_state[key])) {
+                            continue;
+                        }
+                        const int64_t key_offset = data.size();
+                        put_string(key);
+                        if (put_value(p_defaults[key])) {
+                            count++;
+                        } else {
+                            data.resize(key_offset);
+                        }
+                    }
                     const Array keys = p_state.keys();
                     for (int64_t i = 0; i < keys.size(); i++) {
                         const int64_t key_offset = data.size();
@@ -186,6 +220,9 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("screen_request_render", "screen", "state"), &PythonScreenServer::screen_request_render);
         ClassDB::bind_method(D_METHOD("screen_free", "screen"), &PythonScreenServer::screen_free);
+        ClassDB::bind_method(
+                D_METHOD("screen_set_state_defaults", "screen", "defaults"),
+                &PythonScreenServer::screen_set_state_defaults);
     }
 
     PythonScreenServer::PythonScreenServer() {
@@ -393,15 +430,23 @@ namespace godot {
             for (Request &request: host.requests) {
                 if (request.screen == p_screen) {
                     request.state = p_state.duplicate();
+                    request.state_defaults = screen->state_defaults;
                     replaced = true;
                     break;
                 }
             }
             if (!replaced) {
-                host.requests.push_back(Request{p_screen, screen->script_path, p_state.duplicate()});
+                host.requests.push_back(
+                        Request{p_screen, screen->script_path, p_state.duplicate(), screen->state_defaults});
             }
         }
         host.semaphore->post();
+    }
+
+    void PythonScreenServer::screen_set_state_defaults(const RID &p_screen, const Dictionary &p_defaults) {
+        Screen *screen = screens.getptr(p_screen);
+        ERR_FAIL_NULL(screen);
+        screen->state_defaults = p_defaults;
     }
 
     void PythonScreenServer::_render_after_check(const RID &p_screen, const Dictionary &p_state) {
@@ -424,7 +469,7 @@ namespace godot {
                 }
             }
             if (host.worker.is_valid() && !host.unavailable) {
-                host.requests.push_back(Request{p_screen, String(), Dictionary(), true});
+                host.requests.push_back(Request{p_screen, String(), Dictionary(), Dictionary(), true});
                 host.semaphore->post();
             }
         }
@@ -638,7 +683,7 @@ namespace godot {
                     RequestWriter message(python_host::Request::RENDER);
                     message.put(static_cast<uint64_t>(request.screen.get_id()));
                     message.put_string(request.script_path);
-                    message.put_state(request.state);
+                    message.put_state(request.state, request.state_defaults);
                     render_failed = false;
                     running = message.send(pipe) && receive();
                     if (running && render_failed) {

@@ -16,4 +16,8 @@ namespace windows1250 {
     /// A UTF-8 text in cp1250; a character cp1250 has no byte for, and each byte of a broken
     /// sequence, is written as '?'
     std::string encode(const std::string &p_utf8);
+
+    /// A Polish letter as its plain ASCII one (Ł as L), any other character as it is - the
+    /// original's Bezogonkow(), as libreloaded's Windows1250.to_ascii() does it for GDScript
+    char32_t to_ascii_letter(char32_t p_code_point);
 } // namespace windows1250

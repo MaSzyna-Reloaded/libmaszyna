@@ -90,12 +90,16 @@ namespace godot {
                     Callable commands_received;
                     /// Of the last drawn frame, what the screen throws around it
                     Color average_color;
+                    /// What a key of the state is when a request leaves it out (screen_set_state_defaults())
+                    Dictionary state_defaults;
             };
 
             struct Request {
                     RID screen;
                     String script_path;
                     Dictionary state;
+                    /// The screen's defaults, shared - never changed once set
+                    Dictionary state_defaults;
                     /// The screen is freed: its script's instance goes, nothing is drawn
                     bool freed = false;
             };
@@ -156,6 +160,12 @@ namespace godot {
             /// Queues a render with this state; a render still waiting for the same screen is
             /// replaced, not repeated (python_taskqueue::insert())
             void screen_request_render(const RID &p_screen, const Dictionary &p_state);
+            /* The value every key of the screen's state has when a request leaves it out, sent on
+             * the worker's thread ahead of the request's own keys: a cab screen's state has
+             * thousands of keys, most of them neutral, and copying them on the main thread on every
+             * redraw cost it more than computing the rest (PythonScreenState.compose_changes()).
+             * Held as it is, not copied: it must not change afterwards. */
+            void screen_set_state_defaults(const RID &p_screen, const Dictionary &p_defaults);
             /// The screen's texture goes, and in the host the instance of its script
             void screen_free(const RID &p_screen);
     };
