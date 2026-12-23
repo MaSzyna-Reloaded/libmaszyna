@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverTrainsetCore" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		What the AI driver reads of its trainset on every update; read through [code]MaszynaDriverTrainset[/code].
+	</brief_description>
+	<description>
+		The original's [code]TController::UpdateSituation()[/code] (Driver.cpp:6033-6190): the vehicles from the front the way the driver drives, whether their brakes let it start, the pull of the slope and the trainset's acceleration. Ported to C++ from [code]MaszynaDriverTrainset[/code], which extends it with the constants the AI's GDScript reads.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="update">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="driver_direction" type="int" />
+			<param index="2" name="diesel_driven" type="bool" />
+			<description>
+				Reads the trainset of [param vehicle], which the driver drives [param driver_direction] (+1 or -1) along; with [param diesel_driven] it is ready only once every live engine of the trainset has started.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="acceleration" type="float" setter="set_acceleration" getter="get_acceleration" default="0.0">
+			AbsAccS - the trainset's acceleration along the way the driver drives [m/s²].
+		</member>
+		<member name="brake_pressure_max" type="float" setter="set_brake_pressure_max" getter="get_brake_pressure_max" default="0.0">
+			fReady - the highest brake cylinder pressure of the trainset [bar].
+		</member>
+		<member name="braked" type="bool" setter="set_braked" getter="get_braked" default="false">
+			IsConsistBraked - the train brake is applied.
+		</member>
+		<member name="compressor_enabled" type="bool" setter="set_compressor_enabled" getter="get_compressor_enabled" default="false">
+			IsAnyCompressorEnabled - a vehicle under control has its compressor allowed to run.
+		</member>
+		<member name="compressor_explicitly_enabled" type="bool" setter="set_compressor_explicitly_enabled" getter="get_compressor_explicitly_enabled" default="false">
+			IsAnyCompressorExplicitlyEnabled - switched on by hand.
+		</member>
+		<member name="controlled_engines" type="int" setter="set_controlled_engines" getter="get_controlled_engines" default="0">
+			ControlledEnginesCount - the engines driven by the driver's controls.
+		</member>
+		<member name="controlling" type="RID" setter="set_controlling" getter="get_controlling" default="RID()">
+			mvControlling - the engine the driver's controls drive.
+		</member>
+		<member name="converter_enabled" type="bool" setter="set_converter_enabled" getter="get_converter_enabled" default="false">
+			IsAnyConverterEnabled - a converter under control allowed to run.
+		</member>
+		<member name="converter_explicitly_enabled" type="bool" setter="set_converter_explicitly_enabled" getter="get_converter_explicitly_enabled" default="false">
+			IsAnyConverterExplicitlyEnabled - switched on by hand.
+		</member>
+		<member name="converter_overload_relay_open" type="bool" setter="set_converter_overload_relay_open" getter="get_converter_overload_relay_open" default="false">
+			IsAnyConverterOverloadRelayOpen.
+		</member>
+		<member name="converter_present" type="bool" setter="set_converter_present" getter="get_converter_present" default="false">
+			IsAnyConverterPresent.
+		</member>
+		<member name="coupler_strength" type="float" setter="set_coupler_strength" getter="get_coupler_strength" default="0.0">
+			FmaxC of the driver's vehicle's coupler behind it, the way it drives [N].
+		</member>
+		<member name="coupler_stretched" type="bool" setter="set_coupler_stretched" getter="get_coupler_stretched" default="false">
+			IsAnyCouplerStretched - a coupler pulled past its strength.
+		</member>
+		<member name="direction" type="int" setter="set_direction" getter="get_direction" default="0">
+			The way the driver drives along its vehicle (+1 or -1, iDirection).
+		</member>
+		<member name="directions" type="int[]" setter="set_directions" getter="get_directions" default="[]">
+			The way each of [member vehicles] is driven along itself (+1 or -1).
+		</member>
+		<member name="front_direction" type="int" setter="set_front_direction" getter="get_front_direction" default="0">
+			The way the front vehicle is driven along itself (+1 or -1).
+		</member>
+		<member name="gravity_acceleration" type="float" setter="set_gravity_acceleration" getter="get_gravity_acceleration" default="0.0">
+			fAccGravity - the slope's pull along the way the driver drives [m/s²].
+		</member>
+		<member name="length" type="float" setter="set_length" getter="get_length" default="0.0">
+			fLength [m].
+		</member>
+		<member name="line_breaker_open" type="bool" setter="set_line_breaker_open" getter="get_line_breaker_open" default="false">
+			IsAnyLineBreakerOpen - a line breaker of a powered vehicle under control open.
+		</member>
+		<member name="mass" type="float" setter="set_mass" getter="get_mass" default="0.0">
+			fMass [kg].
+		</member>
+		<member name="motor_overload_relay_open" type="bool" setter="set_motor_overload_relay_open" getter="get_motor_overload_relay_open" default="false">
+			IsAnyMotorOverloadRelayOpen.
+		</member>
+		<member name="pantograph_unit" type="RID" setter="set_pantograph_unit" getter="get_pantograph_unit" default="RID()">
+			mvPantographUnit - the vehicle whose pantographs the driver raises.
+		</member>
+		<member name="push_pull" type="bool" setter="set_push_pull" getter="get_push_pull" default="false">
+			movePushPull - its front and rear are joined by the control line.
+		</member>
+		<member name="ready" type="bool" setter="set_ready" getter="get_ready" default="false">
+			Ready - no brake of the trainset holds it back.
+		</member>
+		<member name="vehicles" type="RID[]" setter="set_vehicles" getter="get_vehicles" default="[]">
+			From the front, the way the driver drives.
+		</member>
+		<member name="velocity_max" type="float" setter="set_velocity_max" getter="get_velocity_max" default="0.0">
+			fVelMax - the lowest top speed of the trainset [km/h], -1 for none.
+		</member>
+	</members>
+</class>
