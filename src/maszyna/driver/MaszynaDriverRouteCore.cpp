@@ -22,6 +22,7 @@
 #include "vehicles/rail/RailVehicleLoad.hpp"
 #include "vehicles/rail/RailVehicleSecuritySystem.hpp"
 #include "vehicles/rail/RailVehicleServer.hpp"
+#include <cmath>
 #include <godot_cpp/classes/curve3d.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/templates/local_vector.hpp>
@@ -879,11 +880,22 @@ namespace godot {
             TrackServer *tracks = TrackServer::get_instance();
             name = tracks != nullptr ? tracks->track_get_name(p_entry->segment->get_track_rid()) : String();
         }
-        const String command = p_entry->command.is_empty() ? String()
-                                                           : vformat(" cmd=%s(%.1f,%.1f)", p_entry->command,
-                                                                     p_entry->value1, p_entry->value2);
-        return vformat(
-                "%s:%s@%.1f v=%.1f%s", KIND_NAMES[p_entry->kind], name, p_entry->distance, p_entry->velocity, command);
+        String described = String(KIND_NAMES[p_entry->kind]) + ":" + name + "@" + _one_decimal(p_entry->distance) +
+                           " v=" + _one_decimal(p_entry->velocity);
+        if (!p_entry->command.is_empty()) {
+            described += " cmd=" + p_entry->command + "(" + _one_decimal(p_entry->value1) + "," +
+                         _one_decimal(p_entry->value2) + ")";
+        }
+        return described;
+    }
+
+    String MaszynaDriverRouteCore::_one_decimal(const double p_value) {
+        // the engine's "%.1f" (String::sprintf()): the sign, the magnitude to one decimal, padded
+        String digits = String::num(Math::abs(p_value), 1);
+        if (Math::is_finite(p_value)) {
+            digits = digits.pad_decimals(1);
+        }
+        return std::signbit(p_value) ? "-" + digits : digits;
     }
 
     double MaszynaDriverRouteCore::get_first_semaphore_distance() const {

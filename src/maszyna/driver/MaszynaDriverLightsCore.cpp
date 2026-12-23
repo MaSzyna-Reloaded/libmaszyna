@@ -37,11 +37,14 @@ namespace godot {
     }
 
     bool MaszynaDriverLightsCore::_is_free(const RID &p_vehicle, const RailVehicleController::CouplerEnd p_end) {
-        RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
-        ERR_FAIL_NULL_V(rail_vehicles, true);
-        const TypedArray<RID> coupled =
-                rail_vehicles->vehicle_get_coupled(p_vehicle, p_end, RailVehicleController::COUPLING_FLAG_COUPLER);
-        return !coupled.is_empty() && RID(coupled[0]) == p_vehicle;
+        // RailVehicleServer.vehicle_get_coupled() walks out through the end first: it starts with the
+        // vehicle itself only when nothing is coupled there
+        VehicleServer *vehicle_server = VehicleServer::get_instance();
+        ERR_FAIL_NULL_V(vehicle_server, true);
+        const Ref<RailVehicleController> controller = vehicle_server->vehicle_get_controller(p_vehicle);
+        const bool is_free = controller.is_valid() &&
+                             !controller->is_coupled_by(p_end, RailVehicleController::COUPLING_FLAG_COUPLER);
+        return is_free;
     }
 
     void MaszynaDriverLightsCore::_ends(
