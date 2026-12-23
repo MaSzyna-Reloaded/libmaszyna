@@ -13,22 +13,18 @@ class_name MaszynaDriverLights
 ## RailVehicleController's front_/rear_*_fitted, the original's iInventory read off its model,
 ## DynObj.cpp:2421-2428); its head lights are not checked against the model. A vehicle without
 ## RailVehicleLighting has no lamps.
+##
+## What the trainset shows and lighting it are MaszynaDriverLightsCore's, in C++: every headcode hint
+## checked walked the trainset three times here, a fifth of the AI's checks on Wrzosy.
 
-## The original's lamp bits (light::, MOVER.h:299-323) and the lamps of the `light` command they
-## name; REAR_END_SIGNALS is the plates, the other bits have no lamp here
+## The original's lamp bits (light::, MOVER.h:299-323), each a lamp of the `light` command
+## (MaszynaDriverLightsCore); REAR_END_SIGNALS is the plates, the other bits have no lamp here
 const HEADLIGHT_LEFT:int = 1
 const REDMARKER_LEFT:int = 2
 const HEADLIGHT_UPPER:int = 4
 const HEADLIGHT_RIGHT:int = 16
 const REDMARKER_RIGHT:int = 32
 const REAR_END_SIGNALS:int = 64
-const LAMPS:Dictionary[int, String] = {
-    HEADLIGHT_LEFT: "headlight_left",
-    REDMARKER_LEFT: "redmarker_left",
-    HEADLIGHT_UPPER: "headlight_upper",
-    HEADLIGHT_RIGHT: "headlight_right",
-    REDMARKER_RIGHT: "redmarker_right",
-}
 ## Pc1, the train's head (headcodepc1, driverhints.cpp:1239)
 const PC1:int = HEADLIGHT_LEFT | HEADLIGHT_RIGHT | HEADLIGHT_UPPER
 ## Pc2, a train on the wrong track (headcodepc2, driverhints.cpp:1259)
@@ -37,17 +33,20 @@ const PC2:int = REDMARKER_LEFT | HEADLIGHT_RIGHT | HEADLIGHT_UPPER
 ## driverhints.cpp:1284; RaLightsSet(), DynObj.cpp:7266-7288)
 const PC5:int = REDMARKER_LEFT | REDMARKER_RIGHT | REAR_END_SIGNALS
 const RED_MARKERS:int = REDMARKER_LEFT | REDMARKER_RIGHT
-## A vehicle with more power than this [kW] is an engine (Power > 1.0, DynObj.cpp:7272)
-const POWERED:float = 1.0
 ## No pattern asked for (m_lighthints, Driver.h)
 const NO_HINT:int = -1
 ## An end left as it is (RaLightsSet()'s -1, DynObj.cpp:7261)
 const KEEP:int = -1
-## The vehicle's couplers (end::front, end::rear) and the prefix of their lamps' names
-const END_PREFIXES:PackedStringArray = ["front_", "rear_"]
 ## The orders that light a headcode (TOrders, Driver.h:29-45)
 const SHUNTING_ORDERS:int = (MaszynaAIDriver.Order.SHUNT | MaszynaAIDriver.Order.LOOSE_SHUNT
         | MaszynaAIDriver.Order.CONNECT)
+## What MaszynaDriverLightsCore.shows() checks for each lamp code hint; any other shows no lamp
+const PATTERNS:Dictionary[MaszynaDriverHints.Hint, MaszynaDriverLightsCore.Pattern] = {
+    MaszynaDriverHints.Hint.HEADCODE_PC1: MaszynaDriverLightsCore.PATTERN_PC1,
+    MaszynaDriverHints.Hint.HEADCODE_PC2: MaszynaDriverLightsCore.PATTERN_PC2,
+    MaszynaDriverHints.Hint.HEADCODE_PC5: MaszynaDriverLightsCore.PATTERN_PC5,
+    MaszynaDriverHints.Hint.HEADCODE_TB1: MaszynaDriverLightsCore.PATTERN_TB1,
+}
 
 
 ## CheckVehicles()'s lights for a driver the computer is (AIControllFlag): every vehicle put out
@@ -144,119 +143,33 @@ static func _preset_pattern(item:RailVehicleLightListItem, head:bool) -> int:
 ## Whether the trainset shows a lamp code hint's lamps and no other (has_signal_pc1_on(),
 ## has_signal_on(): iLights == pattern, DynObj.cpp:7507-7553) - a wrong signal is no lamp code
 static func shows(situation:MaszynaDriverTraction.Situation, hint:MaszynaDriverHints.Hint) -> bool:
-    var vehicles:Array[RID] = _trainset(situation)
-    var ends:Array[RailVehicleController.CouplerEnd] = _ends(vehicles, situation.state.direction)
-    var head:int = _lit(vehicles[0], ends[0])
-    var rear:int = _lit(vehicles[-1], ends[1])
-    match hint:
-        MaszynaDriverHints.Hint.HEADCODE_PC1:
-            return head == PC1
-        MaszynaDriverHints.Hint.HEADCODE_PC2:
-            return head == PC2
-        MaszynaDriverHints.Hint.HEADCODE_PC5:
-            return rear == _equipped(vehicles[-1], ends[1], end_of_train(vehicles[-1], ends[1], PC5))
-        MaszynaDriverHints.Hint.HEADCODE_TB1:
-            var tb1:Vector2i = _tb1(situation)
-            return head == tb1.x and rear == tb1.y
-    return head == 0 and rear == 0
+    return MaszynaDriverLightsCore.shows(situation.vehicle, situation.state.direction, PATTERNS.get(hint,
+            MaszynaDriverLightsCore.PATTERN_OFF))
 
 
 ## One end of a vehicle showing `pattern` (the original's bits): only the lamps and plates that
 ## differ are switched, and only the red markers and plates the end has (rear & iInventory[end],
 ## DynObj.cpp:7293). A vehicle without lamps lights none.
 static func set_end(vehicle:RID, end:RailVehicleController.CouplerEnd, pattern:int) -> void:
-    var shown:int = _equipped(vehicle, end, pattern)
-    var controller:RailVehicleController = VehicleServer.vehicle_get_controller(vehicle) as RailVehicleController
-    var plates:bool = bool(shown & REAR_END_SIGNALS)
-    if controller and not controller.get_end_signals_enabled(end) == plates:
-        MaszynaDriverHints.send(vehicle, "end_signals", end, plates)
-    var lighting:RailVehicleLighting = VehicleServer.vehicle_component_get(
-            vehicle, VehicleComponentType.COMPONENT_LIGHTING) as RailVehicleLighting
-    if not lighting:
-        return
-    for bit:int in LAMPS:
-        var lamp:String = END_PREFIXES[end] + LAMPS[bit]
-        var lit:bool = bool(shown & bit)
-        if not lighting.light_is_enabled(lamp) == lit:
-            MaszynaDriverHints.send(vehicle, "light", lamp, lit)
+    MaszynaDriverLightsCore.set_end(vehicle, end, pattern)
 
 
 ## Lights(head, rear) (Driver.cpp:2561-2565): `head` on the front vehicle's leading end, `rear` on
 ## the last vehicle's trailing end - KEEP leaves one as it is (RaLightsSet(..., -1))
 static func _light(situation:MaszynaDriverTraction.Situation, head:int, rear:int) -> void:
-    var vehicles:Array[RID] = _trainset(situation)
-    var ends:Array[RailVehicleController.CouplerEnd] = _ends(vehicles, situation.state.direction)
-    if not head == KEEP:
-        set_end(vehicles[0], ends[0], head)
-    if not rear == KEEP:
-        set_end(vehicles[-1], ends[1], end_of_train(vehicles[-1], ends[1], rear))
-
-
-## The front vehicle's leading end and the last vehicle's trailing end - each the end nothing is
-## coupled to, a lone vehicle's the way the driver drives
-static func _ends(vehicles:Array[RID], direction:int) -> Array[RailVehicleController.CouplerEnd]:
-    var leading:RailVehicleController.CouplerEnd = (RailVehicleController.COUPLER_END_FRONT if direction >= 0
-            else RailVehicleController.COUPLER_END_REAR)
-    var trailing:RailVehicleController.CouplerEnd = RailVehicleController.opposite_end(leading)
-    if vehicles.size() > 1:
-        leading = (RailVehicleController.COUPLER_END_FRONT
-                if _is_free(vehicles[0], RailVehicleController.COUPLER_END_FRONT) else RailVehicleController.COUPLER_END_REAR)
-        trailing = (RailVehicleController.COUPLER_END_FRONT
-                if _is_free(vehicles[-1], RailVehicleController.COUPLER_END_FRONT) else RailVehicleController.COUPLER_END_REAR)
-    return [leading, trailing]
+    MaszynaDriverLightsCore.light(situation.vehicle, situation.state.direction, head, rear)
 
 
 ## Tb1's lamps, head and rear: the right one at the head driving forward, the left one otherwise
 ## (headcodetb1, driverhints.cpp:1270-1276)
 static func _tb1(situation:MaszynaDriverTraction.Situation) -> Vector2i:
-    if not VehicleServer.vehicle_get_controller(situation.vehicle).get_direction() == VehicleController.DIRECTION_BACKWARD:
-        return Vector2i(HEADLIGHT_RIGHT, HEADLIGHT_LEFT)
-    return Vector2i(HEADLIGHT_LEFT, HEADLIGHT_RIGHT)
-
-
-## The original's bits of the lamps lit and the plates hung at a vehicle's end; a vehicle without
-## lamps lights none
-static func _lit(vehicle:RID, end:RailVehicleController.CouplerEnd) -> int:
-    var controller:RailVehicleController = VehicleServer.vehicle_get_controller(vehicle) as RailVehicleController
-    var lit:int = REAR_END_SIGNALS if controller and controller.get_end_signals_enabled(end) else 0
-    var lighting:RailVehicleLighting = VehicleServer.vehicle_component_get(
-            vehicle, VehicleComponentType.COMPONENT_LIGHTING) as RailVehicleLighting
-    if not lighting:
-        return lit
-    for bit:int in LAMPS:
-        if lighting.light_is_enabled(END_PREFIXES[end] + LAMPS[bit]):
-            lit |= bit
-    return lit
+    return MaszynaDriverLightsCore.tb1(situation.vehicle)
 
 
 ## Pc5 resolved at a vehicle's `end` (RaLightsSet(), DynObj.cpp:7266-7288): an engine with no
 ## direction set shows plates, any other vehicle its red markers when the end has them, else plates
 static func end_of_train(vehicle:RID, end:RailVehicleController.CouplerEnd, pattern:int) -> int:
-    if not pattern == PC5:
-        return pattern
-    var controller:VehicleController = VehicleServer.vehicle_get_controller(vehicle)
-    if controller.power > POWERED and controller.get_direction() == VehicleController.DIRECTION_NEUTRAL:
-        return REAR_END_SIGNALS
-    return RED_MARKERS if _redmarkers_fitted(vehicle, end) else REAR_END_SIGNALS
-
-
-## `pattern` without the red markers and plates the vehicle's `end` does not have
-static func _equipped(vehicle:RID, end:RailVehicleController.CouplerEnd, pattern:int) -> int:
-    if not _redmarkers_fitted(vehicle, end):
-        pattern &= ~RED_MARKERS
-    var controller:RailVehicleController = VehicleServer.vehicle_get_controller(vehicle) as RailVehicleController
-    if not controller or not (controller.front_end_signals_fitted if end == RailVehicleController.COUPLER_END_FRONT
-            else controller.rear_end_signals_fitted):
-        pattern &= ~REAR_END_SIGNALS
-    return pattern
-
-
-## Whether the vehicle's `end` has red markers; none on a vehicle without lamps
-static func _redmarkers_fitted(vehicle:RID, end:RailVehicleController.CouplerEnd) -> bool:
-    var lighting:RailVehicleLighting = VehicleServer.vehicle_component_get(
-            vehicle, VehicleComponentType.COMPONENT_LIGHTING) as RailVehicleLighting
-    return lighting != null and (lighting.front_redmarkers_fitted if end == RailVehicleController.COUPLER_END_FRONT
-            else lighting.rear_redmarkers_fitted)
+    return MaszynaDriverLightsCore.end_of_train(vehicle, end, pattern)
 
 
 ## The trainset from the front the way the driver drives, read afresh - after coupling or uncoupling
@@ -265,8 +178,3 @@ static func _trainset(situation:MaszynaDriverTraction.Situation) -> Array[RID]:
     var end:RailVehicleController.CouplerEnd = (RailVehicleController.COUPLER_END_FRONT if situation.state.direction >= 0
             else RailVehicleController.COUPLER_END_REAR)
     return RailVehicleServer.vehicle_get_coupled(situation.vehicle, end, RailVehicleController.COUPLING_FLAG_COUPLER)
-
-
-## Nothing is coupled at the vehicle's end - the walk out through it starts at the vehicle itself
-static func _is_free(vehicle:RID, end:RailVehicleController.CouplerEnd) -> bool:
-    return RailVehicleServer.vehicle_get_coupled(vehicle, end, RailVehicleController.COUPLING_FLAG_COUPLER)[0] == vehicle
