@@ -44,6 +44,8 @@ var _unsupported_commands:Dictionary[String, bool] = {}
 
 func _enter_tree() -> void:
     _screen = PythonScreenServer.screen_create(script_path, _on_commands_received)
+    # every key the script may read, on the worker's thread; each redraw sends what differs from it
+    PythonScreenServer.screen_set_state_defaults(_screen, PythonScreenState.neutral_state())
     if mesh:
         MaszynaMaterialManager.material_replace_texture(
                 mesh.material_override, PythonScreenServer.screen_get_texture(_screen))
@@ -96,7 +98,7 @@ func _ready() -> void:
 
 
 func _render() -> void:
-    PythonScreenServer.screen_request_render(_screen, PythonScreenState.compose(vehicle_rid, parameters))
+    PythonScreenServer.screen_request_render(_screen, PythonScreenState.compose_changes(vehicle_rid, parameters))
 
 
 ## "command;param1;param2", both parameters whole numbers, 0 when left out - sent to the screen's

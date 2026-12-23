@@ -47,6 +47,14 @@
 				Queues a render of [param screen] with [param state]; a render still waiting for the same screen is replaced, not repeated ([code]python_taskqueue::insert()[/code]).
 			</description>
 		</method>
+		<method name="screen_set_state_defaults">
+			<return type="void" />
+			<param index="0" name="screen" type="RID" />
+			<param index="1" name="defaults" type="Dictionary" />
+			<description>
+				The value every key of [param screen]'s state has when a request leaves it out, sent on the worker's thread ahead of the request's own keys, as [method Dictionary.merge] of the request over them would give it. A cab screen's state has thousands of keys, most of them neutral, and copying them on the main thread on every redraw cost it more than computing the rest. [param defaults] is held as it is, not copied: it must not change afterwards.
+			</description>
+		</method>
 	</methods>
 	<signals>
 		<signal name="python_runtime_failed">

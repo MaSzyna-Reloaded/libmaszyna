@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaPythonScreenState" inherits="Object" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The computing half of [code]PythonScreenState[/code]: the state a Python cab screen is drawn from, of the vehicle as it is now.
+	</brief_description>
+	<description>
+		The original's [code]TTrain::GetTrainState()[/code] (Train.cpp:696-940) under its own key names and value types, ported from GDScript as it was - composed in GDScript, a screen took 1.5 ms of the main thread on every redraw. [code]PythonScreenState[/code] keeps the keys' neutral values and the API; read it through that class.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="compose_changes" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="parameters" type="Dictionary" />
+			<param index="2" name="neutral" type="Dictionary" />
+			<description>
+				The keys of [param vehicle]'s state, on top of [param parameters] (the screen's own [code]parameters:[/code] of the MMD, Train.cpp:706); a key not given keeps its value of [param neutral], which a key computed from the one before it starts from.
+			</description>
+		</method>
+		<method name="timetable_state" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				[code]TTrainParameters::serialize()[/code] (mtable.cpp:641-671) of the train [param vehicle]'s trainset runs, as [code]PythonScreenState.timetable_state()[/code] gives it.
+			</description>
+		</method>
+	</methods>
+</class>

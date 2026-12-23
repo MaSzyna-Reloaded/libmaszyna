@@ -82,4 +82,45 @@ namespace windows1250 {
         }
         return result;
     }
+
+    char32_t to_ascii_letter(const char32_t p_code_point) {
+        switch (p_code_point) {
+            case U'Ą':
+                return U'A';
+            case U'Ć':
+                return U'C';
+            case U'Ę':
+                return U'E';
+            case U'Ł':
+                return U'L';
+            case U'Ń':
+                return U'N';
+            case U'Ó':
+                return U'O';
+            case U'Ś':
+                return U'S';
+            case U'Ź':
+            case U'Ż':
+                return U'Z';
+            case U'ą':
+                return U'a';
+            case U'ć':
+                return U'c';
+            case U'ę':
+                return U'e';
+            case U'ł':
+                return U'l';
+            case U'ń':
+                return U'n';
+            case U'ó':
+                return U'o';
+            case U'ś':
+                return U's';
+            case U'ź':
+            case U'ż':
+                return U'z';
+            default:
+                return p_code_point;
+        }
+    }
 } // namespace windows1250
