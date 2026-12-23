@@ -14,6 +14,7 @@ http://mozilla.org/MPL/2.0/.
 #include <cmath>
 #include <ctime>
 #include <fstream>
+#include <random>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -55,6 +56,20 @@ namespace Maszyna {
         return (long)(f + 0.5);
         // return lround(f);
     }
+
+    /* GODOT: the engine Random() draws from on the calling thread while this lives - a vehicle's
+     * own, so that the vehicles stepped on many threads at once draw each from its own sequence
+     * (MaszynaMoverVehicleServer::stepping_advance()); without one, the shared engine as before */
+    class random_engine_scope {
+        public:
+            explicit random_engine_scope(std::mt19937 &engine);
+            ~random_engine_scope();
+            random_engine_scope(const random_engine_scope &) = delete;
+            random_engine_scope &operator=(const random_engine_scope &) = delete;
+
+        private:
+            std::mt19937 *previous;
+    };
 
     double Random(double a, double b);
     double LocalRandom(double a, double b);

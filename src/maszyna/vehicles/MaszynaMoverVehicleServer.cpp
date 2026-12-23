@@ -23,18 +23,25 @@
 #include "MaszynaMoverRailVehicleWheels.hpp"
 #include "MaszynaMoverRailVehicleWipers.hpp"
 #include "MaszynaMoverVehicleServer.hpp"
+#include "maszyna/maszyna-mover/utilities.h"
 #include "vehicles/base/VehicleServer.hpp"
 #include "vehicles/rail/RailVehiclePantographs.hpp"
 #include "vehicles/rail/RailVehicleServer.hpp"
+#include <algorithm>
 #include <map>
+#include <optional>
 
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/worker_thread_pool.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace godot {
     /* A freed vehicle's last velocity goes with it. No explicit disconnect: callable_mp reports
      * this instance as the callable's object, so the engine drops the connection when it dies. */
+    // random_seeds is meant to be predictable: the original's shared engine is never seeded either
+    // (utilities.cpp), and a vehicle draws the same numbers however the step is spread
+    // NOLINTNEXTLINE(bugprone-random-generator-seed)
     MaszynaMoverVehicleServer::MaszynaMoverVehicleServer() {
         singleton = this;
         diagnostics = ProjectSettings::get_singleton()->get_setting(RailVehicleServer::DIAGNOSTICS_SETTING);
@@ -156,6 +163,8 @@ namespace godot {
                 p_velocity, std::string(p_type_name.utf8().get_data()), std::string(p_name.utf8().get_data()), p_cab);
         movers.insert(p_vehicle, mover);
         vehicles_by_mover.insert(mover, p_vehicle);
+        random_engines.insert(mover, std::mt19937(random_seeds()));
+        ++movers_serial;
         return mover;
     }
 
@@ -165,6 +174,8 @@ namespace godot {
             return;
         }
         vehicles_by_mover.erase(*mover);
+        random_engines.erase(*mover);
+        ++movers_serial;
         delete *mover;
         movers.erase(p_vehicle);
     }
@@ -217,6 +228,7 @@ namespace godot {
             rail_vehicles->vehicle_report_position(vehicle_rid);
         }
 
+        _prepare_step(p_vehicles, p_controllers);
         // the whole frame, in steps no longer than PHYSICS_STEP; the clock caps the frame
         // (drivermode.cpp:193-206)
         const int iterations = MAX(static_cast<int>(Math::ceil(p_delta / PHYSICS_STEP)), 1);
@@ -250,25 +262,20 @@ namespace godot {
                 rail_vehicles->vehicle_update_neighbours(vehicle_rid);
             }
             // the original computes the forces of every vehicle before moving any of them, so
-            // coupled vehicles see a consistent state (DynObj.cpp:8199-8205)
-            for (const Ref<VehicleController> &controller: p_controllers) {
-                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): see stepping_advance()
-                static_cast<RailVehicleController *>(controller.ptr())->compute_forces(sub_step);
-            }
-            const bool full_movement = iteration == iterations - 1;
+            // coupled vehicles see a consistent state (DynObj.cpp:8199-8205). A vehicle's Mover
+            // reaches no other than those it is coupled with or neighbours (CouplerForce(),
+            // UpdatePipePressure(), SendCtrlToNext()), so the groups of those are stepped at once,
+            // each in the original's order: a group sees what it saw stepped alone.
+            _group_vehicles();
+            _step_groups(Phase::FORCES, sub_step);
+            // the cheap integration in every sub-iteration but the last (DynObj.cpp:4086); the
+            // rail moves the vehicles after all of them, on this thread - its track signals reach
+            // the scripts
+            _step_groups(iteration == iterations - 1 ? Phase::MOVEMENT : Phase::FAST_MOVEMENT, sub_step);
             for (int index = 0; index < p_vehicles.size(); ++index) {
-                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): see stepping_advance()
-                RailVehicleController *controller = static_cast<RailVehicleController *>(p_controllers[index].ptr());
-                if (!controller->is_physics_active()) {
-                    continue;
+                if (stepped[index].moved) {
+                    rail_vehicles->vehicle_process_movement(p_vehicles[index], sub_step);
                 }
-                // the cheap integration in every sub-iteration but the last (DynObj.cpp:4086)
-                if (full_movement) {
-                    controller->compute_movement(sub_step);
-                } else {
-                    controller->compute_fast_movement(sub_step);
-                }
-                rail_vehicles->vehicle_process_movement(p_vehicles[index], sub_step);
             }
         }
 
@@ -295,6 +302,182 @@ namespace godot {
 
         for (const RID &vehicle_rid: p_vehicles) {
             rail_vehicles->vehicle_report_placement(vehicle_rid);
+        }
+    }
+
+    /* p_controllers are this implementation's own, see stepping_advance() */
+    void MaszynaMoverVehicleServer::_prepare_step(
+            const Vector<RID> &p_vehicles, const Vector<Ref<VehicleController>> &p_controllers) {
+        const bool same = stepped_serial == movers_serial && stepped_vehicles == p_vehicles;
+        if (!same) {
+            stepped_vehicles = p_vehicles;
+            stepped_serial = movers_serial;
+            stepped.resize(p_vehicles.size());
+            stepped_by_mover.clear();
+        }
+        group_nodes_outside.clear();
+        for (int index = 0; index < p_vehicles.size(); ++index) {
+            SteppedVehicle &vehicle = stepped[index];
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): see stepping_advance()
+            vehicle.controller = static_cast<RailVehicleController *>(p_controllers[index].ptr());
+            vehicle.moved = false;
+            for (const TMoverParameters *&link: vehicle.links) {
+                link = nullptr;
+            }
+            if (same) {
+                continue;
+            }
+            vehicle.mover = mover_get(p_vehicles[index]);
+            vehicle.random = vehicle.mover != nullptr ? random_engines.getptr(vehicle.mover) : nullptr;
+            if (vehicle.mover != nullptr) {
+                stepped_by_mover.insert(vehicle.mover, index);
+            }
+        }
+    }
+
+    uint32_t MaszynaMoverVehicleServer::_group_node(const TMoverParameters *p_mover) {
+        if (const uint32_t *index = stepped_by_mover.getptr(p_mover); index != nullptr) {
+            return *index;
+        }
+        if (const uint32_t *node = group_nodes_outside.getptr(p_mover); node != nullptr) {
+            return *node;
+        }
+        const uint32_t node = stepped.size() + group_nodes_outside.size();
+        group_nodes_outside.insert(p_mover, node);
+        group_parents.push_back(node);
+        return node;
+    }
+
+    uint32_t MaszynaMoverVehicleServer::_group_root(uint32_t p_node) {
+        while (group_parents[p_node] != p_node) {
+            group_parents[p_node] = group_parents[group_parents[p_node]];
+            p_node = group_parents[p_node];
+        }
+        return p_node;
+    }
+
+    void MaszynaMoverVehicleServer::_group_join(const uint32_t p_node, const uint32_t p_other_node) {
+        const uint32_t root = _group_root(p_node);
+        const uint32_t other_root = _group_root(p_other_node);
+        if (root != other_root) {
+            // the lower root stays, so that the roots do not depend on the joining order
+            group_parents[MAX(root, other_root)] = MIN(root, other_root);
+        }
+    }
+
+    void MaszynaMoverVehicleServer::_group_vehicles() {
+        const uint32_t count = stepped.size();
+        group_parents.resize(count + group_nodes_outside.size());
+        for (uint32_t node = 0; node < group_parents.size(); ++node) {
+            group_parents[node] = node;
+        }
+        for (uint32_t index = 0; index < count; ++index) {
+            SteppedVehicle &vehicle = stepped[index];
+            if (vehicle.mover == nullptr) {
+                continue;
+            }
+            for (int end = 0; end < 2; ++end) {
+                const TMoverParameters *links[2] = {
+                        vehicle.mover->Couplers[end].Connected, vehicle.mover->Neighbours[end].vehicle};
+                for (int kind = 0; kind < 2; ++kind) {
+                    const int slot = (end * 2) + kind;
+                    if (links[kind] == nullptr) {
+                        continue;
+                    }
+                    if (links[kind] != vehicle.links[slot]) {
+                        vehicle.links[slot] = links[kind];
+                        vehicle.link_nodes[slot] = _group_node(links[kind]);
+                    }
+                    _group_join(index, vehicle.link_nodes[slot]);
+                }
+            }
+        }
+        // the vehicles of each group in the frame's order, the largest group first for the threads
+        // to finish together
+        group_sizes.resize(count);
+        for (uint32_t index = 0; index < count; ++index) {
+            group_sizes[index] = 0;
+        }
+        for (uint32_t index = 0; index < count; ++index) {
+            ++group_sizes[_group_root(index)];
+        }
+        group_roots.clear();
+        for (uint32_t index = 0; index < count; ++index) {
+            if (group_sizes[index] > 0) {
+                group_roots.push_back(index);
+            }
+        }
+        // the root's index breaks a tie: the roots are told apart whatever the sort
+        struct LargerFirst {
+                const LocalVector<uint32_t> *sizes = nullptr;
+                bool operator()(const uint32_t p_left, const uint32_t p_right) const {
+                    const uint32_t left = (*sizes)[p_left];
+                    const uint32_t right = (*sizes)[p_right];
+                    return left != right ? left > right : p_left < p_right;
+                }
+        };
+        std::sort(group_roots.begin(), group_roots.end(), LargerFirst{&group_sizes});
+        // group_sizes becomes each root's next free place in group_vehicles
+        group_starts.resize(group_roots.size() + 1);
+        uint32_t start = 0;
+        for (uint32_t group = 0; group < group_roots.size(); ++group) {
+            group_starts[group] = start;
+            const uint32_t size = group_sizes[group_roots[group]];
+            group_sizes[group_roots[group]] = start;
+            start += size;
+        }
+        group_starts[group_roots.size()] = start;
+        group_vehicles.resize(count);
+        for (uint32_t index = 0; index < count; ++index) {
+            group_vehicles[group_sizes[_group_root(index)]++] = index;
+        }
+    }
+
+    void MaszynaMoverVehicleServer::_step_groups(const Phase p_phase, const double p_delta) {
+        step_phase = p_phase;
+        step_delta = p_delta;
+        const uint32_t groups = group_starts.size() - 1;
+        WorkerThreadPool *pool = WorkerThreadPool::get_singleton();
+        if (groups < 2 || pool == nullptr) {
+            for (uint32_t group = 0; group < groups; ++group) {
+                _step_group(this, group);
+            }
+            return;
+        }
+        const int64_t task = pool->add_native_group_task(
+                &MaszynaMoverVehicleServer::_step_group, this, static_cast<int>(groups), -1, true,
+                String("Mover step"));
+        pool->wait_for_group_task_completion(task);
+    }
+
+    /* Only the vehicle's Movers are touched here - its own and those of its group - never Godot */
+    void MaszynaMoverVehicleServer::_step_group(void *p_server, const uint32_t p_group) {
+        MaszynaMoverVehicleServer *server = static_cast<MaszynaMoverVehicleServer *>(p_server);
+        for (uint32_t member = server->group_starts[p_group]; member < server->group_starts[p_group + 1]; ++member) {
+            SteppedVehicle &vehicle = server->stepped[server->group_vehicles[member]];
+            std::optional<Maszyna::random_engine_scope> random;
+            if (vehicle.random != nullptr) {
+                random.emplace(*vehicle.random);
+            }
+            switch (server->step_phase) {
+                case Phase::FORCES:
+                    vehicle.controller->compute_forces(server->step_delta);
+                    break;
+                case Phase::MOVEMENT:
+                case Phase::FAST_MOVEMENT:
+                    // a vehicle switched off is not moved (DynObj.cpp:4059 FastUpdate, DynObj.cpp:2940
+                    // Update); one switched on by an earlier one of its trainset is
+                    vehicle.moved = vehicle.controller->is_physics_active();
+                    if (!vehicle.moved) {
+                        break;
+                    }
+                    if (server->step_phase == Phase::MOVEMENT) {
+                        vehicle.controller->compute_movement(server->step_delta);
+                    } else {
+                        vehicle.controller->compute_fast_movement(server->step_delta);
+                    }
+                    break;
+            }
         }
     }
 

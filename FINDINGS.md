@@ -539,6 +539,10 @@ code belongs to the game's `FINDINGS.md`.
   slots)*
 
 ## Threads and teardown
+* The Mover's forces and movement run on workers, a group of coupled and neighbouring vehicles at a
+  time (`MaszynaMoverVehicleServer::_step_groups()`): what they run touches only those vehicles'
+  Movers, never Godot, and draws `Random()` from the vehicle's own engine; a new link between
+  Movers is added to `_group_vehicles()`. *(12-23 the Mover's step that waited for one thread)*
 * A worker never takes an object back from a `WeakRef` the main thread may be letting go: what
   workers share with the main thread is held by a counted registry, and a worker only asks whether
   a key is there. Data read ahead is shared by key, once, never a copy per user. *(10-12

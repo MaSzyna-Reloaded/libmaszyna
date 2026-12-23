@@ -8,7 +8,11 @@
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
+#include <godot_cpp/templates/local_vector.hpp>
 #include <godot_cpp/templates/vector.hpp>
+
+#include <random>
+#include <vector>
 
 namespace godot {
     /* The vehicles simulated by the vendored Mover (TMoverParameters), registered with
@@ -35,6 +39,63 @@ namespace godot {
             RIDMap<double> diagnostics_velocity;
             /* The ED/EP brake blending of the induction motor trainsets, stepped once a frame */
             MaszynaTrainsetBrakeBlending brake_blending;
+
+            /* The Movers' own random engines (Maszyna::random_engine_scope), each seeded in the
+             * order the Movers are created: a vehicle draws the same numbers however the step is
+             * spread over the threads */
+            HashMap<const TMoverParameters *, std::mt19937> random_engines;
+            std::mt19937 random_seeds;
+
+            /* What one sub-step does to each vehicle of a group (_step_group()) */
+            enum class Phase {
+                FORCES,
+                MOVEMENT,
+                FAST_MOVEMENT,
+            };
+            /* A vehicle of the frame's step as a thread takes it; moved: its movement ran in this
+             * sub-step, for the rail to move it afterwards. links are the Movers its own reached at
+             * the last grouping (couplers, then neighbours, by end) and link_nodes their nodes of
+             * the union-find, kept over the frame: the neighbours seldom change between sub-steps. */
+            struct SteppedVehicle {
+                    RailVehicleController *controller = nullptr;
+                    const TMoverParameters *mover = nullptr;
+                    std::mt19937 *random = nullptr;
+                    bool moved = false;
+                    const TMoverParameters *links[4] = {};
+                    uint32_t link_nodes[4] = {};
+            };
+            /* The frame's vehicles in their order, the step of each Mover's vehicle by the Mover -
+             * taken again only when the vehicles or their Movers change (movers_serial) */
+            LocalVector<SteppedVehicle> stepped;
+            HashMap<const TMoverParameters *, uint32_t> stepped_by_mover;
+            Vector<RID> stepped_vehicles;
+            uint64_t movers_serial = 0;
+            uint64_t stepped_serial = 0;
+            /* The groups of the sub-step: the vehicles that touch each other's Movers through a
+             * coupler or as neighbours (TCoupling::Connected, neighbour_data::vehicle), group g
+             * being group_vehicles[group_starts[g]..group_starts[g + 1]) in the frame's order;
+             * group_parents is the union-find they are joined in, a Mover outside the frame's
+             * vehicles joining it as a node of its own for the frame */
+            LocalVector<uint32_t> group_vehicles;
+            LocalVector<uint32_t> group_starts;
+            LocalVector<uint32_t> group_parents;
+            LocalVector<uint32_t> group_sizes;
+            std::vector<uint32_t> group_roots;
+            HashMap<const TMoverParameters *, uint32_t> group_nodes_outside;
+            Phase step_phase = Phase::FORCES;
+            double step_delta = 0.0;
+
+            /* The frame's vehicles taken for the step (stepped, stepped_by_mover) */
+            void _prepare_step(const Vector<RID> &p_vehicles, const Vector<Ref<VehicleController>> &p_controllers);
+            /* The groups of the vehicles as their Movers are connected now */
+            void _group_vehicles();
+            uint32_t _group_node(const TMoverParameters *p_mover);
+            uint32_t _group_root(uint32_t p_node);
+            void _group_join(uint32_t p_node, uint32_t p_other_node);
+            /* p_phase for every vehicle: the groups at once on the worker threads, each group's
+             * vehicles one after another in the frame's order */
+            void _step_groups(Phase p_phase, double p_delta);
+            static void _step_group(void *p_server, uint32_t p_group);
 
             /* Diagnostics: a velocity jump within one frame is a kick - with consistent track
              * movement it comes from the forces, typically a coupler reacting to an inconsistent

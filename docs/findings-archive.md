@@ -5108,3 +5108,27 @@ lighting or the trainset.
   the manager's weather is not rain, and the manager refreshes the windscreens with the weather.
 * **Rule:** a material reading the screen costs a copy of it (and its mipmaps) every frame it is
   visible, whatever its shader does with it - draw without the read when the effect is off.
+
+## 2026-12-23 The Mover's step that waited for one thread
+
+* **Symptom:**
+  - Wrzosy (`wrzosy_eie2620.scn`, EP09-028, 558 vehicles, ~495 of them standing) gave the Mover's
+    step 15 ms of the main thread's 42 ms a frame, the forces and the movement (`ComputeTotalForce()`,
+    `ComputeMovement()`, `FastComputeMovement()`) about 9 ms of it, every other core idle.
+* **What proved it:**
+  - a Mover reads and writes no other Mover than those it is coupled with (`TCoupling::Connected`:
+    `CouplerForce()`, `UpdatePipePressure()`, `SendCtrlToNext()`, `switch_physics()` of the next
+    one) or has as a neighbour (`neighbour_data::vehicle`), and nothing of Godot; its one shared
+    state of the step is `Random()`'s engine (`Adhesive()`, the coupler's stretch, derailing). The
+    rest of its globals belong to the FIZ parser.
+  - grouped by those links and stepped on the `WorkerThreadPool`, group by group in the original's
+    order, 8 workers took ~1.6 ms of a frame each, and the main thread's CPU fell 41.8 -> 36.1 ms
+    a frame; the 19 physics, coupler, brake and trainset scripts and the whole suite stayed green.
+* **Fix:** `MaszynaMoverVehicleServer::stepping_advance()` groups the vehicles every sub-step
+  (`_group_vehicles()`) and runs the forces and the movement of the groups at once
+  (`_step_groups()`); the rail's location, neighbour scan and movement stay on the main thread, the
+  movement after every vehicle's, because the track's signals reach the scripts. Every Mover draws
+  from its own engine (`Maszyna::random_engine_scope`), seeded in the order the Movers are made.
+* **Rule:** what a vehicle's forces and movement run must stay inside its own Mover and those of its
+  coupled vehicles and neighbours, and never call Godot - it runs on a worker. A new link between
+  Movers joins the grouping, or the step races.
