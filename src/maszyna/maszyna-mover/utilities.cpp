@@ -101,9 +101,21 @@ namespace Maszyna {
             }
     }
 
+    // GODOT: random_engine_scope
+    thread_local RANDOM_ENGINE_TYPE *thread_random_engine = nullptr;
+
+    random_engine_scope::random_engine_scope(std::mt19937 &engine) : previous(thread_random_engine) {
+        thread_random_engine = &engine;
+    }
+
+    random_engine_scope::~random_engine_scope() {
+        thread_random_engine = previous;
+    }
+
     double Random(double a, double b) {
-        unsigned long val = random_engine();
-        return interpolate(a, b, (double)val / random_engine.max());
+        RANDOM_ENGINE_TYPE &engine = thread_random_engine != nullptr ? *thread_random_engine : random_engine;
+        unsigned long val = engine();
+        return interpolate(a, b, (double)val / engine.max());
     }
 
     double LocalRandom(double a, double b) {
