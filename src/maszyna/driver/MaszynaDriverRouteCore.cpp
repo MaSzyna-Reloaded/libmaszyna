@@ -160,6 +160,8 @@ namespace godot {
                 rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(p_vehicle));
         const bool is_cargo = trainset_type == RailVehicleServer::TRAINSET_TYPE_CARGO;
         cargo = is_cargo;
+        // the timetable and the braking are GDScript (MaszynaDriverTimetable, MaszynaDriverBraking),
+        // unknown at build time: read and called by name.
         // moveLate: late on leaving the last station (UpdateDelayFlag(), Driver.cpp:5683-5692)
         _determine_distances(
                 p_vehicle, p_order, p_speed, p_trainset, p_shunt_velocity, p_velocity_desired, p_coupling, is_cargo,

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverHintsCore" inherits="Object" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The checks of the AI driver's hints: whether the vehicle already shows a hint done; read through [code]MaszynaDriverHints[/code].
+	</brief_description>
+	<description>
+		The predicates of the original's [code]cue_action()[/code] (driverhints.cpp:79-1350), each hint's check of the vehicle, its trainset and the driver's situation. [code]MaszynaDriverHints[/code] keeps the hints, their texts and the driver's list, and its [code]Hint[/code] enum the same as this class's, in the same order ([method hint_names]). Ported to C++ from GDScript as it was: its match of a hundred hints was taken in turn.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="hint_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				The names of the hints this class checks, in the order of their numbers - [code]MaszynaDriverHints.Hint.keys()[/code] as it must be.
+			</description>
+		</method>
+		<method name="is_done" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="hint" type="int" />
+			<param index="2" name="parameter" type="float" />
+			<description>
+				Whether the vehicle of [param situation] (a [code]MaszynaDriverTraction.Situation[/code]) shows [param hint] (a [code]MaszynaDriverHints.Hint[/code]) done, with the hint's [param parameter]; true for a hint it has nothing to check.
+			</description>
+		</method>
+	</methods>
+</class>
