@@ -5,6 +5,7 @@
 #include "maszyna/cabin/MaszynaCabinLampIslands.hpp"
 #include "maszyna/cabin/MaszynaPythonScreenState.hpp"
 #include "maszyna/cabin/PythonScreenServer.hpp"
+#include "maszyna/driver/MaszynaDriverRouteCore.hpp"
 #include "maszyna/driver/MaszynaDriverTrainsetCore.hpp"
 #include "maszyna/e3d/MaszynaE3DLightFactory.hpp"
 #include "maszyna/e3d/MaszynaE3DModel.hpp"
@@ -188,6 +189,7 @@ namespace godot {
         GDREGISTER_CLASS(PythonScreenServer);
         GDREGISTER_ABSTRACT_CLASS(MaszynaPythonScreenState);
         GDREGISTER_CLASS(MaszynaDriverTrainsetCore);
+        GDREGISTER_CLASS(MaszynaDriverRouteCore);
         GDREGISTER_CLASS(MaszynaMoverRailVehicleBrake);
         GDREGISTER_CLASS(MaszynaMoverRailVehicleSpringBrake);
         GDREGISTER_CLASS(MaszynaMoverRailVehicleDoors);
