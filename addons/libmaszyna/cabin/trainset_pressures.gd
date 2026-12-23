@@ -43,4 +43,4 @@ func _pressure(car:int, pressure:int) -> float:
     var cars:Array = RailVehicleServer.vehicle_get_coupled(_vehicle_rid, cab_end, RailVehicleController.COUPLING_FLAG_CONTROL)
     if car > cars.size():
         return 0.0
-    return float(VehicleServer.vehicle_dump_state(cars[car - 1]).get(PRESSURES[pressure], 0.0))
+    return float(VehicleServer.vehicle_get_state_value(cars[car - 1], PRESSURES[pressure], 0.0))
