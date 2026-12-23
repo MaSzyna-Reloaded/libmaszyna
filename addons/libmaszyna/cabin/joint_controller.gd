@@ -44,15 +44,19 @@ func unregister() -> void:
     CabinSystem.vehicle_cabin_built.disconnect(_on_vehicle_cabin_built)
 
 
+## The values it decides by are the components' - read out of the vehicle's state, each step of the
+## computer drivers' (CabinSystem.act()) composed the whole state anew after their previous command
 func _joint_controller(state:CabinState, action:StringName, _value:Variant) -> Variant:
     if action == &"increase":
         # Train.cpp:1098 - an applied local brake is released first
-        if float(state.vehicle_state_value("brake_local_position_normalized", 0.0)) > 0.0:
+        if _brake and _brake.get_local_position_normalized() > 0.0:
             return state.send_vehicle_command("local_brake_decrease")
         return state.send_vehicle_command("main_controller_increase", null, null, TARGET)
     if action == &"decrease":
         # Train.cpp:1138 - below the no-power position the handle applies the local brake
-        if state.vehicle_state_value("main_no_power_pos", false, TARGET):
+        var engine:RailVehicleEngine = VehicleServer.vehicle_component_get(
+                CabinState.vehicle_of(state.vehicle_rid, TARGET), VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine
+        if engine and engine.get_main_no_power_pos():
             return state.send_vehicle_command("local_brake_increase")
         return state.send_vehicle_command("main_controller_decrease", null, null, TARGET)
     return null

@@ -5132,3 +5132,24 @@ lighting or the trainset.
 * **Rule:** what a vehicle's forces and movement run must stay inside its own Mover and those of its
   coupled vehicles and neighbours, and never call Godot - it runs on a worker. A new link between
   Movers joins the grouping, or the step races.
+
+## 2026-12-24 The joint controller's step that cost a state
+
+* **Symptom:**
+  - Wrzosy (`wrzosy_eie2620.scn`): the computer drivers' `MASTER_CONTROLLER_SET_ZERO_SPEED` took
+    0.26 ms of the main thread a frame, nearly all of it in `CabinSystem.act()`, ~0.85 steps a
+    frame of a controller that did not move. A step of `jointctrl` (SM42's) took ~380 µs, one of
+    `mainctrl` ~80 µs.
+* **What proved it:**
+  - the probe of the AI's sections down to the controller's step and to each control:
+    `MaszynaCabinJointController._joint_controller()` read `main_no_power_pos` and
+    `brake_local_position_normalized` by `CabinState.vehicle_state_value()`, and the driver's
+    previous command had left the vehicle's state to be composed again, a few hundred keys for one
+    value.
+* **Fix:** the handler reads the controlled vehicle's engine (`get_main_no_power_pos()`, the value
+  the state key holds) and the cab's own brake (`get_local_position_normalized()`); checked against
+  the state's values over 2520 steps of Wrzosy, every one equal. `jointctrl`'s steps 0.148 -> 0.019
+  ms a frame.
+* **Rule:** a cab control's handler is a hot path - the computer drivers act through it on every
+  update; it reads its values from the components, never from the state.
+
