@@ -319,6 +319,8 @@ namespace godot {
             static double _event_along(
                     const std::vector<Ref<TrackRouteSegment>> &p_segments, size_t p_index, const Vector3 &p_position);
             static String _describe_entry(const Entry *p_entry);
+            /// `p_value` as the engine's "%.1f" puts it, without its formatting of a whole string
+            static String _one_decimal(double p_value);
             void _clear_table();
             void _forget_segments(const HashSet<const TrackRouteSegment *> &p_segments);
             static void _read_command(Entry &p_entry);
