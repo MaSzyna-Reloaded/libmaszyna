@@ -59,13 +59,13 @@
 		<member name="coupler_stretched" type="bool" setter="set_coupler_stretched" getter="get_coupler_stretched" default="false">
 			IsAnyCouplerStretched - a coupler pulled past its strength.
 		</member>
-		<member name="direction" type="int" setter="set_direction" getter="get_direction" default="0">
+		<member name="direction" type="int" setter="set_direction" getter="get_direction" default="1">
 			The way the driver drives along its vehicle (+1 or -1, iDirection).
 		</member>
 		<member name="directions" type="int[]" setter="set_directions" getter="get_directions" default="[]">
 			The way each of [member vehicles] is driven along itself (+1 or -1).
 		</member>
-		<member name="front_direction" type="int" setter="set_front_direction" getter="get_front_direction" default="0">
+		<member name="front_direction" type="int" setter="set_front_direction" getter="get_front_direction" default="1">
 			The way the front vehicle is driven along itself (+1 or -1).
 		</member>
 		<member name="gravity_acceleration" type="float" setter="set_gravity_acceleration" getter="get_gravity_acceleration" default="0.0">
@@ -95,7 +95,7 @@
 		<member name="vehicles" type="RID[]" setter="set_vehicles" getter="get_vehicles" default="[]">
 			From the front, the way the driver drives.
 		</member>
-		<member name="velocity_max" type="float" setter="set_velocity_max" getter="get_velocity_max" default="0.0">
+		<member name="velocity_max" type="float" setter="set_velocity_max" getter="get_velocity_max" default="-1.0">
 			fVelMax - the lowest top speed of the trainset [km/h], -1 for none.
 		</member>
 	</members>
