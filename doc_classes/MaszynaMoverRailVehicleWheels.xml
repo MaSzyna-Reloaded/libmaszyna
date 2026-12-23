@@ -9,12 +9,6 @@
 	<tutorials>
 	</tutorials>
 	<methods>
-		<method name="get_axle_count" qualifiers="const">
-			<return type="int" />
-			<description>
-				The vehicle's axles ([code]NAxles[/code]), as its axle arrangement gives them.
-			</description>
-		</method>
 		<method name="get_truck_hunting" qualifiers="const">
 			<return type="bool" />
 			<description>
