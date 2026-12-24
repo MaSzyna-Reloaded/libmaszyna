@@ -248,3 +248,18 @@ func test_a_vehicle_without_a_destination_has_none() -> void:
     var vehicle:MaszynaVehicleData = _import(_trainset_context(0.0), "fixtures skin short 0 headdriver 99 0 enddynamic")
 
     assert_eq(vehicle.destination, "")
+
+
+## A load type after a count of 0 is no destination: the vehicle is read up to its own enddynamic,
+## and the next vehicle's line stays the next vehicle's
+func test_a_load_type_after_no_load_leaves_the_next_vehicle_whole() -> void:
+    var context:MaszynaImporterContext = _trainset_context(0.0)
+    var parser:MaszynaParser = MaszynaParser.new()
+    parser.initialize(("fixtures skin short 0 headdriver 255 0 Passengers enddynamic "
+            + "fixtures skin long 0 nobody 255 0 enddynamic").to_utf8_buffer(), [])
+    var first:MaszynaVehicleData = importer.import(parser, context, "First")
+    var second:MaszynaVehicleData = importer.import(parser, context, "Second")
+
+    assert_eq(first.destination, "")
+    assert_eq(second.file_name, "long", "the next vehicle read from its own line")
+    assert_eq(context.trainsets[0].members.size(), 2)

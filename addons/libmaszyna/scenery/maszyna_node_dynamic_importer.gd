@@ -6,6 +6,9 @@ extends RefCounted
 const MAX_COUPLING_OFFSET:float = 0.5
 ## The coupling of a `dynamic` outside a `trainset`, which has no couplingdata
 const LONE_COUPLING:String = "3"
+## Where the destination stands among the tokens after the load: the token after the next one
+## (simulationstateserializer.cpp:1095-1099)
+const DESTINATION_TOKEN:int = 1
 
 ## Reads a `dynamic` (deserialize_dynamic(), simulationstateserializer.cpp) into the trainset it
 ## is a vehicle of. Field order: datafolder, skinfile, mmdfile, [pathname - only when not inside a
@@ -78,10 +81,12 @@ func import(p:MaszynaParser, context: MaszynaImporterContext, vehicle_name:Strin
     trainset.members.append(member)
 
     # the optional destination: the token after the next one, read in lower case, then nothing more
-    # (simulationstateserializer.cpp:1095-1099)
-    if not p.next_token().to_lower() == "enddynamic":
-        dynamic.destination = p.next_token().to_lower()
-        p.get_tokens_until("enddynamic")
+    # (simulationstateserializer.cpp:1095-1099) - never past the vehicle's own enddynamic: a load
+    # type written after a count of 0 (`0 Passengers enddynamic`) is no destination, and reading on
+    # would take the next vehicle's line with it
+    var rest:Array = p.get_tokens_until("enddynamic")
+    if rest.size() > DESTINATION_TOKEN + 1:
+        dynamic.destination = String(rest[DESTINATION_TOKEN]).to_lower()
 
     return dynamic
 
