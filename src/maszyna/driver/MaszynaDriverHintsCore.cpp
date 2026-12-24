@@ -260,6 +260,11 @@ namespace godot {
         ClassDB::bind_static_method(
                 "MaszynaDriverHintsCore", D_METHOD("hint_names"), &MaszynaDriverHintsCore::hint_names);
         ClassDB::bind_static_method(
+                "MaszynaDriverHintsCore", D_METHOD("command_device", "hint"), &MaszynaDriverHintsCore::command_device);
+        BIND_ENUM_CONSTANT(DEVICE_OCCUPIED);
+        BIND_ENUM_CONSTANT(DEVICE_CONTROLLING);
+        BIND_ENUM_CONSTANT(DEVICE_PANTOGRAPH_UNIT);
+        ClassDB::bind_static_method(
                 "MaszynaDriverHintsCore", D_METHOD("cue", "situation", "hint", "parameter", "action"),
                 &MaszynaDriverHintsCore::cue_callable, DEFVAL(0.0), DEFVAL(Callable()));
         ClassDB::bind_static_method(
@@ -826,12 +831,7 @@ namespace godot {
     /// What a hint's cue does and takes away (MaszynaDriverHints' SWITCHES, BUTTONS, PANTOGRAPH_VALVES,
     /// COMMANDS, MOTOR_BLOWERS, GROUPS, OPPOSITES, PRECEDING, UNKEPT, DOOR_OPERATIONS), by hint
     struct HintTable {
-            /// The vehicle of the trainset a command's device belongs to (MaszynaDriverHints.Device)
-            enum Device {
-                DEVICE_OCCUPIED,
-                DEVICE_CONTROLLING,
-                DEVICE_PANTOGRAPH_UNIT,
-            };
+            using Device = MaszynaDriverHintsCore::Device;
             /// A command's value: none, or a switch's position
             enum Value {
                 VALUE_NONE,
@@ -850,7 +850,7 @@ namespace godot {
                             RailVehicleEnginePowerSource::VALVE_OPERATION_ENABLE;
             };
             struct Command {
-                    Device device = DEVICE_OCCUPIED;
+                    Device device = MaszynaDriverHintsCore::DEVICE_OCCUPIED;
                     StringName command;
                     Value value = VALUE_NONE;
             };
@@ -905,11 +905,11 @@ namespace godot {
                   RailVehicleEnginePowerSource::VALVE_OPERATION_ENABLE);
             valve(H::REAR_PANTOGRAPH_VALVE_OFF, RailVehicleEnginePowerSource::PANTOGRAPH_SECOND,
                   RailVehicleEnginePowerSource::VALVE_OPERATION_DISABLE);
-            const auto command = [&t](const H::Hint p_hint, const HintTable::Device p_device, const char *p_command,
-                                      const HintTable::Value p_value) {
+            const auto command = [&t](const H::Hint p_hint, const MaszynaDriverHintsCore::Device p_device,
+                                      const char *p_command, const HintTable::Value p_value) {
                 t.commands[p_hint] = {p_device, p_command, p_value};
             };
-            using D = HintTable::Device;
+            using D = MaszynaDriverHintsCore::Device;
             using V = HintTable::Value;
             command(H::PANTOGRAPH_AIR_SOURCE_SET_MAIN, D::DEVICE_PANTOGRAPH_UNIT, "pantograph_compressor_valve",
                     V::VALUE_FALSE);
@@ -1116,11 +1116,11 @@ namespace godot {
     }
 
     /// MaszynaDriverHints.device(): the vehicle of the trainset a hint's device belongs to
-    static RID device_of(const MaszynaDriverSituation &p_situation, const HintTable::Device p_device) {
+    static RID device_of(const MaszynaDriverSituation &p_situation, const MaszynaDriverHintsCore::Device p_device) {
         switch (p_device) {
-            case HintTable::DEVICE_CONTROLLING:
+            case MaszynaDriverHintsCore::DEVICE_CONTROLLING:
                 return p_situation.get_controlling();
-            case HintTable::DEVICE_PANTOGRAPH_UNIT:
+            case MaszynaDriverHintsCore::DEVICE_PANTOGRAPH_UNIT:
                 return p_situation.get_trainset().is_valid() ? p_situation.get_trainset()->get_pantograph_unit()
                                                              : RID();
             default:
@@ -1137,6 +1137,12 @@ namespace godot {
     static bool power24_available(const RID &p_vehicle) {
         const Ref<RailVehiclePowerSupply> power_supply = power_supply_of(p_vehicle);
         return power_supply.is_valid() && power_supply->get_power24_available();
+    }
+
+    int64_t MaszynaDriverHintsCore::command_device(const int64_t p_hint) {
+        ERR_FAIL_INDEX_V(p_hint, HINT_MAX, -1);
+        const HintTable::Command &command = hint_table().commands[p_hint];
+        return command.command.is_empty() ? -1 : static_cast<int64_t>(command.device);
     }
 
     bool MaszynaDriverHintsCore::cue_callable(
@@ -1265,7 +1271,7 @@ namespace godot {
                 driver_common::act(cabin, table.buttons[p_hint], controls.release);
             } else if (!is_done && table.valves[p_hint].valid) {
                 driver_common::send(
-                        device_of(p_situation, HintTable::DEVICE_PANTOGRAPH_UNIT), controls.pantograph_valve_operate,
+                        device_of(p_situation, DEVICE_PANTOGRAPH_UNIT), controls.pantograph_valve_operate,
                         table.valves[p_hint].pantograph, table.valves[p_hint].operation);
             } else if (!is_done && !command_of.command.is_empty()) {
                 const Variant value = command_of.value == HintTable::VALUE_NONE

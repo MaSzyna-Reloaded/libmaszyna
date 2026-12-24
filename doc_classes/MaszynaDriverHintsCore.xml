@@ -9,6 +9,13 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="command_device" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="hint" type="int" />
+			<description>
+				The [enum Device] a hint's command goes to (the table of commands [method cue] gives), [code]-1[/code] for a hint that gives no command.
+			</description>
+		</method>
 		<method name="cue" qualifiers="static">
 			<return type="bool" />
 			<param index="0" name="situation" type="Object" />
@@ -50,4 +57,15 @@
 			</description>
 		</method>
 	</methods>
+	<constants>
+		<constant name="DEVICE_OCCUPIED" value="0" enum="Device">
+			The vehicle the driver sits in (mvOccupied).
+		</constant>
+		<constant name="DEVICE_CONTROLLING" value="1" enum="Device">
+			The engine the driver's controls drive (mvControlling).
+		</constant>
+		<constant name="DEVICE_PANTOGRAPH_UNIT" value="2" enum="Device">
+			The vehicle whose pantographs the driver raises (mvPantographUnit).
+		</constant>
+	</constants>
 </class>

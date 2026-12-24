@@ -157,6 +157,14 @@ namespace godot {
                 HINT_MAX,
             };
 
+            /// The vehicle of the trainset a hint's command goes to: the occupied one, the one the
+            /// controls drive, or the one carrying the pantographs
+            enum Device {
+                DEVICE_OCCUPIED,
+                DEVICE_CONTROLLING,
+                DEVICE_PANTOGRAPH_UNIT,
+            };
+
             /// MaszynaDriverHints' thresholds of the checks
             static constexpr int MANUAL_BRAKE_POSITIONS = 20;
             static constexpr double PIPE_UNLOCK_NONE = -3.0;
@@ -220,5 +228,10 @@ namespace godot {
             static void update_hints(Object *p_situation);
             /// The names of Hint, in its order
             static PackedStringArray hint_names();
+            /// The Device a hint's command goes to (cue()'s table of commands), -1 for a hint that
+            /// gives no command
+            static int64_t command_device(int64_t p_hint);
     };
 } // namespace godot
+
+VARIANT_ENUM_CAST(MaszynaDriverHintsCore::Device)

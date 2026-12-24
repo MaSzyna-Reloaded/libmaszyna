@@ -234,8 +234,8 @@ func test_the_line_breaker_hint_stays_while_an_engine_under_control_has_it_open(
 ## control car - the relay actually on the motor car (situation.controlling) never reset, so
 ## prepare() (maszyna_driver_traction.gd:152) kept finding it open and re-cueing the hint forever
 func test_main_circuit_ground_reset_targets_the_controlling_vehicle_not_the_occupied_one() -> void:
-    assert_eq(MaszynaDriverHints.COMMANDS[MaszynaDriverHints.Hint.MAIN_CIRCUIT_GROUND_RESET][0],
-            MaszynaDriverHints.Device.CONTROLLING,
+    assert_eq(MaszynaDriverHintsCore.command_device(MaszynaDriverHints.Hint.MAIN_CIRCUIT_GROUND_RESET),
+            MaszynaDriverHintsCore.DEVICE_CONTROLLING,
             "the ground relay is the controlling vehicle's engine - an occupied control car may have no engine at all")
 
 
