@@ -130,15 +130,6 @@ enum Hint {
     CAB_DEACTIVATION_OTHER_END,
 }
 
-## The vehicle of the driver's trainset a hint's device belongs to: the one it sits in
-## (mvOccupied), the engine its controls drive (mvControlling) and the one whose pantographs it
-## raises (mvPantographUnit)
-enum Device {
-    OCCUPIED,
-    CONTROLLING,
-    PANTOGRAPH_UNIT,
-}
-
 ## The text of each hint (driverhints_def.h), the msgid the game's catalogue translates - kept to
 ## the letter, the original's typo too; `%.0f` takes the hint's parameter
 const TEXTS:Dictionary[Hint, String] = {
@@ -264,49 +255,6 @@ const PANTOGRAPH_VALVES:Dictionary = {
     Hint.FRONT_PANTOGRAPH_VALVE_OFF: [RailVehicleEnginePowerSource.PANTOGRAPH_FIRST, RailVehicleEnginePowerSource.VALVE_OPERATION_DISABLE],
     Hint.REAR_PANTOGRAPH_VALVE_ON: [RailVehicleEnginePowerSource.PANTOGRAPH_SECOND, RailVehicleEnginePowerSource.VALVE_OPERATION_ENABLE],
     Hint.REAR_PANTOGRAPH_VALVE_OFF: [RailVehicleEnginePowerSource.PANTOGRAPH_SECOND, RailVehicleEnginePowerSource.VALVE_OPERATION_DISABLE],
-}
-## A hint the original takes outside the cab, by the vehicle's command: the vehicle, the command and
-## its value (null for none)
-const COMMANDS:Dictionary = {
-    Hint.PANTOGRAPH_AIR_SOURCE_SET_MAIN: [Device.PANTOGRAPH_UNIT, &"pantograph_compressor_valve", false],
-    Hint.PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY: [Device.PANTOGRAPH_UNIT, &"pantograph_compressor_valve", true],
-    Hint.PANTOGRAPH_COMPRESSOR_ON: [Device.PANTOGRAPH_UNIT, &"pantograph_compressor", true],
-    Hint.PANTOGRAPH_COMPRESSOR_OFF: [Device.PANTOGRAPH_UNIT, &"pantograph_compressor", false],
-    Hint.PANTOGRAPHS_VALVE_ON: [Device.PANTOGRAPH_UNIT, &"pantographs_valve", true],
-    Hint.WATER_PUMP_ON: [Device.CONTROLLING, &"water_pump", true],
-    Hint.WATER_PUMP_OFF: [Device.CONTROLLING, &"water_pump", false],
-    Hint.WATER_PUMP_BREAKER_ON: [Device.CONTROLLING, &"water_pump_breaker", true],
-    Hint.WATER_PUMP_BREAKER_OFF: [Device.CONTROLLING, &"water_pump_breaker", false],
-    Hint.WATER_HEATER_ON: [Device.CONTROLLING, &"water_heater", true],
-    Hint.WATER_HEATER_OFF: [Device.CONTROLLING, &"water_heater", false],
-    Hint.WATER_HEATER_BREAKER_ON: [Device.CONTROLLING, &"water_heater_breaker", true],
-    Hint.WATER_HEATER_BREAKER_OFF: [Device.CONTROLLING, &"water_heater_breaker", false],
-    Hint.WATER_CIRCUITS_LINK_ON: [Device.CONTROLLING, &"water_circuits_link", true],
-    Hint.WATER_CIRCUITS_LINK_OFF: [Device.CONTROLLING, &"water_circuits_link", false],
-    Hint.SPRING_BRAKE_ON: [Device.OCCUPIED, &"set_spring_brake_active", true],
-    Hint.CONSIST_HEATING_ON: [Device.OCCUPIED, &"heating", true],
-    Hint.CONSIST_HEATING_OFF: [Device.OCCUPIED, &"heating", false],
-    Hint.CONSIST_DOOR_LOCKS_ON: [Device.OCCUPIED, &"doors_lock", true],
-    Hint.DEPARTURE_SIGNAL_ON: [Device.OCCUPIED, &"doors_departure_signal", true],
-    Hint.DEPARTURE_SIGNAL_OFF: [Device.OCCUPIED, &"doors_departure_signal", false],
-    Hint.CAB_DEACTIVATION: [Device.OCCUPIED, &"cab_activation", false],
-    # the relay is the engine's, not the occupied cab's - an EMU's control car has no
-    # ground_relay_reset command to take it at all (no engine), so the relay on its motor car
-    # never got reset and the driver stayed at MASTER_CONTROLLER_SET_ZERO_SPEED forever
-    # (en57akm-1642 standing with its controller stepped down every frame)
-    Hint.MAIN_CIRCUIT_GROUND_RESET: [Device.CONTROLLING, &"ground_relay_reset", null],
-    Hint.SPRING_BRAKE_OFF: [Device.OCCUPIED, &"set_spring_brake_active", false],
-    Hint.SANDING_ON: [Device.CONTROLLING, &"sand", true],
-    Hint.SANDING_OFF: [Device.CONTROLLING, &"sand", false],
-    Hint.ANTISLIP: [Device.CONTROLLING, &"antislip", null],
-    Hint.DOOR_RIGHT_OPEN: [Device.OCCUPIED, &"doors_right", true],
-    Hint.DOOR_RIGHT_CLOSE: [Device.OCCUPIED, &"doors_right", false],
-    Hint.DOOR_LEFT_OPEN: [Device.OCCUPIED, &"doors_left", true],
-    Hint.DOOR_LEFT_CLOSE: [Device.OCCUPIED, &"doors_left", false],
-    Hint.DOOR_RIGHT_PERMIT_ON: [Device.OCCUPIED, &"doors_right_permit", true],
-    Hint.DOOR_RIGHT_PERMIT_OFF: [Device.OCCUPIED, &"doors_right_permit", false],
-    Hint.DOOR_LEFT_PERMIT_ON: [Device.OCCUPIED, &"doors_left_permit", true],
-    Hint.DOOR_LEFT_PERMIT_OFF: [Device.OCCUPIED, &"doors_left_permit", false],
 }
 ## A pantograph's hint in a cab with the pantograph selector, as the player is shown it while the
 ## selector is to be turned to a preset raising it (MaszynaCabinPantographPresets.pantograph_control()) -
