@@ -2,10 +2,37 @@
 
 #include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/callable.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
+#include <type_traits>
 
 namespace godot {
+    class MaszynaDriverSituation;
+
+    /// A step a hint's cue takes for a driver the computer is (MaszynaDriverHintsCore::cue()'s
+    /// action): any callable, referred to - not kept - for the time of the cue, which calls it at once
+    class MaszynaDriverHintAction {
+            void *target = nullptr;
+            void (*invoke)(void *) = nullptr;
+
+        public:
+            MaszynaDriverHintAction() = default;
+            template<typename F, typename = std::enable_if_t<!std::is_same_v<std::decay_t<F>, MaszynaDriverHintAction>>>
+            // NOLINTNEXTLINE(google-explicit-constructor): a lambda passed as it is
+            MaszynaDriverHintAction(const F &p_action) :
+                target(const_cast<void *>(static_cast<const void *>(&p_action))),
+                invoke([](void *p_target) { (*static_cast<const F *>(p_target))(); }) {}
+
+            explicit operator bool() const {
+                return invoke != nullptr;
+            }
+
+            void operator()() const {
+                invoke(target);
+            }
+    };
+
     /// The checks of MaszynaDriverHints (ai_driver/maszyna_driver_hints.gd), which keeps the hints,
     /// their texts and the driver's list: whether the vehicle already shows a hint done
     /// (driverhints.cpp, each hint's check). Ported from GDScript as it is: its match of a hundred
@@ -149,6 +176,18 @@ namespace godot {
             static constexpr double FULL_MAIN_RESERVOIR = 4.5;
             static constexpr double FULL_PANTOGRAPH_TANK = 4.2;
             static constexpr double EMU_FULL_PANTOGRAPH_TANK = 2.6;
+            /// The share of the tractive or braking force a decrease is to take off, and what it takes
+            /// at least [N]; an increase is to add BRAKING_INCREASE_SHARE or at least
+            /// BRAKING_INCREASE_MIN [N] (driverhints.cpp:557-561, 834, 851-855)
+            static constexpr double DECREASE_SHARE = 0.95;
+            static constexpr double DECREASE_MIN = 5.0;
+            static constexpr double BRAKING_INCREASE_SHARE = 1.05;
+            static constexpr double BRAKING_INCREASE_MIN = 5.0;
+            /// WarningSignal's horns: the low and the high tone
+            static constexpr int64_t HORN_LOW = 1;
+            static constexpr int64_t HORN_HIGH = 2;
+            /// MaszynaDriverBraking.LOCAL_BRAKE_POSITIONS
+            static constexpr double LOCAL_BRAKE_POSITIONS = 10.0;
             /// MaszynaDriverSpeed.NO_ACCELERATION
             static constexpr double NO_ACCELERATION = -0.05;
             /// MaszynaAIDriver.Order.DISCONNECT
@@ -159,8 +198,26 @@ namespace godot {
 
         public:
             /// MaszynaDriverHints.is_done(): whether the vehicle of `p_situation` (a
-            /// MaszynaDriverTraction.Situation) shows the hint done, with its `p_parameter`
+            /// MaszynaDriverSituation) shows the hint done, with its `p_parameter`
             static bool is_done(Object *p_situation, int64_t p_hint, double p_parameter);
+            static bool done(MaszynaDriverSituation &p_situation, Hint p_hint, double p_parameter);
+            /// MaszynaDriverHints.cue() (cue_action(), driverhints.cpp:79-1350): a driver the
+            /// computer is takes the step - by `p_action` when the step is the driver's own traction's
+            /// or braking's, else by the hint's control or command - and the step is kept in the
+            /// driver's list until the vehicle shows it done, the hints it rules out taken away. True
+            /// when it is done.
+            static bool
+            cue(MaszynaDriverSituation &p_situation, Hint p_hint, double p_parameter = 0.0,
+                const MaszynaDriverHintAction &p_action = MaszynaDriverHintAction());
+            /// cue() for GDScript, its action a Callable
+            static bool cue_callable(Object *p_situation, int64_t p_hint, double p_parameter, const Callable &p_action);
+            /// MaszynaDriverHints.withdraw(): a hint whose reason has gone leaves the list undone
+            static void withdraw(MaszynaDriverSituation &p_situation, Hint p_hint);
+            static void withdraw_hint(Object *p_situation, int64_t p_hint);
+            /// MaszynaDriverHints.update() (update_hints(), driverhints.cpp:30-35): the hints the
+            /// vehicle shows done leave the list
+            static void update(MaszynaDriverSituation &p_situation);
+            static void update_hints(Object *p_situation);
             /// The names of Hint, in its order
             static PackedStringArray hint_names();
     };

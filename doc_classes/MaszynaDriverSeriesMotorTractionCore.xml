@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverSeriesMotorTractionCore" inherits="MaszynaDriverTractionCore" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The traction of an electric series motor, in C++; [code]MaszynaDriverSeriesMotorTraction[/code] extends it.
+	</brief_description>
+	<description>
+		The traction of an electric series motor (EU07, EP07, ET22...; IncSpeed(), DecSpeed(), control_handles(), Driver.cpp:3415-3561, 3702-3707, 6441-6464) - MaszynaDriverSeriesMotorTraction (ai_driver/maszyna_driver_traction_series_motor.gd), which keeps its constants: the master controller up the resistors while the current allows, series to parallel, the field shunt on the last resistorless position; the high threshold of the motor overload relay for a heavy start; series mode when the line's voltage sags.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -3,11 +3,15 @@
 #include "vehicles/rail/RailVehicleController.hpp"
 #include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/vector2i.hpp>
 
 namespace godot {
+    class MaszynaDriverSituation;
+    class RailVehicleLightListItem;
+
     /// The computing half of MaszynaDriverLights (ai_driver/maszyna_driver_lights.gd), which keeps
     /// the lamp bits and the hints: what the trainset's head and tail show, and lighting them
     /// (TController::control_lights(), RaLightsSet(), has_signal_on(), DynObj.cpp:7261-7553). Ported
@@ -32,6 +36,11 @@ namespace godot {
             static constexpr double POWERED = 1.0;
             /// An end left as it is (RaLightsSet()'s -1, DynObj.cpp:7261)
             static constexpr int64_t KEEP = -1;
+            /// No pattern asked for (m_lighthints, Driver.h)
+            static constexpr int64_t NO_HINT = -1;
+            /// MaszynaAIDriver.Order: a train's, and the orders that light Tb1 (TOrders, Driver.h:29-45)
+            static constexpr int64_t ORDER_OBEY_TRAIN = 128;
+            static constexpr int64_t SHUNTING_ORDERS = 32 | 64 | 8;
 
             /// What shows() checks the trainset for: no lamp, Pc1, Pc2, Pc5 or Tb1
             enum Pattern {
@@ -64,6 +73,9 @@ namespace godot {
             static bool _redmarkers_fitted(const RID &p_vehicle, RailVehicleController::CouplerEnd p_end);
             static void
             _send(const RID &p_vehicle, const StringName &p_command, const Variant &p_p1, const Variant &p_p2);
+            /// A preset's lamps of its first (`p_head`) or second column, as the original's bits (the
+            /// LightsList row, MaszynaMoverRailVehicleLighting)
+            static int64_t _preset_pattern(const RailVehicleLightListItem &p_item, bool p_head);
 
         protected:
             static void _bind_methods();
@@ -84,6 +96,26 @@ namespace godot {
             /// Tb1's lamps, head and rear: the right one at the head driving forward, the left one
             /// otherwise (headcodetb1, driverhints.cpp:1270-1276)
             static Vector2i tb1(const RID &p_vehicle);
+            /// CheckVehicles()'s lights for a driver the computer is (AIControllFlag): every vehicle
+            /// put out (RaLightsSet(0, 0), Driver.cpp:2451), then those of the order (control()) -
+            /// MaszynaDriverLights.check_vehicles()
+            static void check_vehicles(MaszynaDriverSituation &p_situation);
+            /// control_lights() (Driver.cpp:6486-6520): Pc1 or Pc2 at the head of a train and Pc5 at its
+            /// end, or the patterns the scenery asked for (SetLights) - those set only by a driver the
+            /// computer is; Tb1 shunting - MaszynaDriverLights.control()
+            static void control(MaszynaDriverSituation &p_situation);
+            /// The lightsoff hint's action (Lights(0, 0), driverhints.cpp:1306) - MaszynaDriverLights.off()
+            static void off(MaszynaDriverSituation &p_situation);
+            /// The light selector's preset (0-based) nearest to the one it stands at whose lamps show
+            /// every lamp code hint of `p_hints` (SetLights(), RaLightsSet(), DynObj.cpp:7322-7380); -1
+            /// on a vehicle without a selector or without such a preset - MaszynaDriverLights.light_preset()
+            static int64_t light_preset(const MaszynaDriverSituation &p_situation, const PackedInt32Array &p_hints);
+
+            /// The above for GDScript, of a MaszynaDriverSituation
+            static void check_vehicles_situation(Object *p_situation);
+            static void control_situation(Object *p_situation);
+            static void off_situation(Object *p_situation);
+            static int64_t light_preset_situation(Object *p_situation, const Array &p_hints);
     };
 } // namespace godot
 

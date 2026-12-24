@@ -35,8 +35,8 @@ namespace godot {
     /// traced on at its end as the reach needs, traced again from a switch thrown ahead, and the events
     /// the front reaches take effect once (TableCheck(), TableTraceRoute()). The passenger stops
     /// (`PassengerStopPoint:`) are driven by the timetable (TableUpdateStopPoint()), a
-    /// MaszynaDriverTimetable, and the braking distances by MaszynaDriverBraking - both GDScript, called
-    /// by name. Behind the trainset it looks only for a signal to turn back to (backward_scan()).
+    /// MaszynaDriverTimetable - GDScript, called by name - and the braking distances by
+    /// MaszynaDriverBrakingCore. Behind the trainset it looks only for a signal to turn back to (backward_scan()).
     class MaszynaDriverRouteCore : public RefCounted {
             GDCLASS(MaszynaDriverRouteCore, RefCounted)
 

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverBrakingCore" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The original driver's brakes, in C++; [code]MaszynaDriverBraking[/code] extends it.
+	</brief_description>
+	<description>
+		The original driver's brakes (TController::control_braking_force(), IncBrake(), DecBrake(), Driver.cpp:3014-3366, 8065-8190) - MaszynaDriverBraking (ai_driver/maszyna_driver_braking.gd), which keeps the constants the rest of the AI and its tests read, ported to C++ from GDScript as it was: a decision about the brakes on every one of the AI's updates.  Operated through the cab as a player does (CabinSystem.act()). One per driver: it keeps the driver's own position of the train brake handle (BrakeCtrlPosition, the gbh_* scale, Driver.h:196-200) and the delay before the next adjustment (fBrakeTime); the position reaches the vehicle's handle the way its type takes it (SetTimeControllers(), Driver.cpp:4047-4097). The braking table (fBrake_a0/a1) is worked out of the trainset's own brakes as the original does (CheckVehicles(), Driver.cpp:2154-2340).
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="apply_independent_brake_only">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				apply_independent_brake_only() (Driver.cpp:8178-8189).
+			</description>
+		</method>
+		<method name="apply_train_brake">
+			<return type="void" />
+			<description>
+				trainbrakeapply's action (driverhints.cpp:810-825).
+			</description>
+		</method>
+		<method name="check_time_controllers">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				CheckTimeControllers() 1. (Driver.cpp:4264-4278).
+			</description>
+		</method>
+		<method name="control">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="elapsed" type="float" />
+			<description>
+				One decision of the driver about the brakes, [param elapsed] [s] after the last one (control_braking_force(), Driver.cpp:8065-8177).
+			</description>
+		</method>
+		<method name="control_main_pipe">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				control_main_pipe() (Driver.cpp:8252-8261), see MaszynaDriverBraking.
+			</description>
+		</method>
+		<method name="control_releaser">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				control_releaser() (Driver.cpp:8191-8250), see MaszynaDriverBraking.
+			</description>
+		</method>
+		<method name="cut_off_handle">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="cabin" type="RID" />
+			<description>
+				The train brake of a cab the driver leaves cut off (BrakeLevelSet(bh_NP), Driver.cpp:2469).
+			</description>
+		</method>
+		<method name="distance_multiplier" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="target" type="float" />
+			<param index="1" name="vehicle_speed" type="float" />
+			<param index="2" name="trainset" type="MaszynaDriverTrainsetCore" />
+			<param index="3" name="trainset_type" type="int" enum="RailVehicleServer.TrainsetType" />
+			<description>
+				braking_distance_multiplier() (Driver.cpp:1731-1771).
+			</description>
+		</method>
+		<method name="ease">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				brakingforcedecrease's action as the wheels slip (control_wheelslip(), Driver.cpp:6205).
+			</description>
+		</method>
+		<method name="factor" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="speed" type="MaszynaDriverSpeedCore" />
+			<param index="1" name="route" type="MaszynaDriverRouteCore" />
+			<param index="2" name="trainset" type="MaszynaDriverTrainsetCore" />
+			<param index="3" name="vehicle_speed" type="float" />
+			<description>
+				BrakeAccFactor() (Driver.cpp:2716-2733): braking deeper the faster and the nearer the stop, and the more the train lags behind the deceleration wanted.
+			</description>
+		</method>
+		<method name="read_trainset">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="order" type="int" />
+			<param index="2" name="trainset" type="MaszynaDriverTrainsetCore" />
+			<param index="3" name="in_control" type="bool" />
+			<description>
+				MaszynaDriverBraking.read_trainset() (CheckVehicles(), Driver.cpp:2154-2340; UpdateSituation(), Driver.cpp:6023-6031).
+			</description>
+		</method>
+		<method name="release_local_brake">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="cabin" type="RID" />
+			<description>
+				independentbrakerelease's action (driverhints.cpp:901-910).
+			</description>
+		</method>
+		<method name="release_train_brake">
+			<return type="void" />
+			<description>
+				trainbrakerelease's action (driverhints.cpp:796-800).
+			</description>
+		</method>
+		<method name="set_brake_delays" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="vehicle" type="RID" />
+			<param index="1" name="trainset" type="RID[]" />
+			<param index="2" name="in_control" type="bool" />
+			<description>
+				TController::AutoRewident() (Driver.cpp:2146-2246) - MaszynaAutoRewident.set_brake_delays(), which calls it: the brake setting the train needs - a passenger train P or R, a goods train P, GP or G by its length and mass - put on every vehicle of [param trainset], from the head of the train, by the crew ([code]auto_rewident[/code]); the driver's own vehicle only while the driver drives it. True for a passenger train.
+			</description>
+		</method>
+		<method name="set_time_controllers">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				SetTimeControllers() 1., 3., 6. (Driver.cpp:4047-4102, 4104-4112, 4248-4258).
+			</description>
+		</method>
+		<method name="take_handle_position">
+			<return type="void" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The driver's own level taken from the handle where the handle stands at running, lap or charging (Driver.cpp:2867-2878).
+			</description>
+		</method>
+		<method name="unlock_main_pipe">
+			<return type="void" />
+			<description>
+				mainpipeunlock's action.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="acceleration_threshold" type="float" setter="set_acceleration_threshold" getter="get_acceleration_threshold" default="-0.2">
+			fAccThreshold [m/s2]: braking starts past it.
+		</member>
+		<member name="delay" type="float" setter="set_delay" getter="get_delay" default="0.0">
+			fBrakeTime [s]
+		</member>
+		<member name="heavy_cargo" type="bool" setter="set_heavy_cargo" getter="get_heavy_cargo" default="false">
+			IsHeavyCargoTrain: a goods train braking poorly and heavy behind its engines.
+		</member>
+		<member name="position" type="float" setter="set_position" getter="get_position" default="0.0">
+			BrakeCtrlPosition.
+		</member>
+		<member name="table_a0" type="float" setter="set_table_a0" getter="get_table_a0" default="0.0">
+			fBrake_a0[0], fBrake_a1[0] - the braking table at the current speed.
+		</member>
+		<member name="table_a1" type="float" setter="set_table_a1" getter="get_table_a1" default="0.0">
+			fBrake_a1[0] - the braking table at the current speed: the deceleration a further quarter step of the train brake adds [m/s2].
+		</member>
+	</members>
+</class>

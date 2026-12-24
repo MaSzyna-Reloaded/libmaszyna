@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaAIDriverStateCore" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		What one AI driver keeps; [code]MaszynaAIDriver.AIDriverState[/code] extends it.
+	</brief_description>
+	<description>
+		What one AI driver keeps - MaszynaAIDriver.AIDriverState (ai_driver/maszyna_ai_driver.gd), which extends it with what is GDScript (its timetable, the guard's message), ported to C++ so that the AI's C++ cores read it without a name lookup. The fields are the original's (TController's), see AIDriverState.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_hint_parameters" qualifiers="const">
+			<return type="PackedFloat64Array" />
+			<description>
+				The parameters of the hints listed, in the order of [method get_hints].
+			</description>
+		</method>
+		<method name="get_hints" qualifiers="const">
+			<return type="PackedInt32Array" />
+			<description>
+				The hints listed, in the order they came, and their parameters - for the driver's list as a player is shown it (MaszynaDriverHints.get_list()).
+			</description>
+		</method>
+		<method name="get_order" qualifiers="const">
+			<return type="int" />
+			<description>
+				The order the driver carries out (orders[order_position]).
+			</description>
+		</method>
+		<method name="order_set">
+			<return type="void" />
+			<param index="0" name="index" type="int" />
+			<param index="1" name="order" type="int" />
+			<description>
+				orders[[param index]] set - a packed array property is a copy where GDScript indexes it.
+			</description>
+		</method>
+		<method name="orders_fill">
+			<return type="void" />
+			<param index="0" name="order" type="int" />
+			<description>
+				Every order of the list set to [param order].
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="braking" type="MaszynaDriverBrakingCore" setter="set_braking" getter="get_braking">
+			Its own train brake handle position and brake timing.
+		</member>
+		<member name="command_position" type="Vector3" setter="set_command_position" getter="get_command_position" default="Vector3(0, 0, 0)">
+			vCommandLocation - where the last order about speed came from.
+		</member>
+		<member name="coupler" type="int" setter="set_coupler" getter="get_coupler" default="0">
+			iCoupler of [code]Shunt[/code]: the couplings to join (RailVehicleController.CouplingFlags).
+		</member>
+		<member name="coupling_end" type="int" setter="set_coupling_end" getter="get_coupling_end" default="0">
+			The end of [member coupling_vehicle] that couples up.
+		</member>
+		<member name="coupling_vehicle" type="RID" setter="set_coupling_vehicle" getter="get_coupling_vehicle" default="RID()">
+			iCouplingVehicle - the vehicle of the trainset that couples up, while it does (moveConnect).
+		</member>
+		<member name="departure_warned" type="bool" setter="set_departure_warned" getter="get_departure_warned" default="false">
+			The departure signal sounded at the door closing, the doors still to close on the next update (moveDepartureWarned, Doors(), Driver.cpp:4364-4378).
+		</member>
+		<member name="direction" type="int" setter="set_direction" getter="get_direction" default="1">
+			iDirection - the way it drives, from the cab: +1 or -1.
+		</member>
+		<member name="direction_backup" type="int" setter="set_direction_backup" getter="get_direction_backup" default="0">
+			iDirectionBackup - the way it drove before pressing the buffers to uncouple, 0 for none.
+		</member>
+		<member name="direction_order" type="int" setter="set_direction_order" getter="get_direction_order" default="0">
+			iDirectionOrder - the way it was told to drive.
+		</member>
+		<member name="driver" type="RID" setter="set_driver" getter="get_driver" default="RID()">
+			The driver itself.
+		</member>
+		<member name="engine_active" type="bool" setter="set_engine_active" getter="get_engine_active" default="false">
+			iEngineActive - the vehicle is ready to drive.
+		</member>
+		<member name="engine_missing" type="int" setter="set_engine_missing" getter="get_engine_missing" default="0">
+			The MaszynaAIDriver.EngineCheck flags that kept the vehicle from being ready on the last check.
+		</member>
+		<member name="guard_handheld" type="RID" setter="set_guard_handheld" getter="get_guard_handheld" default="RID()">
+			The guard's handheld radio (RadioServer), a transmitter only, in the vehicle the driver is in.
+		</member>
+		<member name="guard_radio" type="int" setter="set_guard_radio" getter="get_guard_radio" default="0">
+			iGuardRadio - the radio channel the guard's message is sent on, 0 for none.
+		</member>
+		<member name="guard_signal_due" type="bool" setter="set_guard_signal_due" getter="get_guard_signal_due" default="false">
+			moveGuardSignal - the guard's message is due once the train may go.
+		</member>
+		<member name="heating_temperature_too_low" type="bool" setter="set_heating_temperature_too_low" getter="get_heating_temperature_too_low" default="false">
+			IsHeatingTemperatureTooLow - a diesel's water or oil too cold to start (PrepareHeating()).
+		</member>
+		<member name="light_hints" type="Vector2i" setter="set_light_hints" getter="get_light_hints" default="Vector2i(-1, -1)">
+			m_lighthints - the light pattern asked for at the front and the rear, -1 for none.
+		</member>
+		<member name="order_position" type="int" setter="set_order_position" getter="get_order_position" default="0">
+			The position of the order carried out in [member orders].
+		</member>
+		<member name="order_top" type="int" setter="set_order_top" getter="get_order_top" default="1">
+			The position after the last order of [member orders].
+		</member>
+		<member name="orders" type="PackedInt32Array" setter="set_orders" getter="get_orders" default="PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)">
+			OrderList: the orders the driver works through (MaszynaAIDriver.Order); changed by [method order_set] and [method orders_fill] - a packed array property is a copy where GDScript indexes it.
+		</member>
+		<member name="pressing" type="bool" setter="set_pressing" getter="get_pressing" default="false">
+			movePress - it presses the buffers to uncouple.
+		</member>
+		<member name="radio_channel" type="int" setter="set_radio_channel" getter="get_radio_channel" default="-1">
+			iRadioChannel - the channel its radio is on, -1 before it is told one.
+		</member>
+		<member name="radio_control_time" type="float" setter="set_radio_control_time" getter="get_radio_control_time" default="0.0">
+			m_radiocontroltime [s] - Radio-Stop's radio switched off and on after a delay.
+		</member>
+		<member name="reaction_time" type="float" setter="set_reaction_time" getter="get_reaction_time" default="2.0">
+			ReactionTime - until its next update [s].
+		</member>
+		<member name="route" type="MaszynaDriverRouteCore" setter="set_route" getter="get_route">
+			What it reads of the tracks ahead.
+		</member>
+		<member name="shunt_velocity" type="float" setter="set_shunt_velocity" getter="get_shunt_velocity" default="40.0">
+			fShuntVelocity - the shunting speed [km/h].
+		</member>
+		<member name="speed" type="MaszynaDriverSpeedCore" setter="set_speed" getter="get_speed">
+			The speed and acceleration it wants.
+		</member>
+		<member name="start_horn" type="bool" setter="set_start_horn" getter="get_start_horn" default="false">
+			moveStartHorn - the horn before moving off is due.
+		</member>
+		<member name="start_horn_done" type="bool" setter="set_start_horn_done" getter="get_start_horn_done" default="false">
+			moveStartHornDone - the horn before moving off has sounded.
+		</member>
+		<member name="start_horn_now" type="bool" setter="set_start_horn_now" getter="get_start_horn_now" default="false">
+			moveStartHornNow - the horn before moving off is to sound now.
+		</member>
+		<member name="stop_here" type="bool" setter="set_stop_here" getter="get_stop_here" default="true">
+			moveStopHere - not to move towards a signal until told to; at first it stands (Driver.h:392).
+		</member>
+		<member name="stop_time" type="float" setter="set_stop_time" getter="get_stop_time" default="0.0">
+			fStopTime of [code]Shunt[/code] and [code]Wait_for_orders[/code] [s].
+		</member>
+		<member name="traction" type="MaszynaDriverTractionCore" setter="set_traction" getter="get_traction">
+			How it drives the engine of its vehicle - the kind of engine's own ([method MaszynaDriverTractionCore.create]).
+		</member>
+		<member name="trainset" type="MaszynaDriverTrainsetCore" setter="set_trainset" getter="get_trainset">
+			What it read of its trainset on its last update.
+		</member>
+		<member name="update_due" type="float" setter="set_update_due" getter="get_update_due" default="0.0">
+			When its update was due [s of simulation time]: DriverServer runs it then or, with its frame's budget spent, up to DriverServer.UPDATE_MAX_DELAY later.
+		</member>
+		<member name="vehicle_count" type="int" setter="set_vehicle_count" getter="get_vehicle_count" default="-2">
+			iVehicleCount of [code]Shunt[/code] - the vehicles to leave uncoupling, below 0 for none.
+		</member>
+		<member name="velocity" type="float" setter="set_velocity" getter="get_velocity" default="0.0">
+			SetVelocity/ShuntVelocity: the speed allowed [km/h].
+		</member>
+		<member name="velocity_next" type="float" setter="set_velocity_next" getter="get_velocity_next" default="-1.0">
+			The speed allowed after [member velocity] [km/h], -1 for none.
+		</member>
+		<member name="warning_duration" type="float" setter="set_warning_duration" getter="get_warning_duration" default="0.0">
+			fWarningDuration - how long the horn is to sound yet [s].
+		</member>
+		<member name="warning_horn" type="int" setter="set_warning_horn" getter="get_warning_horn" default="0">
+			The horn to sound (MaszynaDriverHints.HORN_LOW, HORN_HIGH).
+		</member>
+	</members>
+</class>

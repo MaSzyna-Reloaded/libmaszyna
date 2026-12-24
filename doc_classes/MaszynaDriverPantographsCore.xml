@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverPantographsCore" inherits="Object" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The AI driver's pantographs: raised for preparing the engine and kept up while it drives.
+	</brief_description>
+	<description>
+		The original driver's pantographs (the pantograph part of TController::PrepareEngine(), control_pantographs(), Driver.cpp:2782-2811, 6219-6345) - MaszynaDriverPantographs (ai_driver/maszyna_driver_pantographs.gd), which keeps the constants, ported to C++ from GDScript as it was: controlled on every update of a driver with its engine ready.  The air for them from the small compressor until the main reservoir takes over, and the one at the rear the way it drives - or the vehicle's suggested setup (the pantograph selector) - raised from the start, the other one only once the first no longer carries the current. Every step is cued (MaszynaDriverHintsCore): a driver the computer is takes it, a player is hinted.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="control" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="emu" type="bool" />
+			<param index="2" name="waiting" type="bool" />
+			<description>
+				control_pantographs() (Driver.cpp:6219-6345) - MaszynaDriverPantographs.control().
+			</description>
+		</method>
+		<method name="prepare" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="emu" type="bool" />
+			<description>
+				PrepareEngine()'s pantographs (Driver.cpp:2782-2811) - MaszynaDriverPantographs.prepare().
+			</description>
+		</method>
+	</methods>
+</class>

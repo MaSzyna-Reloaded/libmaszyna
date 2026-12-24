@@ -5153,3 +5153,17 @@ lighting or the trainset.
 * **Rule:** a cab control's handler is a hot path - the computer drivers act through it on every
   update; it reads its values from the components, never from the state.
 
+## 2026-12-24 The AI drivers that took no order
+
+* **Symptom:**
+  - with the AI driver's state moved to C++ (`MaszynaAIDriverStateCore`), 18 of the AI's test
+    scripts failed: the drivers never started the engine nor took up a timetable's orders, their
+    order list stayed `[0]` (`test_maszyna_ai_driver`: `[0] expected to equal [1]`).
+* **What proved it:**
+  - the GDScript that fills the list (`_order_next()`, `_order_push()`, `_orders_clear()`) wrote
+    `state.orders[state.order_top] = order` into the native `PackedInt32Array` property: the
+    getter returns a copy, the write lands in it, and GDScript sets nothing back - with no error.
+* **Fix:** the list is written through `MaszynaAIDriverStateCore.order_set()` and `orders_fill()`;
+  the 18 scripts green, the whole suite with them.
+* **Rule:** an element of a native class's packed array property is never assigned from GDScript;
+  the class gives a method that changes it.

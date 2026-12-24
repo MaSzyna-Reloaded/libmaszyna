@@ -16,18 +16,6 @@ class_name MaszynaAutoRewident
 
 ## Main reservoir pipe pressure PrepareEngine() waits for (Driver.cpp, isready)
 const READY_FEED_PIPE_PRESSURE:float = 4.5
-## AutoRewident()'s limits of a train's length [m] and mass [kg], and the vehicles next to the
-## locomotive kept on G (Driver.cpp:2190-2230)
-const SHORT_TRAIN_LENGTH:float = 300.0
-const SHORT_TRAIN_MASS:float = 600000.0
-const MEDIUM_TRAIN_LENGTH:float = 500.0
-const MEDIUM_TRAIN_MASS:float = 1300000.0
-const VEHICLES_ON_G_NEXT_TO_LOCOMOTIVE:int = 5
-## Above this power a vehicle is a locomotive, below it a wagon (Power, Driver.cpp:2156)
-const LOCOMOTIVE_POWER:float = 1.0
-## The original's setting of a train's brakes (ustaw, Driver.cpp:2166-2186): a passenger train on
-## R or P, a goods train on P, GP or G
-enum Setting { PASSENGER_R, PASSENGER_P, GOODS_P, GOODS_GP, GOODS_G }
 
 ## In the original this is not polled at all: AutoRewident() runs inside CheckVehicles()
 ## (Driver.cpp:2528) for the driving orders, and CheckVehicles() itself is called on events - an
@@ -155,70 +143,4 @@ func _get_trainset(vehicle:RID) -> Array[RID]:
 ## original leaves a human controlled one alone. A passenger or a goods train by the trainset's type
 ## (RailVehicleServer.trainset_get_type()). True for a passenger train.
 static func set_brake_delays(vehicle:RID, trainset:Array[RID], in_control:bool) -> bool:
-    var fast:int = 0
-    var goods:int = 0
-    var passengers:int = 0
-    var length:float = 0.0
-    var mass:float = 0.0
-    for member:RID in trainset:
-        var controller:VehicleController = VehicleServer.vehicle_get_controller(member)
-        # TODO(#506): read RailVehicleServer.trainset_get_length() instead of summing it here
-        length += controller.dimensions_length
-        mass += controller.get_mass_total()
-        if controller.power >= LOCOMOTIVE_POWER:
-            continue
-        if _takes_delay(member, RailVehicleBrake.BRAKE_DELAY_R):
-            fast += 1
-        elif _takes_delay(member, RailVehicleBrake.BRAKE_DELAY_G):
-            goods += 1
-        else:
-            passengers += 1
-    var passenger:bool = not RailVehicleServer.trainset_get_type(RailVehicleServer.vehicle_get_trainset(vehicle)) \
-            == RailVehicleServer.TRAINSET_TYPE_CARGO
-    # the original's ustaw (Driver.cpp:2166-2186): a light engine is a passenger train on R
-    var setting:Setting
-    if not fast + goods + passengers or passenger and not (goods and fast < goods + passengers):
-        setting = Setting.PASSENGER_R
-    elif passenger:
-        setting = Setting.PASSENGER_P
-    elif length < SHORT_TRAIN_LENGTH and mass < SHORT_TRAIN_MASS:
-        setting = Setting.GOODS_P
-    elif length < MEDIUM_TRAIN_LENGTH and mass < MEDIUM_TRAIN_MASS:
-        setting = Setting.GOODS_GP
-    else:
-        setting = Setting.GOODS_G
-    var near_locomotive:int = 0
-    for member:RID in trainset:
-        # the driver's own vehicle only while it drives it, and only a vehicle with a brake to set
-        if member == vehicle and not in_control or not RailVehicleServer.vehicle_component_get(
-                member, RailVehicleComponentType.COMPONENT_BRAKES):
-            continue
-        var locomotive:bool = VehicleServer.vehicle_get_controller(member).power > LOCOMOTIVE_POWER
-        var brake_delay:int = RailVehicleBrake.BRAKE_DELAY_P
-        match setting:
-            Setting.PASSENGER_R:
-                # R, P without it
-                if _takes_delay(member, RailVehicleBrake.BRAKE_DELAY_R):
-                    brake_delay = RailVehicleBrake.BRAKE_DELAY_R
-            Setting.GOODS_P:
-                # the locomotive on G, the rest on P
-                if locomotive:
-                    brake_delay = RailVehicleBrake.BRAKE_DELAY_G
-            Setting.GOODS_GP:
-                # the locomotive and the vehicles next to it on G, the rest on P
-                near_locomotive = 0 if locomotive else near_locomotive + 1
-                if near_locomotive <= VEHICLES_ON_G_NEXT_TO_LOCOMOTIVE:
-                    brake_delay = RailVehicleBrake.BRAKE_DELAY_G
-            Setting.GOODS_G:
-                # everything on G, P without it
-                if _takes_delay(member, RailVehicleBrake.BRAKE_DELAY_G):
-                    brake_delay = RailVehicleBrake.BRAKE_DELAY_G
-        VehicleServer.vehicle_send_command(member, "auto_rewident", brake_delay)
-    return setting == Setting.PASSENGER_R or setting == Setting.PASSENGER_P
-
-
-## Whether the vehicle's brake can be set to `delay` (BrakeDelays); never without a brake
-static func _takes_delay(vehicle:RID, delay:int) -> bool:
-    var brake:RailVehicleBrake = RailVehicleServer.vehicle_component_get(
-            vehicle, RailVehicleComponentType.COMPONENT_BRAKES) as RailVehicleBrake
-    return brake and brake.cntrl_brake_delays & delay
+    return MaszynaDriverBrakingCore.set_brake_delays(vehicle, trainset, in_control)

@@ -253,27 +253,6 @@ const TEXTS:Dictionary[Hint, String] = {
     Hint.CAB_DEACTIVATION_OTHER_END: "Deactivate the cabin at the other end",
 }
 
-## A switch of the cab: the switch of a hint and the position it wants
-const SWITCHES:Dictionary = {
-    Hint.BATTERY_ON: [&"battery_sw", true],
-    Hint.BATTERY_OFF: [&"battery_sw", false],
-    Hint.CAB_ACTIVATION: [&"cabactivation_sw", true],
-    Hint.RADIO_ON: [&"radio_sw", true],
-    Hint.RADIO_OFF: [&"radio_sw", false],
-    Hint.OIL_PUMP_ON: [&"oilpump_sw", true],
-    Hint.OIL_PUMP_OFF: [&"oilpump_sw", false],
-    Hint.FUEL_PUMP_ON: [&"fuelpump_sw", true],
-    Hint.FUEL_PUMP_OFF: [&"fuelpump_sw", false],
-    Hint.CONVERTER_ON: [&"converter_sw", true],
-    Hint.CONVERTER_OFF: [&"converter_sw", false],
-    Hint.COMPRESSOR_ON: [&"compressor_sw", true],
-    Hint.COMPRESSOR_OFF: [&"compressor_sw", false],
-}
-## A button of the cab pressed and let go: the relays' resets
-const BUTTONS:Dictionary[Hint, StringName] = {
-    Hint.PRIMARY_CONVERTER_OVERLOAD_RESET: &"converterfuse_bt",
-    Hint.TRACTION_MOTOR_OVERLOAD_RESET: &"fuse_bt",
-}
 ## The pantographs' valves are operated directly, as the original's driver does
 ## (`mvOccupied->OperatePantographValve(end::front, operation_t::enable)`, driverhints.cpp:269-313):
 ## through the cab they could not be - a cab with a pantograph selector (pantselect_sw: E186,
@@ -329,8 +308,6 @@ const COMMANDS:Dictionary = {
     Hint.DOOR_LEFT_PERMIT_ON: [Device.OCCUPIED, &"doors_left_permit", true],
     Hint.DOOR_LEFT_PERMIT_OFF: [Device.OCCUPIED, &"doors_left_permit", false],
 }
-## The doors a conductor works open and close for a player too (driverhints.cpp:1056-1093)
-const DOOR_OPERATIONS:Array[Hint] = [Hint.DOOR_RIGHT_OPEN, Hint.DOOR_RIGHT_CLOSE, Hint.DOOR_LEFT_OPEN, Hint.DOOR_LEFT_CLOSE]
 ## A pantograph's hint in a cab with the pantograph selector, as the player is shown it while the
 ## selector is to be turned to a preset raising it (MaszynaCabinPantographPresets.pantograph_control()) -
 ## lowering keeps its own words; the original has no such text, its hints show no key
@@ -345,12 +322,6 @@ const PANTOGRAPH_VALVES_LEVER_TEXTS:Dictionary = {
     Hint.FRONT_PANTOGRAPH_VALVE_OFF: "Lower pantograph A with the switch in the cab",
     Hint.REAR_PANTOGRAPH_VALVE_ON: "Raise pantograph B with the switch in the cab",
     Hint.REAR_PANTOGRAPH_VALVE_OFF: "Lower pantograph B with the switch in the cab",
-}
-## The traction motors' blowers at an end: the hint and the end's commands, switched on and its
-## "off" switch let go (MotorBlowersSwitchOff(false), MotorBlowersSwitch(true), driverhints.cpp:416-441)
-const MOTOR_BLOWERS:Dictionary = {
-    Hint.FRONT_MOTOR_BLOWERS_ON: [RailVehicleController.COUPLER_END_FRONT, &"motor_blowers_front", &"motor_blowers_front_switch_off"],
-    Hint.REAR_MOTOR_BLOWERS_ON: [RailVehicleController.COUPLER_END_REAR, &"motor_blowers_rear", &"motor_blowers_rear_switch_off"],
 }
 
 ## The control a hint is about and the gesture of the player's hand that does it - what the hints
@@ -452,133 +423,11 @@ const CONTROLS:Dictionary = {
     Hint.CAB_DEACTIVATION: [&"cabactivation_sw", CabinLogic.Gesture.PRESS],
 }
 
-## The hints that rule each other out (remove_train_brake_hints(), remove_master_controller_hints(),
-## remove_reverser_hints(), driverhints.cpp:46-76)
-const TRAIN_BRAKE_HINTS:Array[Hint] = [
-    Hint.TRAIN_BRAKE_SET_PIPE_UNLOCK, Hint.TRAIN_BRAKE_RELEASE, Hint.TRAIN_BRAKE_APPLY, Hint.BRAKING_FORCE_DECREASE,
-    Hint.BRAKING_FORCE_INCREASE, Hint.BRAKING_FORCE_SET_ZERO, Hint.BRAKING_FORCE_LAP,
-]
-const MASTER_CONTROLLER_HINTS:Array[Hint] = [
-    Hint.MASTER_CONTROLLER_SET_IDLE, Hint.MASTER_CONTROLLER_SET_SERIES_MODE, Hint.MASTER_CONTROLLER_SET_ZERO_SPEED,
-    Hint.MASTER_CONTROLLER_SET_REVERSER_UNLOCK, Hint.TRACTIVE_FORCE_DECREASE, Hint.TRACTIVE_FORCE_INCREASE,
-    Hint.BUFFERS_COMPRESS,
-]
 ## The reverser hint of the vehicle's one way and the other - what a rear cab shows instead
 const REVERSER_SIDES:Dictionary[Hint, Hint] = {
     Hint.DIRECTION_FORWARD: Hint.DIRECTION_BACKWARD,
     Hint.DIRECTION_BACKWARD: Hint.DIRECTION_FORWARD,
 }
-const REVERSER_HINTS:Array[Hint] = [Hint.DIRECTION_FORWARD, Hint.DIRECTION_BACKWARD, Hint.DIRECTION_OTHER, Hint.DIRECTION_NONE]
-## The group of hints a hint's cue takes away - the others of it, the hint keeping its place
-const GROUPS:Dictionary = {
-    Hint.MASTER_CONTROLLER_SET_IDLE: MASTER_CONTROLLER_HINTS,
-    Hint.MASTER_CONTROLLER_SET_SERIES_MODE: MASTER_CONTROLLER_HINTS,
-    Hint.MASTER_CONTROLLER_SET_ZERO_SPEED: MASTER_CONTROLLER_HINTS,
-    Hint.MASTER_CONTROLLER_SET_REVERSER_UNLOCK: MASTER_CONTROLLER_HINTS,
-    Hint.SECOND_CONTROLLER_SET_ZERO: MASTER_CONTROLLER_HINTS,
-    Hint.TRACTIVE_FORCE_DECREASE: MASTER_CONTROLLER_HINTS,
-    Hint.TRACTIVE_FORCE_INCREASE: MASTER_CONTROLLER_HINTS,
-    Hint.BUFFERS_COMPRESS: MASTER_CONTROLLER_HINTS,
-    Hint.TRAIN_BRAKE_SET_PIPE_UNLOCK: TRAIN_BRAKE_HINTS,
-    Hint.TRAIN_BRAKE_RELEASE: TRAIN_BRAKE_HINTS,
-    Hint.TRAIN_BRAKE_APPLY: TRAIN_BRAKE_HINTS,
-    Hint.BRAKING_FORCE_DECREASE: TRAIN_BRAKE_HINTS,
-    Hint.BRAKING_FORCE_INCREASE: TRAIN_BRAKE_HINTS,
-    Hint.BRAKING_FORCE_SET_ZERO: TRAIN_BRAKE_HINTS,
-    Hint.BRAKING_FORCE_LAP: TRAIN_BRAKE_HINTS,
-    Hint.DIRECTION_FORWARD: REVERSER_HINTS,
-    Hint.DIRECTION_BACKWARD: REVERSER_HINTS,
-    Hint.DIRECTION_OTHER: REVERSER_HINTS,
-    Hint.DIRECTION_NONE: REVERSER_HINTS,
-}
-## The other hints a hint's cue takes away. Quirk kept: the auxiliary air source takes away the
-## pantograph compressor's hint, not the main air source's (driverhints.cpp:229)
-const OPPOSITES:Dictionary = {
-    Hint.BATTERY_ON: [Hint.BATTERY_OFF],
-    Hint.BATTERY_OFF: [Hint.BATTERY_ON],
-    Hint.CAB_ACTIVATION: [Hint.CAB_DEACTIVATION, Hint.CAB_DEACTIVATION_OTHER_END],
-    Hint.CAB_DEACTIVATION: [Hint.CAB_ACTIVATION, Hint.CAB_DEACTIVATION_OTHER_END],
-    Hint.CAB_DEACTIVATION_OTHER_END: [Hint.CAB_ACTIVATION, Hint.CAB_DEACTIVATION],
-    Hint.RADIO_ON: [Hint.RADIO_OFF],
-    Hint.RADIO_OFF: [Hint.RADIO_ON],
-    Hint.OIL_PUMP_ON: [Hint.OIL_PUMP_OFF],
-    Hint.OIL_PUMP_OFF: [Hint.OIL_PUMP_ON],
-    Hint.FUEL_PUMP_ON: [Hint.FUEL_PUMP_OFF],
-    Hint.FUEL_PUMP_OFF: [Hint.FUEL_PUMP_ON],
-    Hint.PANTOGRAPH_AIR_SOURCE_SET_MAIN: [Hint.PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY],
-    Hint.PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY: [Hint.PANTOGRAPH_COMPRESSOR_ON],
-    Hint.PANTOGRAPH_COMPRESSOR_ON: [Hint.PANTOGRAPH_COMPRESSOR_OFF],
-    Hint.PANTOGRAPH_COMPRESSOR_OFF: [Hint.PANTOGRAPH_COMPRESSOR_ON],
-    Hint.PANTOGRAPHS_VALVE_ON: [Hint.PANTOGRAPHS_VALVE_OFF],
-    Hint.FRONT_PANTOGRAPH_VALVE_ON: [Hint.FRONT_PANTOGRAPH_VALVE_OFF],
-    Hint.FRONT_PANTOGRAPH_VALVE_OFF: [Hint.FRONT_PANTOGRAPH_VALVE_ON],
-    Hint.REAR_PANTOGRAPH_VALVE_ON: [Hint.REAR_PANTOGRAPH_VALVE_OFF],
-    Hint.REAR_PANTOGRAPH_VALVE_OFF: [Hint.REAR_PANTOGRAPH_VALVE_ON],
-    Hint.CONVERTER_ON: [Hint.CONVERTER_OFF],
-    Hint.CONVERTER_OFF: [Hint.CONVERTER_ON],
-    Hint.LINE_BREAKER_CLOSE: [Hint.LINE_BREAKER_OPEN],
-    Hint.LINE_BREAKER_OPEN: [Hint.LINE_BREAKER_CLOSE],
-    Hint.COMPRESSOR_ON: [Hint.COMPRESSOR_OFF],
-    Hint.COMPRESSOR_OFF: [Hint.COMPRESSOR_ON],
-    Hint.FRONT_MOTOR_BLOWERS_ON: [Hint.FRONT_MOTOR_BLOWERS_OFF],
-    Hint.REAR_MOTOR_BLOWERS_ON: [Hint.REAR_MOTOR_BLOWERS_OFF],
-    Hint.SPRING_BRAKE_ON: [Hint.SPRING_BRAKE_OFF],
-    Hint.SPRING_BRAKE_OFF: [Hint.SPRING_BRAKE_ON],
-    Hint.MANUAL_BRAKE_ON: [Hint.MANUAL_BRAKE_OFF],
-    Hint.MANUAL_BRAKE_OFF: [Hint.MANUAL_BRAKE_ON],
-    Hint.WATER_PUMP_ON: [Hint.WATER_PUMP_OFF],
-    Hint.WATER_PUMP_OFF: [Hint.WATER_PUMP_ON],
-    Hint.WATER_PUMP_BREAKER_ON: [Hint.WATER_PUMP_BREAKER_OFF],
-    Hint.WATER_PUMP_BREAKER_OFF: [Hint.WATER_PUMP_BREAKER_ON],
-    Hint.WATER_HEATER_ON: [Hint.WATER_HEATER_OFF],
-    Hint.WATER_HEATER_OFF: [Hint.WATER_HEATER_ON],
-    Hint.WATER_HEATER_BREAKER_ON: [Hint.WATER_HEATER_BREAKER_OFF],
-    Hint.WATER_HEATER_BREAKER_OFF: [Hint.WATER_HEATER_BREAKER_ON],
-    Hint.WATER_CIRCUITS_LINK_ON: [Hint.WATER_CIRCUITS_LINK_OFF],
-    Hint.WATER_CIRCUITS_LINK_OFF: [Hint.WATER_CIRCUITS_LINK_ON],
-    # the tractive force taken up clears what braked it (driverhints.cpp:571-576)
-    Hint.TRACTIVE_FORCE_INCREASE: [Hint.BRAKING_FORCE_INCREASE, Hint.INDEPENDENT_BRAKE_APPLY],
-    Hint.INDEPENDENT_BRAKE_APPLY: [Hint.INDEPENDENT_BRAKE_RELEASE],
-    Hint.INDEPENDENT_BRAKE_RELEASE: [Hint.INDEPENDENT_BRAKE_APPLY],
-    Hint.SANDING_ON: [Hint.SANDING_OFF],
-    Hint.SANDING_OFF: [Hint.SANDING_ON],
-    Hint.HORN_ON: [Hint.HORN_OFF],
-    Hint.DEPARTURE_SIGNAL_ON: [Hint.DEPARTURE_SIGNAL_OFF],
-    Hint.DEPARTURE_SIGNAL_OFF: [Hint.DEPARTURE_SIGNAL_ON],
-    Hint.DOOR_RIGHT_OPEN: [Hint.DOOR_RIGHT_CLOSE],
-    Hint.DOOR_RIGHT_CLOSE: [Hint.DOOR_RIGHT_OPEN],
-    Hint.DOOR_LEFT_OPEN: [Hint.DOOR_LEFT_CLOSE],
-    Hint.DOOR_LEFT_CLOSE: [Hint.DOOR_LEFT_OPEN],
-    Hint.DOOR_RIGHT_PERMIT_ON: [Hint.DOOR_RIGHT_PERMIT_OFF],
-    Hint.DOOR_RIGHT_PERMIT_OFF: [Hint.DOOR_RIGHT_PERMIT_ON],
-    Hint.DOOR_LEFT_PERMIT_ON: [Hint.DOOR_LEFT_PERMIT_OFF],
-    Hint.DOOR_LEFT_PERMIT_OFF: [Hint.DOOR_LEFT_PERMIT_ON],
-    Hint.CONSIST_LIGHTS_ON: [Hint.CONSIST_LIGHTS_OFF],
-    Hint.CONSIST_LIGHTS_OFF: [Hint.CONSIST_LIGHTS_ON],
-    Hint.CONSIST_HEATING_ON: [Hint.CONSIST_HEATING_OFF],
-    Hint.CONSIST_HEATING_OFF: [Hint.CONSIST_HEATING_ON],
-    Hint.HEADCODE_PC1: [Hint.HEADCODE_PC2, Hint.HEADCODE_TB1, Hint.LIGHTS_OFF],
-    Hint.HEADCODE_PC2: [Hint.HEADCODE_PC1, Hint.HEADCODE_TB1, Hint.LIGHTS_OFF],
-    Hint.HEADCODE_TB1: [Hint.HEADCODE_PC1, Hint.HEADCODE_PC2, Hint.HEADCODE_PC5, Hint.LIGHTS_OFF],
-    Hint.HEADCODE_PC5: [Hint.HEADCODE_TB1, Hint.LIGHTS_OFF],
-    Hint.LIGHTS_OFF: [Hint.HEADCODE_PC1, Hint.HEADCODE_PC2, Hint.HEADCODE_PC5, Hint.HEADCODE_TB1],
-    Hint.RELEASER_ON: [Hint.RELEASER_OFF],
-    Hint.RELEASER_OFF: [Hint.RELEASER_ON],
-}
-## The hints that raise the pantographs
-const PANTOGRAPHS_RAISING:Array[Hint] = [
-    Hint.PANTOGRAPHS_VALVE_ON, Hint.FRONT_PANTOGRAPH_VALVE_ON, Hint.REAR_PANTOGRAPH_VALVE_ON]
-## Not the original's: a hint listed ahead of the hints it must come before, which may be in the
-## list already. The pantographs' air falls short only after they were hinted up (reports#36): at
-## the end of the list a player raised them on the main reservoir, the three-way valve not turned
-const PRECEDING:Dictionary = {
-    Hint.PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY: PANTOGRAPHS_RAISING,
-    Hint.PANTOGRAPH_COMPRESSOR_ON: PANTOGRAPHS_RAISING,
-    Hint.WAIT_PANTOGRAPH_PRESSURE_TOO_LOW: PANTOGRAPHS_RAISING,
-}
-## Hints the original takes but never keeps: the lapped brake and the horn off (driverhints.cpp:874,
-## 1005); the horn's own hint goes by itself
-const UNKEPT:Array[Hint] = [Hint.BRAKING_FORCE_LAP, Hint.HORN_OFF]
 
 const LINE_BREAKER_CLOSE:StringName = MaszynaCabinMainSwitch.ON_BUTTON
 const LINE_BREAKER_OPEN:StringName = MaszynaCabinMainSwitch.OFF_BUTTON
@@ -603,8 +452,6 @@ const UNIVERSAL_BRAKE_BUTTON:String = "universalbrake%d_bt"
 const EP_BRAKE_RELEASE_CONTROL:Array = [TRAIN_BRAKE, CabinLogic.Gesture.DECREASE]
 const INDEPENDENT_BRAKE:StringName = &"localbrake"
 
-## ManualBrakePosNo (MOVER.h:111): the hand brake's wheel turned all the way
-const MANUAL_BRAKE_POSITIONS:int = 20
 ## HandleUnlock with no position the pipe is unlocked at (HandlePipeUnlockPos= absent, Mover.cpp:10507)
 const PIPE_UNLOCK_NONE:float = -3.0
 ## The light level the compartment lights are wanted under, and kept on under (driverhints.cpp:1158,
@@ -617,7 +464,6 @@ const HORN_HINT_EXTRA_TIME:float = 5.0
 const HORN_HINT_END:float = 0.05
 ## WarningSignal's horns (MaszynaMoverRailVehicleHorns): the low and the high tone
 const HORN_LOW:int = 1
-const HORN_HIGH:int = 2
 ## The departure signal no longer matters past this speed [km/h] (driverhints.cpp:1040)
 const DEPARTURE_SIGNAL_MAX_SPEED:float = 5.0
 ## No power comes from an EIM controller at or under this share (IsPower, Mover.cpp:7273)
@@ -628,13 +474,6 @@ const HANDLE_TOLERANCE:float = 0.2
 ## A handle held by time counts as running once its control pressure is this close under the
 ## pipe's highest (HighPipePress - 0.05, driverhints.cpp:806)
 const HANDLE_CONTROL_MARGIN:float = 0.05
-## The share of the tractive or braking force a decrease is to take off, and what it takes at least
-## [N] (driverhints.cpp:557-561, 834); an increase is to add BRAKING_INCREASE_SHARE or at least
-## BRAKING_INCREASE_MIN [N] (driverhints.cpp:851-855)
-const DECREASE_SHARE:float = 0.95
-const DECREASE_MIN:float = 5.0
-const BRAKING_INCREASE_SHARE:float = 1.05
-const BRAKING_INCREASE_MIN:float = 5.0
 ## The acceleration still missing that keeps the tractive force's hint [m/s2] (driverhints.cpp:582)
 const TRACTIVE_ACCELERATION_MARGIN:float = 0.05
 ## An EIM controller asks for its full power at this (eimic_real >= 1.0, driverhints.cpp:583)
@@ -653,17 +492,6 @@ const FULL_PANTOGRAPH_TANK:float = 4.2
 const EMU_FULL_PANTOGRAPH_TANK:float = 2.6
 
 
-## One hint in the driver's list: what it is and its parameter - the speed over which it no
-## longer matters, a position or a channel to show, the force to reach
-class Queued:
-    var hint:Hint
-    var parameter:float
-
-    func _init(p_hint:Hint, p_parameter:float) -> void:
-        hint = p_hint
-        parameter = p_parameter
-
-
 ## A vehicle command the driver gives, sent only when the vehicle has it; null when it has not.
 ## The original's driver calls the Mover, where a device the vehicle lacks does nothing
 ## (Sandbox() switches nothing on without sand, Mover.cpp:3070); here the component that registers
@@ -674,237 +502,34 @@ static func send(vehicle:RID, command:StringName, p1:Variant = null, p2:Variant 
     return VehicleServer.vehicle_send_command(vehicle, command, p1, p2)
 
 
-## cue_action() (driverhints.cpp:79-1350): a driver the computer is takes the step - by `action`
+## cue_action() (driverhints.cpp:79-1350), MaszynaDriverHintsCore's in C++ with its tables of the
+## switches, buttons and commands a hint takes and the hints it rules out: a driver the computer is
+## takes the step - by `action`
 ## when the step is the driver's own traction's or braking's, else by the hint's control or
 ## command - and the step is kept in the driver's list until the vehicle shows it done, the hints
 ## it rules out taken away. `parameter`: the original's Actionparameter. True when it is done.
 ## A switch, a button or a command is given only while the step is not done: the original sets the
 ## Mover's value again on every cue, here a command would renew the vehicle's state for nothing.
-static func cue(situation:MaszynaDriverTraction.Situation, hint:Hint, parameter:float = 0.0,
+static func cue(situation:MaszynaDriverSituation, hint:Hint, parameter:float = 0.0,
         action:Callable = Callable()) -> bool:
-    var vehicle:RID = situation.vehicle
-    var cabin:RID = situation.cabin
-    var acting:bool = DriverServer.vehicle_is_control_active(vehicle)
-    if hint in DOOR_OPERATIONS:
-        var doors:RailVehicleDoors = VehicleServer.vehicle_component_get(
-                vehicle, VehicleComponentType.COMPONENT_DOORS) as RailVehicleDoors
-        acting = acting or (doors != null and doors.open_method == RailVehicleDoors.CONTROLS_CONDUCTOR)
-    if acting and action.is_valid():
-        action.call()
-    elif acting:
-        # the device where the step wants it - the hint's own check, but for the checks that look
-        # past the device: a pantograph to raise wanted whatever the speed, the oil pump whatever
-        # the engine, the sand whatever the wheels, the battery whatever feeds the low voltage
-        var done:bool = is_done(situation, hint, 0.0 if hint in PANTOGRAPH_VALVES else parameter)
-        match hint:
-            Hint.BATTERY_OFF:
-                var power_supply:RailVehiclePowerSupply = _power_supply(vehicle)
-                done = power_supply == null or not power_supply.get_battery_enabled()
-            Hint.OIL_PUMP_ON:
-                # a pump that starts on its own takes no switching (start_type != manual,
-                # driverhints.cpp:171)
-                var diesel:RailVehicleDieselEngine = _diesel(vehicle)
-                done = diesel == null or not diesel.oil_pump_start_mode == RailVehicleController.START_MODE_MANUAL \
-                        or diesel.get_oil_pump_enabled()
-            Hint.SANDING_ON:
-                var switches:RailVehicleSwitches = _switches(situation.controlling)
-                done = switches == null or switches.get_sand_active()
-            Hint.WATER_PUMP_ON:
-                var diesel:RailVehicleDieselEngine = _diesel(situation.controlling)
-                done = diesel == null or diesel.get_water_pump_enabled()
-            Hint.WATER_CIRCUITS_LINK_ON, Hint.WATER_CIRCUITS_LINK_OFF:
-                var diesel:RailVehicleDieselEngine = _diesel(situation.controlling)
-                done = diesel == null or diesel.get_water_circuits_link() == (hint == Hint.WATER_CIRCUITS_LINK_ON)
-            Hint.CONSIST_LIGHTS_ON, Hint.CONSIST_LIGHTS_OFF:
-                done = (VehicleServer.vehicle_get_controller(vehicle) as RailVehicleController) \
-                        .get_compartment_lights_enabled() == (hint == Hint.CONSIST_LIGHTS_ON)
-            Hint.DEPARTURE_SIGNAL_ON:
-                var doors:RailVehicleDoors = _doors(vehicle)
-                done = doors == null or doors.get_departure_signal()
-        if not done and SWITCHES.has(hint):
-            # a cab activated only with the low voltage on (driverhints.cpp:107)
-            if not hint == Hint.CAB_ACTIVATION or _power24_available(vehicle):
-                CabinSystem.act(cabin, SWITCHES[hint][0], &"toggle", SWITCHES[hint][1])
-        elif not done and BUTTONS.has(hint):
-            CabinSystem.act(cabin, BUTTONS[hint], &"hold")
-            CabinSystem.act(cabin, BUTTONS[hint], &"release")
-        elif not done and PANTOGRAPH_VALVES.has(hint):
-            send(situation.trainset.pantograph_unit, &"pantograph_valve_operate",
-                    PANTOGRAPH_VALVES[hint][0], PANTOGRAPH_VALVES[hint][1])
-        elif not done and COMMANDS.has(hint):
-            send(device(situation, COMMANDS[hint][0]), COMMANDS[hint][1], COMMANDS[hint][2])
-        match hint:
-            Hint.FRONT_MOTOR_BLOWERS_ON, Hint.REAR_MOTOR_BLOWERS_ON:
-                if not done:
-                    send(vehicle, MOTOR_BLOWERS[hint][2], false)
-                    send(vehicle, MOTOR_BLOWERS[hint][1], true)
-            # the hand brake's wheel turned all the way (IncManualBrakeLevel(ManualBrakePosNo),
-            # driverhints.cpp:466-487)
-            Hint.MANUAL_BRAKE_ON, Hint.MANUAL_BRAKE_OFF:
-                if not done:
-                    for _turn:int in MANUAL_BRAKE_POSITIONS:
-                        send(vehicle, &"manual_brake_increase" if hint == Hint.MANUAL_BRAKE_ON else &"manual_brake_decrease")
-            # the switch and its "off" switch (driverhints.cpp:1148-1173)
-            Hint.CONSIST_LIGHTS_ON, Hint.CONSIST_LIGHTS_OFF:
-                if not done:
-                    var on:bool = hint == Hint.CONSIST_LIGHTS_ON
-                    send(vehicle, &"compartment_lights", on)
-                    send(vehicle, &"compartment_lights_switch_off", not on)
-            # the horns of WarningSignal's bits (driverhints.cpp:993-1004)
-            Hint.HORN_ON:
-                send(vehicle, &"horn_low", bool(int(parameter) & HORN_LOW))
-                send(vehicle, &"horn_high", bool(int(parameter) & HORN_HIGH))
-            Hint.HORN_OFF:
-                send(vehicle, &"horn_low", false)
-                send(vehicle, &"horn_high", false)
-            # main_on_bt held down on one update and let go on the next - the cab closes the breaker
-            # after InitialCtrlDelay of holding, or on the release (MaszynaCabinMainSwitch), and a
-            # driver's update comes after its reaction time, longer than the delay (PrepareTime,
-            # Driver.cpp:158)
-            Hint.LINE_BREAKER_CLOSE:
-                if CabinSystem.get_control(cabin, LINE_BREAKER_CLOSE):
-                    CabinSystem.act(cabin, LINE_BREAKER_CLOSE, &"release")
-                elif not _main_switch_enabled(vehicle):
-                    CabinSystem.act(cabin, LINE_BREAKER_CLOSE, &"hold")
-            Hint.LINE_BREAKER_OPEN:
-                if _main_switch_enabled(vehicle):
-                    CabinSystem.act(cabin, LINE_BREAKER_OPEN, &"hold")
-                    CabinSystem.act(cabin, LINE_BREAKER_OPEN, &"release")
-            # the vigilance's button pressed while the system flashes - also for a cab signal that
-            # has no button of its own (driverhints.cpp:1198-1218)
-            Hint.SECURITY_SYSTEM_RESET:
-                var security:RailVehicleSecuritySystem = _security(vehicle)
-                if security and security.get_blinking():
-                    CabinSystem.act(cabin, SECURITY_RESET, &"hold")
-                    CabinSystem.act(cabin, SECURITY_RESET, &"release")
-            Hint.SHP_SYSTEM_RESET:
-                if not done:
-                    CabinSystem.act(cabin, CABSIGNAL_RESET, &"hold")
-                    CabinSystem.act(cabin, CABSIGNAL_RESET, &"release")
-            Hint.TRAIN_BRAKE_APPLY:
-                situation.braking.apply_train_brake()
-            Hint.INDEPENDENT_BRAKE_RELEASE:
-                situation.braking.release_local_brake(vehicle, cabin)
-            Hint.RELEASER_ON:
-                CabinSystem.act(cabin, RELEASER, &"hold")
-            Hint.RELEASER_OFF:
-                CabinSystem.act(cabin, RELEASER, &"release")
-            Hint.MASTER_CONTROLLER_SET_ZERO_SPEED:
-                situation.traction.zero(situation)
-            Hint.MASTER_CONTROLLER_SET_SERIES_MODE:
-                situation.traction.set_series_mode(situation)
-            # a diesel's master controller up to its first position with the clutch in (RList[].Mn),
-            # so that it does not stall - SN61's idle (driverhints.cpp:489-501)
-            Hint.MASTER_CONTROLLER_SET_IDLE:
-                var configuration:MaszynaMoverDieselConfiguration = MaszynaDriverTraction.diesel_configuration(
-                        VehicleServer.vehicle_component_get(situation.controlling, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine)
-                var positions:Array = configuration.throttle_table_positions if configuration else []
-                while MaszynaDriverTraction.main_controller_position(situation) < positions.size() \
-                        and (positions[MaszynaDriverTraction.main_controller_position(situation)] \
-                            as MaszynaMoverThrottlePositionItem).clutch_behavior == MaszynaMoverThrottlePositionItem.CLUTCH_BEHAVIOR_NONE \
-                        and MaszynaDriverTraction.step_main(situation, 1):
-                    pass
-            # the master controller down until the reverser may move (driverhints.cpp:534-547)
-            Hint.MASTER_CONTROLLER_SET_REVERSER_UNLOCK:
-                var master:RailVehicleMasterController = MaszynaDriverTraction.master_controller(situation.controlling)
-                while master and master.get_main_position() > master.direction_change_max_position \
-                        and MaszynaDriverTraction.step_main(situation, -1):
-                    pass
-            # the reverser, relative to the cab, stepped to where it is wanted (OrderDirectionChange(),
-            # ZeroDirection(), Driver.cpp:5756-5791); a step the vehicle refuses ends the stepping
-            Hint.DIRECTION_FORWARD, Hint.DIRECTION_BACKWARD, Hint.DIRECTION_OTHER, Hint.DIRECTION_NONE:
-                var cab:int = _active_cab(vehicle)
-                var wanted:int = 0
-                match hint:
-                    Hint.DIRECTION_FORWARD:
-                        wanted = cab
-                    Hint.DIRECTION_BACKWARD:
-                        wanted = -cab
-                    Hint.DIRECTION_OTHER:
-                        wanted = situation.state.direction_order * cab
-                var controller:VehicleController = VehicleServer.vehicle_get_controller(vehicle)
-                var current:int = controller.get_direction()
-                while not current == wanted:
-                    CabinSystem.act(cabin, REVERSER, &"increase" if wanted > current else &"decrease")
-                    var stepped:int = controller.get_direction()
-                    if stepped == current:
-                        break
-                    current = stepped
-    var hints:Array[Queued] = situation.state.hints
-    # the hint's own parameter, where the original works it out (driverhints.cpp:557-561, 834,
-    # 851-855, 897, 546) - the forces read only for the hints that take them: cue() runs dozens of
-    # times on every update of every driver
-    match hint:
-        # the horn's hint keeps no parameter of its own (driverhints.cpp:998)
-        Hint.HORN_ON:
-            parameter = 0.0
-        # quirk kept: min(0, ...) makes the force to reach 0 - the hint stays until no force is left
-        Hint.TRACTIVE_FORCE_DECREASE:
-            var tractive_force:float = absf(_tractive_force(situation.controlling))
-            parameter = minf(0.0, maxf(tractive_force * DECREASE_SHARE, tractive_force - DECREASE_MIN))
-        Hint.BRAKING_FORCE_DECREASE:
-            var braking_force:float = absf(_braking_force(situation.controlling))
-            parameter = minf(0.0, DECREASE_SHARE * braking_force)
-        Hint.BRAKING_FORCE_INCREASE:
-            var braking_force:float = absf(_braking_force(situation.controlling))
-            parameter = maxf(0.0, maxf(braking_force * BRAKING_INCREASE_SHARE, braking_force + BRAKING_INCREASE_MIN))
-        Hint.INDEPENDENT_BRAKE_APPLY:
-            var configuration:MaszynaMoverEngineConfiguration = MaszynaDriverTraction.engine_configuration(
-                    VehicleServer.vehicle_component_get(vehicle, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine)
-            var positions:float = MaszynaDriverBraking.LOCAL_BRAKE_POSITIONS
-            parameter = (positions - (1.0 if configuration and configuration.cntrl_eim_control_emergency else 0.0)) / positions
-        Hint.MASTER_CONTROLLER_SET_REVERSER_UNLOCK:
-            var master:RailVehicleMasterController = MaszynaDriverTraction.master_controller(situation.controlling)
-            parameter = master.direction_change_max_position if master else 0.0
-    var unkept:bool = hint in UNKEPT
-    if not unkept and is_done(situation, hint, parameter):
-        return true
-    var ruled_out:Array = GROUPS.get(hint, []) + OPPOSITES.get(hint, [])
-    # the list keeps the order the steps came in, which is the order a player follows it: a hint
-    # rules out the others of its group, not itself, and a kept one only when it is listed itself.
-    # The original removes the whole group, the hint with it, before its check
-    # (remove_master_controller_hints(), remove_reverser_hints(), driverhints.cpp): every update
-    # put the idle and the reverser behind the line breaker, which a player following the list
-    # closes with an SN61's controller at 0, where its engine does not start
-    for index:int in range(hints.size() - 1, -1, -1):
-        if hints[index].hint in ruled_out and not hints[index].hint == hint:
-            hints.remove_at(index)
-    if unkept:
-        return true
-    for queued:Queued in hints:
-        if queued.hint == hint:
-            queued.parameter = parameter
-            return false
-    var preceded:Array = PRECEDING.get(hint, [])
-    for index:int in hints.size():
-        if hints[index].hint in preceded:
-            hints.insert(index, Queued.new(hint, parameter))
-            return false
-    hints.append(Queued.new(hint, parameter))
-    return false
+    return MaszynaDriverHintsCore.cue(situation, hint, parameter, action)
 
 
 ## A hint whose reason has gone leaves the list undone. The original has no such step: a cued hint
 ## stays until the vehicle shows it done or a hint of its group replaces it (driverhints.cpp:30-35).
-static func withdraw(situation:MaszynaDriverTraction.Situation, hint:Hint) -> void:
-    var hints:Array[Queued] = situation.state.hints
-    for index:int in range(hints.size() - 1, -1, -1):
-        if hints[index].hint == hint:
-            hints.remove_at(index)
+static func withdraw(situation:MaszynaDriverSituation, hint:Hint) -> void:
+    MaszynaDriverHintsCore.withdraw(situation, hint)
 
 
 ## update_hints() (driverhints.cpp:30-35): the hints the vehicle shows done leave the list
-static func update(situation:MaszynaDriverTraction.Situation) -> void:
-    var hints:Array[Queued] = situation.state.hints
-    for index:int in range(hints.size() - 1, -1, -1):
-        if is_done(situation, hints[index].hint, hints[index].parameter):
-            hints.remove_at(index)
+static func update(situation:MaszynaDriverSituation) -> void:
+    MaszynaDriverHintsCore.update(situation)
 
 
 ## The driver's list as it reads now, in the order the hints came: each hint, its text, its
 ## parameter and whether the vehicle already shows it done (shown green until the next update,
 ## driveruipanels.cpp:280-294)
-static func get_list(situation:MaszynaDriverTraction.Situation) -> Array[Dictionary]:
+static func get_list(situation:MaszynaDriverSituation) -> Array[Dictionary]:
     var listed:Array[Dictionary] = []
     # the reverser hints count along the vehicle (DirActive * CabActive, driverhints.cpp:921, 932),
     # the reverser and its keys from the cab: from a rear cab the vehicle's backward is the
@@ -914,12 +539,16 @@ static func get_list(situation:MaszynaDriverTraction.Situation) -> Array[Diction
     # the lamp codes hinted at once are one turn of the light selector: towards the preset that shows
     # them all - each towards its own nearest one, an EP09 alone was shown T for Pc5 and Shift+T for
     # Pc1, the preset of T putting out the Pc1 its own Shift+T lit (reports#45)
+    var queued_hints:PackedInt32Array = situation.state.get_hints()
+    var parameters:PackedFloat64Array = situation.state.get_hint_parameters()
     var lamp_codes:Array[Hint] = []
-    for queued:Queued in situation.state.hints:
-        if queued.hint in LIGHT_CODES:
-            lamp_codes.append(queued.hint)
-    for queued:Queued in situation.state.hints:
-        var shown:Hint = queued.hint
+    for queued:int in queued_hints:
+        if queued in LIGHT_CODES:
+            lamp_codes.append(queued)
+    for queued_index:int in queued_hints.size():
+        var queued_hint:Hint = queued_hints[queued_index] as Hint
+        var queued_parameter:float = parameters[queued_index]
+        var shown:Hint = queued_hint
         if rear_cab and shown in REVERSER_SIDES:
             shown = REVERSER_SIDES[shown]
         var control:Array = CONTROLS[shown] if CONTROLS.has(shown) else [&"", CabinLogic.Gesture.PRESS]
@@ -994,10 +623,10 @@ static func get_list(situation:MaszynaDriverTraction.Situation) -> Array[Diction
                     control = [StringName(UNIVERSAL_BRAKE_BUTTON % (index + 1)), CabinLogic.Gesture.PRESS]
                     break
         listed.append({
-            "hint": queued.hint,
+            "hint": queued_hint,
             "text": text,
-            "parameter": queued.parameter,
-            "done": is_done(situation, queued.hint, queued.parameter),
+            "parameter": queued_parameter,
+            "done": is_done(situation, queued_hint, queued_parameter),
             "control": control[0],
             "gesture": control[1],
         })
@@ -1007,18 +636,8 @@ static func get_list(situation:MaszynaDriverTraction.Situation) -> Array[Diction
 ## A hint's check (the predicates of cue_action(), driverhints.cpp:79-1350): true when the vehicle
 ## shows the step done, or has nothing it is about - MaszynaDriverHintsCore's, in C++: the match of a
 ## hundred hints here was taken in turn, a check of one of the last cost as much as twenty of the first
-static func is_done(situation:MaszynaDriverTraction.Situation, hint:Hint, parameter:float) -> bool:
+static func is_done(situation:MaszynaDriverSituation, hint:Hint, parameter:float) -> bool:
     return MaszynaDriverHintsCore.is_done(situation, hint, parameter)
-
-
-## The vehicle of the trainset a hint's device belongs to
-static func device(situation:MaszynaDriverTraction.Situation, which:Device) -> RID:
-    match which:
-        Device.CONTROLLING:
-            return situation.controlling
-        Device.PANTOGRAPH_UNIT:
-            return situation.trainset.pantograph_unit
-    return situation.vehicle
 
 
 ## The cab's master controller - a joint controller where the cab has one in its place (SM42's)
@@ -1027,32 +646,10 @@ static func master_controller(cabin:RID) -> StringName:
             else MaszynaCabinJointController.CONTROL)
 
 
-## The line breaker of the vehicle's engine closed; a vehicle without an engine has none
-static func _main_switch_enabled(vehicle:RID) -> bool:
-    var engine:RailVehicleEngine = _engine(vehicle)
-    return engine != null and engine.get_main_switch_enabled()
-
-
 ## The vehicle's active cab (CabActive) - none on a vehicle without a master controller
 static func _active_cab(vehicle:RID) -> int:
     var master:RailVehicleMasterController = MaszynaDriverTraction.master_controller(vehicle)
     return master.get_cabin() if master else 0
-
-
-static func _power24_available(vehicle:RID) -> bool:
-    var power_supply:RailVehiclePowerSupply = _power_supply(vehicle)
-    return power_supply != null and power_supply.get_power24_available()
-
-
-## Ft and Fb of a vehicle [N], none without the engine or the brake
-static func _tractive_force(vehicle:RID) -> float:
-    var engine:RailVehicleEngine = _engine(vehicle)
-    return engine.get_tractive_force() if engine else 0.0
-
-
-static func _braking_force(vehicle:RID) -> float:
-    var brake:RailVehicleBrake = _brake(vehicle)
-    return brake.get_force() if brake else 0.0
 
 
 ## The train brake is released at its EP releasing position: an EP brake, but an induction motor's,
@@ -1068,28 +665,9 @@ static func _engine(vehicle:RID) -> RailVehicleEngine:
     return VehicleServer.vehicle_component_get(vehicle, VehicleComponentType.COMPONENT_ENGINE) as RailVehicleEngine
 
 
-static func _diesel(vehicle:RID) -> RailVehicleDieselEngine:
-    return _engine(vehicle) as RailVehicleDieselEngine
-
-
 static func _brake(vehicle:RID) -> RailVehicleBrake:
     return RailVehicleServer.vehicle_component_get(vehicle, RailVehicleComponentType.COMPONENT_BRAKES) as RailVehicleBrake
 
 
-static func _power_supply(vehicle:RID) -> RailVehiclePowerSupply:
-    return RailVehicleServer.vehicle_component_get(
-            vehicle, RailVehicleComponentType.COMPONENT_POWER_SUPPLY) as RailVehiclePowerSupply
-
-
-static func _switches(vehicle:RID) -> RailVehicleSwitches:
-    return RailVehicleServer.vehicle_component_get(
-            vehicle, RailVehicleComponentType.COMPONENT_SWITCHES) as RailVehicleSwitches
-
-
 static func _doors(vehicle:RID) -> RailVehicleDoors:
     return VehicleServer.vehicle_component_get(vehicle, VehicleComponentType.COMPONENT_DOORS) as RailVehicleDoors
-
-
-static func _security(vehicle:RID) -> RailVehicleSecuritySystem:
-    return RailVehicleServer.vehicle_component_get(
-            vehicle, RailVehicleComponentType.COMPONENT_SECURITY) as RailVehicleSecuritySystem

@@ -9,6 +9,20 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="check_vehicles" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				CheckVehicles()'s lights for a driver the computer is (AIControllFlag): every vehicle put out (RaLightsSet(0, 0), Driver.cpp:2451), then those of the order ([method control]) - MaszynaDriverLights.check_vehicles().
+			</description>
+		</method>
+		<method name="control" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				control_lights() (Driver.cpp:6486-6520): Pc1 or Pc2 at the head of a train and Pc5 at its end, or the patterns the scenery asked for (SetLights) - those set only by a driver the computer is; Tb1 shunting - MaszynaDriverLights.control().
+			</description>
+		</method>
 		<method name="end_of_train" qualifiers="static">
 			<return type="int" />
 			<param index="0" name="vehicle" type="RID" />
@@ -26,6 +40,21 @@
 			<param index="3" name="rear" type="int" />
 			<description>
 				Lights(head, rear) (Driver.cpp:2561-2565) on the trainset of [param vehicle], driven [param direction] (+1 or -1) along it: [param head] on the front vehicle's leading end, [param rear] on the last vehicle's trailing end, each the end nothing is coupled to; -1 leaves one as it is.
+			</description>
+		</method>
+		<method name="light_preset" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="hints" type="Array" />
+			<description>
+				The light selector's preset (0-based) nearest to the one it stands at whose lamps show every lamp code hint of [param hints] (SetLights(), RaLightsSet(), DynObj.cpp:7322-7380); -1 on a vehicle without a selector or without such a preset - MaszynaDriverLights.light_preset().
+			</description>
+		</method>
+		<method name="off" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				The lightsoff hint's action (Lights(0, 0), driverhints.cpp:1306) - MaszynaDriverLights.off().
 			</description>
 		</method>
 		<method name="set_end" qualifiers="static">

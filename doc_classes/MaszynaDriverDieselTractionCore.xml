@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverDieselTractionCore" inherits="MaszynaDriverTractionCore" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The traction of a diesel engine, in C++; [code]MaszynaDriverDieselTraction[/code] extends it.
+	</brief_description>
+	<description>
+		The traction of a diesel engine with a mechanical or hydraulic transmission (SN61, SA134, SA1xx; IncSpeed(), DecSpeed(), SpeedSet(), SetTimeControllers() 5.1-5.2, Driver.cpp:3629-3680, 3724-3757, 3964-4001, 4140-4214) - MaszynaDriverDieselTraction (ai_driver/maszyna_driver_traction_diesel.gd), which keeps its constants: a gearbox shifted by hand, an analog controller, or a DMU's universal controller reaching the share of power wanted (DizelPercentage).
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="power_percentage" type="int" setter="set_power_percentage" getter="get_power_percentage" default="0">
+			DizelPercentage: the share of power the driver wants [%], and DizelPercentage_Speed, the share it holds the controller for at the speed it runs.
+		</member>
+		<member name="power_percentage_speed" type="int" setter="set_power_percentage_speed" getter="get_power_percentage_speed" default="0">
+			DizelPercentage_Speed: the share of power [%] it holds the controller for at the speed it runs.
+		</member>
+	</members>
+</class>
