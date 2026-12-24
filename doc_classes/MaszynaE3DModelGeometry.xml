@@ -23,7 +23,7 @@
 		</member>
 	</members>
 	<constants>
-		<constant name="FORMAT_VERSION" value="20261115">
+		<constant name="FORMAT_VERSION" value="20261224">
 			Version of what the parsers put into the geometry; raised to invalidate its cache.
 		</constant>
 	</constants>

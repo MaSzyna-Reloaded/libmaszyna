@@ -375,6 +375,10 @@ code belongs to the game's `FINDINGS.md`.
   announced to nobody. *(10-05 cab change in RailVehicleServer)*
 
 ## Godot / GDExtension
+* A mesh built at runtime (`ArrayMesh.add_surface_from_arrays()`) has no levels of detail: Godot
+  makes them only when it imports one. A model's geometry makes them while it is built, on the
+  reading thread, and keeps them in its cache (`MaszynaE3DModelGeometry::make_lods()`); a mesh made
+  of it on the main thread only hands them over. *(12-24 the vehicles drawn whole at any distance)*
 * GDScript writing an element of a packed array property of a native class
   (`state.orders[i] = order`) writes into a copy the getter returned: nothing reaches the object,
   and no error is given. Such a list is changed through a method of the class
