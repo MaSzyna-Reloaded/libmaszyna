@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverInductionMotorTractionCore" inherits="MaszynaDriverTractionCore" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The traction of an electric induction motor, in C++; [code]MaszynaDriverInductionMotorTraction[/code] extends it.
+	</brief_description>
+	<description>
+		The traction of an electric induction motor (Traxx, Elf, the new EMUs; IncSpeed(), DecSpeed(), SetTimeControllers() 4., Driver.cpp:3597-3620, 3714-3716, 4122-4136) - MaszynaDriverInductionMotorTraction (ai_driver/maszyna_driver_traction_induction_motor.gd), which keeps its constants: the EIM controller to its driving position, the cruise control set to the speed wanted; a cruise control with an impulse lever of four positions pushed up or down until it holds the speed wanted, in tens.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

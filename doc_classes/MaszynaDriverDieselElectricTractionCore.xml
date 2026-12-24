@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverDieselElectricTractionCore" inherits="MaszynaDriverTractionCore" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The traction of a diesel-electric engine, in C++; [code]MaszynaDriverDieselElectricTraction[/code] extends it.
+	</brief_description>
+	<description>
+		The traction of a diesel-electric engine (SM42, ST44...; IncSpeed(), DecSpeed(), control_handles(), SetTimeControllers() 5.5, Driver.cpp:3580-3594, 3708-3713, 6465-6477, 4217-4246) - MaszynaDriverDieselElectricTraction (ai_driver/maszyna_driver_traction_diesel_electric.gd), which keeps its constants: the master controller up once the line contactors closed, then the second controller; power off the second controller first; an engine with the universal controller (EIMCtrlType 3) held at the position that keeps, adds or takes power.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

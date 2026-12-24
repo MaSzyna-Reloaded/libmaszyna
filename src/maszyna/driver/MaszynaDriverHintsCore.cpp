@@ -1,6 +1,8 @@
+#include "MaszynaDriverCommon.hpp"
 #include "MaszynaDriverHintsCore.hpp"
 #include "MaszynaDriverLightsCore.hpp"
 #include "MaszynaDriverRouteCore.hpp"
+#include "MaszynaDriverSituation.hpp"
 #include "MaszynaDriverTrainsetCore.hpp"
 #include "maszyna/vehicles/MaszynaMoverDieselConfiguration.hpp"
 #include "maszyna/vehicles/MaszynaMoverEngineConfiguration.hpp"
@@ -155,35 +157,19 @@ namespace godot {
             "CAB_DEACTIVATION_OTHER_END",
     };
 
-    template<typename T>
-    static Ref<T> rail_component(const RID &p_vehicle, const RailVehicleComponentType::Type p_type) {
-        RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
-        return rail_vehicles != nullptr ? Ref<T>(rail_vehicles->vehicle_component_get(p_vehicle, p_type)) : Ref<T>();
-    }
-
-    template<typename T>
-    static Ref<T> component(const RID &p_vehicle, const VehicleComponentType::Type p_type) {
-        VehicleServer *vehicle_server = VehicleServer::get_instance();
-        return vehicle_server != nullptr ? Ref<T>(vehicle_server->vehicle_component_get(p_vehicle, p_type)) : Ref<T>();
-    }
-
-    template<typename T>
-    static Ref<T> controller_of(const RID &p_vehicle) {
-        VehicleServer *vehicle_server = VehicleServer::get_instance();
-        return vehicle_server != nullptr ? Ref<T>(vehicle_server->vehicle_get_controller(p_vehicle)) : Ref<T>();
-    }
+    using driver_common::brake_of;
+    using driver_common::component;
+    using driver_common::controller_of;
+    using driver_common::diesel_configuration;
+    using driver_common::engine_configuration;
+    using driver_common::engine_of;
+    using driver_common::is_emu;
+    using driver_common::master_of;
+    using driver_common::rail_component;
 
     /// MaszynaDriverHints._engine(), _diesel(), _brake(), ...
-    static Ref<RailVehicleEngine> engine_of(const RID &p_vehicle) {
-        return component<RailVehicleEngine>(p_vehicle, VehicleComponentType::COMPONENT_ENGINE);
-    }
-
     static Ref<RailVehicleDieselEngine> diesel_of(const RID &p_vehicle) {
         return engine_of(p_vehicle);
-    }
-
-    static Ref<RailVehicleBrake> brake_of(const RID &p_vehicle) {
-        return rail_component<RailVehicleBrake>(p_vehicle, RailVehicleComponentType::COMPONENT_BRAKES);
     }
 
     static Ref<RailVehiclePowerSupply> power_supply_of(const RID &p_vehicle) {
@@ -205,12 +191,6 @@ namespace godot {
 
     static Ref<RailVehicleSecuritySystem> security_of(const RID &p_vehicle) {
         return rail_component<RailVehicleSecuritySystem>(p_vehicle, RailVehicleComponentType::COMPONENT_SECURITY);
-    }
-
-    /// MaszynaDriverTraction.master_controller(): the Mover's master controller, null on another
-    static Ref<MaszynaMoverRailVehicleMasterController> master_of(const RID &p_vehicle) {
-        return rail_component<MaszynaMoverRailVehicleMasterController>(
-                p_vehicle, RailVehicleComponentType::COMPONENT_MASTER_CONTROLLER);
     }
 
     /// MaszynaDriverHints._active_cab()
@@ -262,36 +242,6 @@ namespace godot {
         return 0.0;
     }
 
-    /// MaszynaDriverTraction.engine_configuration()
-    static Ref<MaszynaMoverEngineConfiguration> engine_configuration(const Ref<RailVehicleEngine> &p_engine) {
-        if (const auto *series = Object::cast_to<MaszynaMoverRailVehicleElectricSeriesEngine>(p_engine.ptr())) {
-            return series->get_engine_configuration();
-        }
-        if (const auto *induction = Object::cast_to<MaszynaMoverRailVehicleElectricInductionEngine>(p_engine.ptr())) {
-            return induction->get_engine_configuration();
-        }
-        if (const auto *diesel = Object::cast_to<MaszynaMoverRailVehicleDieselEngine>(p_engine.ptr())) {
-            return diesel->get_engine_configuration();
-        }
-        if (const auto *diesel_electric =
-                    Object::cast_to<MaszynaMoverRailVehicleDieselElectricEngine>(p_engine.ptr())) {
-            return diesel_electric->get_engine_configuration();
-        }
-        return {};
-    }
-
-    /// MaszynaDriverTraction.diesel_configuration()
-    static Ref<MaszynaMoverDieselConfiguration> diesel_configuration(const Ref<RailVehicleEngine> &p_engine) {
-        if (const auto *diesel = Object::cast_to<MaszynaMoverRailVehicleDieselEngine>(p_engine.ptr())) {
-            return diesel->get_diesel_configuration();
-        }
-        if (const auto *diesel_electric =
-                    Object::cast_to<MaszynaMoverRailVehicleDieselElectricEngine>(p_engine.ptr())) {
-            return diesel_electric->get_diesel_configuration();
-        }
-        return {};
-    }
-
     /// A diesel's throttle position without the clutch in (CLUTCH_BEHAVIOR_NONE)
     static bool clutch_out(const Ref<MaszynaMoverDieselConfiguration> &p_configuration, const int64_t p_position) {
         const TypedArray<MaszynaMoverThrottlePositionItem> positions = p_configuration->get_throttle_table_positions();
@@ -303,20 +253,20 @@ namespace godot {
         return p_mode == RailVehicleController::START_MODE_MANUAL;
     }
 
-    /// MaszynaDriverBraking.is_emu()
-    static bool is_emu(const RID &p_vehicle) {
-        const Ref<MaszynaMoverRailVehicleController> controller =
-                controller_of<MaszynaMoverRailVehicleController>(p_vehicle);
-        return controller.is_valid() &&
-               controller->get_train_type() == MaszynaMoverRailVehicleController::TRAIN_TYPE_EZT;
-    }
-
     void MaszynaDriverHintsCore::_bind_methods() {
         ClassDB::bind_static_method(
                 "MaszynaDriverHintsCore", D_METHOD("is_done", "situation", "hint", "parameter"),
                 &MaszynaDriverHintsCore::is_done);
         ClassDB::bind_static_method(
                 "MaszynaDriverHintsCore", D_METHOD("hint_names"), &MaszynaDriverHintsCore::hint_names);
+        ClassDB::bind_static_method(
+                "MaszynaDriverHintsCore", D_METHOD("cue", "situation", "hint", "parameter", "action"),
+                &MaszynaDriverHintsCore::cue_callable, DEFVAL(0.0), DEFVAL(Callable()));
+        ClassDB::bind_static_method(
+                "MaszynaDriverHintsCore", D_METHOD("withdraw", "situation", "hint"),
+                &MaszynaDriverHintsCore::withdraw_hint);
+        ClassDB::bind_static_method(
+                "MaszynaDriverHintsCore", D_METHOD("update", "situation"), &MaszynaDriverHintsCore::update_hints);
     }
 
     PackedStringArray MaszynaDriverHintsCore::hint_names() {
@@ -328,20 +278,24 @@ namespace godot {
     }
 
     bool MaszynaDriverHintsCore::is_done(Object *p_situation, const int64_t p_hint, const double p_parameter) {
-        ERR_FAIL_NULL_V(p_situation, true);
+        auto *situation = Object::cast_to<MaszynaDriverSituation>(p_situation);
+        ERR_FAIL_NULL_V(situation, true);
+        return done(*situation, static_cast<Hint>(p_hint), p_parameter);
+    }
+
+    bool
+    MaszynaDriverHintsCore::done(MaszynaDriverSituation &p_situation, const Hint p_hint, const double p_parameter) {
         VehicleServer *vehicle_server = VehicleServer::get_instance();
         RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
         ERR_FAIL_NULL_V(vehicle_server, true);
         ERR_FAIL_NULL_V(rail_vehicles, true);
-        // the situation and what it holds - the driver's state, speed and braking - are GDScript
-        // (MaszynaDriverTraction.Situation, ...), unknown at build time: read by name
-        const RID vehicle = p_situation->get("vehicle");
-        const RID controlling = p_situation->get("controlling");
-        const Ref<MaszynaDriverTrainsetCore> trainset = p_situation->get("trainset");
+        const RID vehicle = p_situation.get_vehicle();
+        const RID controlling = p_situation.get_controlling();
+        const Ref<MaszynaDriverTrainsetCore> trainset = p_situation.get_trainset();
         ERR_FAIL_COND_V(trainset.is_null(), true);
         const RID unit = trainset->get_pantograph_unit();
-        Object *state = p_situation->get("state");
-        const auto hint = static_cast<Hint>(p_hint);
+        const MaszynaAIDriverStateCore *state = p_situation.get_state().ptr();
+        const Hint hint = p_hint;
         switch (hint) {
             // a battery, a pump that is not switched by hand needs no hint (driverhints.cpp:91, 102,
             // 173, 185, 198, 210)
@@ -498,7 +452,7 @@ namespace godot {
                        diesel->get_water_circuits_link() == (hint == WATER_CIRCUITS_LINK_ON);
             }
             case WAIT_TEMPERATURE_TOO_LOW:
-                return state == nullptr || !static_cast<bool>(state->get("heating_temperature_too_low"));
+                return state == nullptr || !state->get_heating_temperature_too_low();
             case FRONT_MOTOR_BLOWERS_ON:
             case REAR_MOTOR_BLOWERS_ON: {
                 const Ref<RailVehicleEngine> engine = engine_of(vehicle);
@@ -561,8 +515,7 @@ namespace godot {
             case HORN_ON: {
                 const Ref<MaszynaMoverRailVehicleHorns> horns =
                         component<MaszynaMoverRailVehicleHorns>(vehicle, VehicleComponentType::COMPONENT_HORNS);
-                const double warning_duration =
-                        state != nullptr ? static_cast<double>(state->get("warning_duration")) : 0.0;
+                const double warning_duration = state != nullptr ? state->get_warning_duration() : 0.0;
                 return warning_duration + HORN_HINT_EXTRA_TIME < HORN_HINT_END || horns.is_null() ||
                        horns->get_horn() != 0;
             }
@@ -572,7 +525,7 @@ namespace godot {
                        stations->dispatch_get_step(vehicle) != StationServer::DISPATCH_STEP_EXCHANGE;
             }
             case WAIT_DEPARTURE_TIME: {
-                const Ref<MaszynaDriverRouteCore> route = p_situation->get("route");
+                const Ref<MaszynaDriverRouteCore> route = p_situation.get_route();
                 return route.is_null() || !route->get_at_passenger_stop();
             }
             case TRAIN_BRAKE_SET_PIPE_UNLOCK: {
@@ -580,9 +533,9 @@ namespace godot {
                 if (brake.is_null() || brake->get_main_pipe_minimum_unblocking_handle_position() == PIPE_UNLOCK_NONE) {
                     return true;
                 }
-                Object *braking = p_situation->get("braking");
-                return braking != nullptr && static_cast<double>(braking->get("position")) ==
-                                                     brake->get_main_pipe_minimum_unblocking_handle_position();
+                const Ref<MaszynaDriverBrakingCore> braking = p_situation.get_braking();
+                return braking.is_valid() &&
+                       braking->get_position() == brake->get_main_pipe_minimum_unblocking_handle_position();
             }
             case MAIN_PIPE_UNLOCK: {
                 const Ref<RailVehicleBrake> brake = brake_of(vehicle);
@@ -681,8 +634,7 @@ namespace godot {
                 return controller->get_direction() == VehicleController::DIRECTION_NEUTRAL;
             }
             case DIRECTION_OTHER:
-                return state == nullptr || static_cast<int64_t>(state->get("direction")) ==
-                                                   static_cast<int64_t>(state->get("direction_order"));
+                return state == nullptr || state->get_direction() == state->get_direction_order();
             case WAIT_PRESSURE_TOO_LOW: {
                 const Ref<RailVehicleBrake> brake = brake_of(controlling);
                 return brake.is_null() || brake->get_compressor_pressure() > FULL_MAIN_RESERVOIR ||
@@ -737,9 +689,8 @@ namespace godot {
                 if (doors.is_null() || !doors->get_permit_list().is_empty()) {
                     return true;
                 }
-                const Ref<MaszynaDriverRouteCore> route = state != nullptr
-                                                                  ? Ref<MaszynaDriverRouteCore>(state->get("route"))
-                                                                  : Ref<MaszynaDriverRouteCore>();
+                const Ref<MaszynaDriverRouteCore> route =
+                        state != nullptr ? state->get_route() : Ref<MaszynaDriverRouteCore>();
                 if (route.is_valid() && route->get_waiting_for_departure()) {
                     return true;
                 }
@@ -760,7 +711,7 @@ namespace godot {
                 return security.is_null() || !security->get_cabsignal_blinking();
             }
             case COUPLING_ADAPTER_ATTACH: {
-                const RID coupling = state != nullptr ? RID(state->get("coupling_vehicle")) : RID();
+                const RID coupling = state != nullptr ? state->get_coupling_vehicle() : RID();
                 return !coupling.is_valid() || rail_vehicles->coupler_is_automatic(
                                                        coupling, static_cast<RailVehicleController::CouplerEnd>(
                                                                          static_cast<int64_t>(p_parameter)));
@@ -778,9 +729,8 @@ namespace godot {
             // the acceleration wanted reached, or the controllers at their full power
             // (driverhints.cpp:577-585)
             case TRACTIVE_FORCE_INCREASE: {
-                Object *speed = p_situation->get("speed");
-                const double acceleration_desired =
-                        speed != nullptr ? static_cast<double>(speed->get("acceleration_desired")) : 0.0;
+                const Ref<MaszynaDriverSpeedCore> speed = p_situation.get_speed();
+                const double acceleration_desired = speed.is_valid() ? speed->get_acceleration_desired() : 0.0;
                 const Ref<MaszynaMoverRailVehicleMasterController> master = master_of(controlling);
                 const Ref<MaszynaMoverEngineConfiguration> configuration = engine_configuration(engine_of(controlling));
                 const MaszynaMoverEngineConfiguration::EimControlType eim_control =
@@ -801,7 +751,7 @@ namespace godot {
             }
             case BUFFERS_COMPRESS:
                 return Math::abs(tractive_force(controlling)) > PRESSED_BUFFERS_FORCE ||
-                       (static_cast<int64_t>(p_situation->get("order")) & ORDER_DISCONNECT) == 0;
+                       (p_situation.get_order() & ORDER_DISCONNECT) == 0;
             case BRAKING_FORCE_DECREASE:
                 return Math::abs(braking_force(controlling)) <= p_parameter;
             case BRAKING_FORCE_INCREASE: {
@@ -855,7 +805,7 @@ namespace godot {
             case LIGHTS_OFF: {
                 // MaszynaDriverLights.shows()
                 ERR_FAIL_NULL_V(state, true);
-                const int64_t direction = state->get("direction");
+                const int64_t direction = state->get_direction();
                 MaszynaDriverLightsCore::Pattern pattern = MaszynaDriverLightsCore::PATTERN_OFF;
                 if (hint == HEADCODE_PC1) {
                     pattern = MaszynaDriverLightsCore::PATTERN_PC1;
@@ -872,5 +822,679 @@ namespace godot {
                 // a hint no driver cues has nothing to wait for
                 return true;
         }
+    }
+    /// What a hint's cue does and takes away (MaszynaDriverHints' SWITCHES, BUTTONS, PANTOGRAPH_VALVES,
+    /// COMMANDS, MOTOR_BLOWERS, GROUPS, OPPOSITES, PRECEDING, UNKEPT, DOOR_OPERATIONS), by hint
+    struct HintTable {
+            /// The vehicle of the trainset a command's device belongs to (MaszynaDriverHints.Device)
+            enum Device {
+                DEVICE_OCCUPIED,
+                DEVICE_CONTROLLING,
+                DEVICE_PANTOGRAPH_UNIT,
+            };
+            /// A command's value: none, or a switch's position
+            enum Value {
+                VALUE_NONE,
+                VALUE_FALSE,
+                VALUE_TRUE,
+            };
+            struct Switch {
+                    StringName control;
+                    bool position = false;
+            };
+            struct Valve {
+                    bool valid = false;
+                    RailVehicleEnginePowerSource::PantographSelector pantograph =
+                            RailVehicleEnginePowerSource::PANTOGRAPH_FIRST;
+                    RailVehicleEnginePowerSource::ValveOperation operation =
+                            RailVehicleEnginePowerSource::VALVE_OPERATION_ENABLE;
+            };
+            struct Command {
+                    Device device = DEVICE_OCCUPIED;
+                    StringName command;
+                    Value value = VALUE_NONE;
+            };
+            struct Blowers {
+                    StringName on;
+                    StringName switch_off;
+            };
+            Switch switches[MaszynaDriverHintsCore::HINT_MAX];
+            StringName buttons[MaszynaDriverHintsCore::HINT_MAX];
+            Valve valves[MaszynaDriverHintsCore::HINT_MAX];
+            Command commands[MaszynaDriverHintsCore::HINT_MAX];
+            Blowers blowers[MaszynaDriverHintsCore::HINT_MAX];
+            /// GROUPS and OPPOSITES, in that order: the hints a hint's cue takes away
+            LocalVector<MaszynaDriverHintsCore::Hint> ruled_out[MaszynaDriverHintsCore::HINT_MAX];
+            LocalVector<MaszynaDriverHintsCore::Hint> preceding[MaszynaDriverHintsCore::HINT_MAX];
+            bool unkept[MaszynaDriverHintsCore::HINT_MAX] = {};
+            bool door_operations[MaszynaDriverHintsCore::HINT_MAX] = {};
+    };
+
+    static const HintTable &hint_table() {
+        using H = MaszynaDriverHintsCore;
+        static const HintTable table = [] {
+            HintTable t;
+            const auto sw = [&t](const H::Hint p_hint, const char *p_control, const bool p_position) {
+                t.switches[p_hint] = {p_control, p_position};
+            };
+            sw(H::BATTERY_ON, "battery_sw", true);
+            sw(H::BATTERY_OFF, "battery_sw", false);
+            sw(H::CAB_ACTIVATION, "cabactivation_sw", true);
+            sw(H::RADIO_ON, "radio_sw", true);
+            sw(H::RADIO_OFF, "radio_sw", false);
+            sw(H::OIL_PUMP_ON, "oilpump_sw", true);
+            sw(H::OIL_PUMP_OFF, "oilpump_sw", false);
+            sw(H::FUEL_PUMP_ON, "fuelpump_sw", true);
+            sw(H::FUEL_PUMP_OFF, "fuelpump_sw", false);
+            sw(H::CONVERTER_ON, "converter_sw", true);
+            sw(H::CONVERTER_OFF, "converter_sw", false);
+            sw(H::COMPRESSOR_ON, "compressor_sw", true);
+            sw(H::COMPRESSOR_OFF, "compressor_sw", false);
+            t.buttons[H::PRIMARY_CONVERTER_OVERLOAD_RESET] = "converterfuse_bt";
+            t.buttons[H::TRACTION_MOTOR_OVERLOAD_RESET] = "fuse_bt";
+            const auto valve = [&t](const H::Hint p_hint,
+                                    const RailVehicleEnginePowerSource::PantographSelector p_pantograph,
+                                    const RailVehicleEnginePowerSource::ValveOperation p_operation) {
+                t.valves[p_hint] = {true, p_pantograph, p_operation};
+            };
+            valve(H::FRONT_PANTOGRAPH_VALVE_ON, RailVehicleEnginePowerSource::PANTOGRAPH_FIRST,
+                  RailVehicleEnginePowerSource::VALVE_OPERATION_ENABLE);
+            valve(H::FRONT_PANTOGRAPH_VALVE_OFF, RailVehicleEnginePowerSource::PANTOGRAPH_FIRST,
+                  RailVehicleEnginePowerSource::VALVE_OPERATION_DISABLE);
+            valve(H::REAR_PANTOGRAPH_VALVE_ON, RailVehicleEnginePowerSource::PANTOGRAPH_SECOND,
+                  RailVehicleEnginePowerSource::VALVE_OPERATION_ENABLE);
+            valve(H::REAR_PANTOGRAPH_VALVE_OFF, RailVehicleEnginePowerSource::PANTOGRAPH_SECOND,
+                  RailVehicleEnginePowerSource::VALVE_OPERATION_DISABLE);
+            const auto command = [&t](const H::Hint p_hint, const HintTable::Device p_device, const char *p_command,
+                                      const HintTable::Value p_value) {
+                t.commands[p_hint] = {p_device, p_command, p_value};
+            };
+            using D = HintTable::Device;
+            using V = HintTable::Value;
+            command(H::PANTOGRAPH_AIR_SOURCE_SET_MAIN, D::DEVICE_PANTOGRAPH_UNIT, "pantograph_compressor_valve",
+                    V::VALUE_FALSE);
+            command(H::PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY, D::DEVICE_PANTOGRAPH_UNIT, "pantograph_compressor_valve",
+                    V::VALUE_TRUE);
+            command(H::PANTOGRAPH_COMPRESSOR_ON, D::DEVICE_PANTOGRAPH_UNIT, "pantograph_compressor", V::VALUE_TRUE);
+            command(H::PANTOGRAPH_COMPRESSOR_OFF, D::DEVICE_PANTOGRAPH_UNIT, "pantograph_compressor", V::VALUE_FALSE);
+            command(H::PANTOGRAPHS_VALVE_ON, D::DEVICE_PANTOGRAPH_UNIT, "pantographs_valve", V::VALUE_TRUE);
+            command(H::WATER_PUMP_ON, D::DEVICE_CONTROLLING, "water_pump", V::VALUE_TRUE);
+            command(H::WATER_PUMP_OFF, D::DEVICE_CONTROLLING, "water_pump", V::VALUE_FALSE);
+            command(H::WATER_PUMP_BREAKER_ON, D::DEVICE_CONTROLLING, "water_pump_breaker", V::VALUE_TRUE);
+            command(H::WATER_PUMP_BREAKER_OFF, D::DEVICE_CONTROLLING, "water_pump_breaker", V::VALUE_FALSE);
+            command(H::WATER_HEATER_ON, D::DEVICE_CONTROLLING, "water_heater", V::VALUE_TRUE);
+            command(H::WATER_HEATER_OFF, D::DEVICE_CONTROLLING, "water_heater", V::VALUE_FALSE);
+            command(H::WATER_HEATER_BREAKER_ON, D::DEVICE_CONTROLLING, "water_heater_breaker", V::VALUE_TRUE);
+            command(H::WATER_HEATER_BREAKER_OFF, D::DEVICE_CONTROLLING, "water_heater_breaker", V::VALUE_FALSE);
+            command(H::WATER_CIRCUITS_LINK_ON, D::DEVICE_CONTROLLING, "water_circuits_link", V::VALUE_TRUE);
+            command(H::WATER_CIRCUITS_LINK_OFF, D::DEVICE_CONTROLLING, "water_circuits_link", V::VALUE_FALSE);
+            command(H::SPRING_BRAKE_ON, D::DEVICE_OCCUPIED, "set_spring_brake_active", V::VALUE_TRUE);
+            command(H::CONSIST_HEATING_ON, D::DEVICE_OCCUPIED, "heating", V::VALUE_TRUE);
+            command(H::CONSIST_HEATING_OFF, D::DEVICE_OCCUPIED, "heating", V::VALUE_FALSE);
+            command(H::CONSIST_DOOR_LOCKS_ON, D::DEVICE_OCCUPIED, "doors_lock", V::VALUE_TRUE);
+            command(H::DEPARTURE_SIGNAL_ON, D::DEVICE_OCCUPIED, "doors_departure_signal", V::VALUE_TRUE);
+            command(H::DEPARTURE_SIGNAL_OFF, D::DEVICE_OCCUPIED, "doors_departure_signal", V::VALUE_FALSE);
+            command(H::CAB_DEACTIVATION, D::DEVICE_OCCUPIED, "cab_activation", V::VALUE_FALSE);
+            // the relay is the engine's, not the occupied cab's (MaszynaDriverHints.COMMANDS)
+            command(H::MAIN_CIRCUIT_GROUND_RESET, D::DEVICE_CONTROLLING, "ground_relay_reset", V::VALUE_NONE);
+            command(H::SPRING_BRAKE_OFF, D::DEVICE_OCCUPIED, "set_spring_brake_active", V::VALUE_FALSE);
+            command(H::SANDING_ON, D::DEVICE_CONTROLLING, "sand", V::VALUE_TRUE);
+            command(H::SANDING_OFF, D::DEVICE_CONTROLLING, "sand", V::VALUE_FALSE);
+            command(H::ANTISLIP, D::DEVICE_CONTROLLING, "antislip", V::VALUE_NONE);
+            command(H::DOOR_RIGHT_OPEN, D::DEVICE_OCCUPIED, "doors_right", V::VALUE_TRUE);
+            command(H::DOOR_RIGHT_CLOSE, D::DEVICE_OCCUPIED, "doors_right", V::VALUE_FALSE);
+            command(H::DOOR_LEFT_OPEN, D::DEVICE_OCCUPIED, "doors_left", V::VALUE_TRUE);
+            command(H::DOOR_LEFT_CLOSE, D::DEVICE_OCCUPIED, "doors_left", V::VALUE_FALSE);
+            command(H::DOOR_RIGHT_PERMIT_ON, D::DEVICE_OCCUPIED, "doors_right_permit", V::VALUE_TRUE);
+            command(H::DOOR_RIGHT_PERMIT_OFF, D::DEVICE_OCCUPIED, "doors_right_permit", V::VALUE_FALSE);
+            command(H::DOOR_LEFT_PERMIT_ON, D::DEVICE_OCCUPIED, "doors_left_permit", V::VALUE_TRUE);
+            command(H::DOOR_LEFT_PERMIT_OFF, D::DEVICE_OCCUPIED, "doors_left_permit", V::VALUE_FALSE);
+            t.door_operations[H::DOOR_RIGHT_OPEN] = true;
+            t.door_operations[H::DOOR_RIGHT_CLOSE] = true;
+            t.door_operations[H::DOOR_LEFT_OPEN] = true;
+            t.door_operations[H::DOOR_LEFT_CLOSE] = true;
+            t.blowers[H::FRONT_MOTOR_BLOWERS_ON] = {"motor_blowers_front", "motor_blowers_front_switch_off"};
+            t.blowers[H::REAR_MOTOR_BLOWERS_ON] = {"motor_blowers_rear", "motor_blowers_rear_switch_off"};
+            // GROUPS (remove_train_brake_hints(), remove_master_controller_hints(),
+            // remove_reverser_hints(), driverhints.cpp:46-76)
+            const std::initializer_list<H::Hint> train_brake = {
+                    H::TRAIN_BRAKE_SET_PIPE_UNLOCK, H::TRAIN_BRAKE_RELEASE,    H::TRAIN_BRAKE_APPLY,
+                    H::BRAKING_FORCE_DECREASE,      H::BRAKING_FORCE_INCREASE, H::BRAKING_FORCE_SET_ZERO,
+                    H::BRAKING_FORCE_LAP,
+            };
+            const std::initializer_list<H::Hint> master_controller = {
+                    H::MASTER_CONTROLLER_SET_IDLE,
+                    H::MASTER_CONTROLLER_SET_SERIES_MODE,
+                    H::MASTER_CONTROLLER_SET_ZERO_SPEED,
+                    H::MASTER_CONTROLLER_SET_REVERSER_UNLOCK,
+                    H::TRACTIVE_FORCE_DECREASE,
+                    H::TRACTIVE_FORCE_INCREASE,
+                    H::BUFFERS_COMPRESS,
+            };
+            const std::initializer_list<H::Hint> reverser = {
+                    H::DIRECTION_FORWARD, H::DIRECTION_BACKWARD, H::DIRECTION_OTHER, H::DIRECTION_NONE};
+            const auto add = [&t](const H::Hint p_hint, const std::initializer_list<H::Hint> p_hints) {
+                for (const H::Hint hint: p_hints) {
+                    t.ruled_out[p_hint].push_back(hint);
+                }
+            };
+            for (const H::Hint hint:
+                 {H::MASTER_CONTROLLER_SET_IDLE, H::MASTER_CONTROLLER_SET_SERIES_MODE,
+                  H::MASTER_CONTROLLER_SET_ZERO_SPEED, H::MASTER_CONTROLLER_SET_REVERSER_UNLOCK,
+                  H::SECOND_CONTROLLER_SET_ZERO, H::TRACTIVE_FORCE_DECREASE, H::TRACTIVE_FORCE_INCREASE,
+                  H::BUFFERS_COMPRESS}) {
+                add(hint, master_controller);
+            }
+            for (const H::Hint hint: train_brake) {
+                add(hint, train_brake);
+            }
+            for (const H::Hint hint: reverser) {
+                add(hint, reverser);
+            }
+            // OPPOSITES - quirk kept: the auxiliary air source takes away the pantograph
+            // compressor's hint, not the main air source's (driverhints.cpp:229)
+            add(H::BATTERY_ON, {H::BATTERY_OFF});
+            add(H::BATTERY_OFF, {H::BATTERY_ON});
+            add(H::CAB_ACTIVATION, {H::CAB_DEACTIVATION, H::CAB_DEACTIVATION_OTHER_END});
+            add(H::CAB_DEACTIVATION, {H::CAB_ACTIVATION, H::CAB_DEACTIVATION_OTHER_END});
+            add(H::CAB_DEACTIVATION_OTHER_END, {H::CAB_ACTIVATION, H::CAB_DEACTIVATION});
+            add(H::RADIO_ON, {H::RADIO_OFF});
+            add(H::RADIO_OFF, {H::RADIO_ON});
+            add(H::OIL_PUMP_ON, {H::OIL_PUMP_OFF});
+            add(H::OIL_PUMP_OFF, {H::OIL_PUMP_ON});
+            add(H::FUEL_PUMP_ON, {H::FUEL_PUMP_OFF});
+            add(H::FUEL_PUMP_OFF, {H::FUEL_PUMP_ON});
+            add(H::PANTOGRAPH_AIR_SOURCE_SET_MAIN, {H::PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY});
+            add(H::PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY, {H::PANTOGRAPH_COMPRESSOR_ON});
+            add(H::PANTOGRAPH_COMPRESSOR_ON, {H::PANTOGRAPH_COMPRESSOR_OFF});
+            add(H::PANTOGRAPH_COMPRESSOR_OFF, {H::PANTOGRAPH_COMPRESSOR_ON});
+            add(H::PANTOGRAPHS_VALVE_ON, {H::PANTOGRAPHS_VALVE_OFF});
+            add(H::FRONT_PANTOGRAPH_VALVE_ON, {H::FRONT_PANTOGRAPH_VALVE_OFF});
+            add(H::FRONT_PANTOGRAPH_VALVE_OFF, {H::FRONT_PANTOGRAPH_VALVE_ON});
+            add(H::REAR_PANTOGRAPH_VALVE_ON, {H::REAR_PANTOGRAPH_VALVE_OFF});
+            add(H::REAR_PANTOGRAPH_VALVE_OFF, {H::REAR_PANTOGRAPH_VALVE_ON});
+            add(H::CONVERTER_ON, {H::CONVERTER_OFF});
+            add(H::CONVERTER_OFF, {H::CONVERTER_ON});
+            add(H::LINE_BREAKER_CLOSE, {H::LINE_BREAKER_OPEN});
+            add(H::LINE_BREAKER_OPEN, {H::LINE_BREAKER_CLOSE});
+            add(H::COMPRESSOR_ON, {H::COMPRESSOR_OFF});
+            add(H::COMPRESSOR_OFF, {H::COMPRESSOR_ON});
+            add(H::FRONT_MOTOR_BLOWERS_ON, {H::FRONT_MOTOR_BLOWERS_OFF});
+            add(H::REAR_MOTOR_BLOWERS_ON, {H::REAR_MOTOR_BLOWERS_OFF});
+            add(H::SPRING_BRAKE_ON, {H::SPRING_BRAKE_OFF});
+            add(H::SPRING_BRAKE_OFF, {H::SPRING_BRAKE_ON});
+            add(H::MANUAL_BRAKE_ON, {H::MANUAL_BRAKE_OFF});
+            add(H::MANUAL_BRAKE_OFF, {H::MANUAL_BRAKE_ON});
+            add(H::WATER_PUMP_ON, {H::WATER_PUMP_OFF});
+            add(H::WATER_PUMP_OFF, {H::WATER_PUMP_ON});
+            add(H::WATER_PUMP_BREAKER_ON, {H::WATER_PUMP_BREAKER_OFF});
+            add(H::WATER_PUMP_BREAKER_OFF, {H::WATER_PUMP_BREAKER_ON});
+            add(H::WATER_HEATER_ON, {H::WATER_HEATER_OFF});
+            add(H::WATER_HEATER_OFF, {H::WATER_HEATER_ON});
+            add(H::WATER_HEATER_BREAKER_ON, {H::WATER_HEATER_BREAKER_OFF});
+            add(H::WATER_HEATER_BREAKER_OFF, {H::WATER_HEATER_BREAKER_ON});
+            add(H::WATER_CIRCUITS_LINK_ON, {H::WATER_CIRCUITS_LINK_OFF});
+            add(H::WATER_CIRCUITS_LINK_OFF, {H::WATER_CIRCUITS_LINK_ON});
+            // the tractive force taken up clears what braked it (driverhints.cpp:571-576)
+            add(H::TRACTIVE_FORCE_INCREASE, {H::BRAKING_FORCE_INCREASE, H::INDEPENDENT_BRAKE_APPLY});
+            add(H::INDEPENDENT_BRAKE_APPLY, {H::INDEPENDENT_BRAKE_RELEASE});
+            add(H::INDEPENDENT_BRAKE_RELEASE, {H::INDEPENDENT_BRAKE_APPLY});
+            add(H::SANDING_ON, {H::SANDING_OFF});
+            add(H::SANDING_OFF, {H::SANDING_ON});
+            add(H::HORN_ON, {H::HORN_OFF});
+            add(H::DEPARTURE_SIGNAL_ON, {H::DEPARTURE_SIGNAL_OFF});
+            add(H::DEPARTURE_SIGNAL_OFF, {H::DEPARTURE_SIGNAL_ON});
+            add(H::DOOR_RIGHT_OPEN, {H::DOOR_RIGHT_CLOSE});
+            add(H::DOOR_RIGHT_CLOSE, {H::DOOR_RIGHT_OPEN});
+            add(H::DOOR_LEFT_OPEN, {H::DOOR_LEFT_CLOSE});
+            add(H::DOOR_LEFT_CLOSE, {H::DOOR_LEFT_OPEN});
+            add(H::DOOR_RIGHT_PERMIT_ON, {H::DOOR_RIGHT_PERMIT_OFF});
+            add(H::DOOR_RIGHT_PERMIT_OFF, {H::DOOR_RIGHT_PERMIT_ON});
+            add(H::DOOR_LEFT_PERMIT_ON, {H::DOOR_LEFT_PERMIT_OFF});
+            add(H::DOOR_LEFT_PERMIT_OFF, {H::DOOR_LEFT_PERMIT_ON});
+            add(H::CONSIST_LIGHTS_ON, {H::CONSIST_LIGHTS_OFF});
+            add(H::CONSIST_LIGHTS_OFF, {H::CONSIST_LIGHTS_ON});
+            add(H::CONSIST_HEATING_ON, {H::CONSIST_HEATING_OFF});
+            add(H::CONSIST_HEATING_OFF, {H::CONSIST_HEATING_ON});
+            add(H::HEADCODE_PC1, {H::HEADCODE_PC2, H::HEADCODE_TB1, H::LIGHTS_OFF});
+            add(H::HEADCODE_PC2, {H::HEADCODE_PC1, H::HEADCODE_TB1, H::LIGHTS_OFF});
+            add(H::HEADCODE_TB1, {H::HEADCODE_PC1, H::HEADCODE_PC2, H::HEADCODE_PC5, H::LIGHTS_OFF});
+            add(H::HEADCODE_PC5, {H::HEADCODE_TB1, H::LIGHTS_OFF});
+            add(H::LIGHTS_OFF, {H::HEADCODE_PC1, H::HEADCODE_PC2, H::HEADCODE_PC5, H::HEADCODE_TB1});
+            add(H::RELEASER_ON, {H::RELEASER_OFF});
+            add(H::RELEASER_OFF, {H::RELEASER_ON});
+            // PRECEDING: listed ahead of the hints that raise the pantographs
+            for (const H::Hint hint:
+                 {H::PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY, H::PANTOGRAPH_COMPRESSOR_ON,
+                  H::WAIT_PANTOGRAPH_PRESSURE_TOO_LOW}) {
+                for (const H::Hint raising:
+                     {H::PANTOGRAPHS_VALVE_ON, H::FRONT_PANTOGRAPH_VALVE_ON, H::REAR_PANTOGRAPH_VALVE_ON}) {
+                    t.preceding[hint].push_back(raising);
+                }
+            }
+            t.unkept[H::BRAKING_FORCE_LAP] = true;
+            t.unkept[H::HORN_OFF] = true;
+            return t;
+        }();
+        return table;
+    }
+
+    /// The cab controls cue() operates (MaszynaDriverHints' constants)
+    struct HintControls {
+            StringName line_breaker_close = "main_on_bt";
+            StringName line_breaker_open = "main_off_bt";
+            StringName reverser = "dirkey";
+            StringName security_reset = "security_reset_bt";
+            StringName cabsignal_reset = "shp_reset_bt";
+            StringName releaser = "releaser_bt";
+            StringName toggle = "toggle";
+            StringName hold = "hold";
+            StringName release = "release";
+            StringName increase = "increase";
+            StringName decrease = "decrease";
+            StringName pantograph_valve_operate = "pantograph_valve_operate";
+            StringName horn_low = "horn_low";
+            StringName horn_high = "horn_high";
+            StringName compartment_lights = "compartment_lights";
+            StringName compartment_lights_switch_off = "compartment_lights_switch_off";
+            StringName manual_brake_increase = "manual_brake_increase";
+            StringName manual_brake_decrease = "manual_brake_decrease";
+    };
+
+    static const HintControls &hint_controls() {
+        static const HintControls controls;
+        return controls;
+    }
+
+    static bool contains(const LocalVector<MaszynaDriverHintsCore::Hint> &p_hints, const int64_t p_hint) {
+        for (const MaszynaDriverHintsCore::Hint hint: p_hints) {
+            if (hint == p_hint) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// MaszynaDriverHints.device(): the vehicle of the trainset a hint's device belongs to
+    static RID device_of(const MaszynaDriverSituation &p_situation, const HintTable::Device p_device) {
+        switch (p_device) {
+            case HintTable::DEVICE_CONTROLLING:
+                return p_situation.get_controlling();
+            case HintTable::DEVICE_PANTOGRAPH_UNIT:
+                return p_situation.get_trainset().is_valid() ? p_situation.get_trainset()->get_pantograph_unit()
+                                                             : RID();
+            default:
+                return p_situation.get_vehicle();
+        }
+    }
+
+    /// MaszynaDriverHints._main_switch_enabled(): the line breaker of the vehicle's engine closed
+    static bool main_switch_enabled(const RID &p_vehicle) {
+        const Ref<RailVehicleEngine> engine = engine_of(p_vehicle);
+        return engine.is_valid() && engine->get_main_switch_enabled();
+    }
+
+    static bool power24_available(const RID &p_vehicle) {
+        const Ref<RailVehiclePowerSupply> power_supply = power_supply_of(p_vehicle);
+        return power_supply.is_valid() && power_supply->get_power24_available();
+    }
+
+    bool MaszynaDriverHintsCore::cue_callable(
+            Object *p_situation, const int64_t p_hint, const double p_parameter, const Callable &p_action) {
+        auto *situation = Object::cast_to<MaszynaDriverSituation>(p_situation);
+        ERR_FAIL_NULL_V(situation, false);
+        ERR_FAIL_INDEX_V(p_hint, HINT_MAX, false);
+        if (p_action.is_valid()) {
+            return cue(*situation, static_cast<Hint>(p_hint), p_parameter, [&p_action]() { p_action.call(); });
+        }
+        return cue(*situation, static_cast<Hint>(p_hint), p_parameter);
+    }
+
+    void MaszynaDriverHintsCore::withdraw_hint(Object *p_situation, const int64_t p_hint) {
+        auto *situation = Object::cast_to<MaszynaDriverSituation>(p_situation);
+        ERR_FAIL_NULL(situation);
+        withdraw(*situation, static_cast<Hint>(p_hint));
+    }
+
+    void MaszynaDriverHintsCore::update_hints(Object *p_situation) {
+        auto *situation = Object::cast_to<MaszynaDriverSituation>(p_situation);
+        ERR_FAIL_NULL(situation);
+        update(*situation);
+    }
+
+    void MaszynaDriverHintsCore::withdraw(MaszynaDriverSituation &p_situation, const Hint p_hint) {
+        const Ref<MaszynaAIDriverStateCore> state = p_situation.get_state();
+        ERR_FAIL_COND(state.is_null());
+        LocalVector<MaszynaAIDriverStateCore::Queued> &hints = state->get_hint_list();
+        for (int64_t index = static_cast<int64_t>(hints.size()) - 1; index >= 0; --index) {
+            if (hints[index].hint == p_hint) {
+                hints.remove_at(index);
+            }
+        }
+    }
+
+    void MaszynaDriverHintsCore::update(MaszynaDriverSituation &p_situation) {
+        const Ref<MaszynaAIDriverStateCore> state = p_situation.get_state();
+        ERR_FAIL_COND(state.is_null());
+        LocalVector<MaszynaAIDriverStateCore::Queued> &hints = state->get_hint_list();
+        for (int64_t index = static_cast<int64_t>(hints.size()) - 1; index >= 0; --index) {
+            if (done(p_situation, static_cast<Hint>(hints[index].hint), hints[index].parameter)) {
+                hints.remove_at(index);
+            }
+        }
+    }
+
+    bool MaszynaDriverHintsCore::cue(
+            MaszynaDriverSituation &p_situation, const Hint p_hint, double p_parameter,
+            const MaszynaDriverHintAction &p_action) {
+        ERR_FAIL_INDEX_V(p_hint, HINT_MAX, false);
+        const HintTable &table = hint_table();
+        const HintControls &controls = hint_controls();
+        const RID vehicle = p_situation.get_vehicle();
+        const RID cabin = p_situation.get_cabin();
+        const RID controlling = p_situation.get_controlling();
+        bool acting = driver_common::control_active(vehicle);
+        if (table.door_operations[p_hint]) {
+            const Ref<RailVehicleDoors> doors = doors_of(vehicle);
+            acting = acting || (doors.is_valid() && doors->get_open_method() == RailVehicleDoors::CONTROLS_CONDUCTOR);
+        }
+        if (acting && p_action) {
+            p_action();
+        } else if (acting) {
+            // the device where the step wants it - the hint's own check, but for the checks that
+            // look past the device: a pantograph to raise wanted whatever the speed, the oil pump
+            // whatever the engine, the sand whatever the wheels, the battery whatever feeds the low
+            // voltage
+            bool is_done = done(p_situation, p_hint, table.valves[p_hint].valid ? 0.0 : p_parameter);
+            switch (p_hint) {
+                case BATTERY_OFF: {
+                    const Ref<RailVehiclePowerSupply> power_supply = power_supply_of(vehicle);
+                    is_done = power_supply.is_null() || !power_supply->get_battery_enabled();
+                    break;
+                }
+                case OIL_PUMP_ON: {
+                    // a pump that starts on its own takes no switching (start_type != manual,
+                    // driverhints.cpp:171)
+                    const Ref<RailVehicleDieselEngine> diesel = diesel_of(vehicle);
+                    is_done = diesel.is_null() ||
+                              diesel->get_oil_pump_start_mode() != RailVehicleController::START_MODE_MANUAL ||
+                              diesel->get_oil_pump_enabled();
+                    break;
+                }
+                case SANDING_ON: {
+                    const Ref<RailVehicleSwitches> switches = switches_of(controlling);
+                    is_done = switches.is_null() || switches->get_sand_active();
+                    break;
+                }
+                case WATER_PUMP_ON: {
+                    const Ref<RailVehicleDieselEngine> diesel = diesel_of(controlling);
+                    is_done = diesel.is_null() || diesel->get_water_pump_enabled();
+                    break;
+                }
+                case WATER_CIRCUITS_LINK_ON:
+                case WATER_CIRCUITS_LINK_OFF: {
+                    const Ref<RailVehicleDieselEngine> diesel = diesel_of(controlling);
+                    is_done =
+                            diesel.is_null() || diesel->get_water_circuits_link() == (p_hint == WATER_CIRCUITS_LINK_ON);
+                    break;
+                }
+                case CONSIST_LIGHTS_ON:
+                case CONSIST_LIGHTS_OFF: {
+                    const Ref<RailVehicleController> controller = controller_of<RailVehicleController>(vehicle);
+                    ERR_FAIL_COND_V(controller.is_null(), false);
+                    is_done = controller->get_compartment_lights_enabled() == (p_hint == CONSIST_LIGHTS_ON);
+                    break;
+                }
+                case DEPARTURE_SIGNAL_ON: {
+                    const Ref<RailVehicleDoors> doors = doors_of(vehicle);
+                    is_done = doors.is_null() || doors->get_departure_signal();
+                    break;
+                }
+                default:
+                    break;
+            }
+            const HintTable::Switch &switch_of = table.switches[p_hint];
+            const HintTable::Command &command_of = table.commands[p_hint];
+            if (!is_done && !switch_of.control.is_empty()) {
+                // a cab activated only with the low voltage on (driverhints.cpp:107)
+                if (p_hint != CAB_ACTIVATION || power24_available(vehicle)) {
+                    driver_common::act(cabin, switch_of.control, controls.toggle, switch_of.position);
+                }
+            } else if (!is_done && !table.buttons[p_hint].is_empty()) {
+                driver_common::act(cabin, table.buttons[p_hint], controls.hold);
+                driver_common::act(cabin, table.buttons[p_hint], controls.release);
+            } else if (!is_done && table.valves[p_hint].valid) {
+                driver_common::send(
+                        device_of(p_situation, HintTable::DEVICE_PANTOGRAPH_UNIT), controls.pantograph_valve_operate,
+                        table.valves[p_hint].pantograph, table.valves[p_hint].operation);
+            } else if (!is_done && !command_of.command.is_empty()) {
+                const Variant value = command_of.value == HintTable::VALUE_NONE
+                                              ? Variant()
+                                              : Variant(command_of.value == HintTable::VALUE_TRUE);
+                driver_common::send(device_of(p_situation, command_of.device), command_of.command, value);
+            }
+            switch (p_hint) {
+                case FRONT_MOTOR_BLOWERS_ON:
+                case REAR_MOTOR_BLOWERS_ON:
+                    if (!is_done) {
+                        driver_common::send(vehicle, table.blowers[p_hint].switch_off, false);
+                        driver_common::send(vehicle, table.blowers[p_hint].on, true);
+                    }
+                    break;
+                // the hand brake's wheel turned all the way (IncManualBrakeLevel(ManualBrakePosNo),
+                // driverhints.cpp:466-487)
+                case MANUAL_BRAKE_ON:
+                case MANUAL_BRAKE_OFF:
+                    if (!is_done) {
+                        for (int turn = 0; turn < MANUAL_BRAKE_POSITIONS; ++turn) {
+                            driver_common::send(
+                                    vehicle, p_hint == MANUAL_BRAKE_ON ? controls.manual_brake_increase
+                                                                       : controls.manual_brake_decrease);
+                        }
+                    }
+                    break;
+                // the switch and its "off" switch (driverhints.cpp:1148-1173)
+                case CONSIST_LIGHTS_ON:
+                case CONSIST_LIGHTS_OFF:
+                    if (!is_done) {
+                        const bool on = p_hint == CONSIST_LIGHTS_ON;
+                        driver_common::send(vehicle, controls.compartment_lights, on);
+                        driver_common::send(vehicle, controls.compartment_lights_switch_off, !on);
+                    }
+                    break;
+                // the horns of WarningSignal's bits (driverhints.cpp:993-1004)
+                case HORN_ON:
+                    driver_common::send(
+                            vehicle, controls.horn_low, (static_cast<int64_t>(p_parameter) & HORN_LOW) != 0);
+                    driver_common::send(
+                            vehicle, controls.horn_high, (static_cast<int64_t>(p_parameter) & HORN_HIGH) != 0);
+                    break;
+                case HORN_OFF:
+                    driver_common::send(vehicle, controls.horn_low, false);
+                    driver_common::send(vehicle, controls.horn_high, false);
+                    break;
+                // main_on_bt held down on one update and let go on the next (MaszynaDriverHints.cue())
+                case LINE_BREAKER_CLOSE: {
+                    CabinSystem *cabins = CabinSystem::get_instance();
+                    ERR_FAIL_NULL_V(cabins, false);
+                    if (cabins->get_control(cabin, controls.line_breaker_close).booleanize()) {
+                        driver_common::act(cabin, controls.line_breaker_close, controls.release);
+                    } else if (!main_switch_enabled(vehicle)) {
+                        driver_common::act(cabin, controls.line_breaker_close, controls.hold);
+                    }
+                    break;
+                }
+                case LINE_BREAKER_OPEN:
+                    if (main_switch_enabled(vehicle)) {
+                        driver_common::act(cabin, controls.line_breaker_open, controls.hold);
+                        driver_common::act(cabin, controls.line_breaker_open, controls.release);
+                    }
+                    break;
+                // the vigilance's button pressed while the system flashes (driverhints.cpp:1198-1218)
+                case SECURITY_SYSTEM_RESET: {
+                    const Ref<RailVehicleSecuritySystem> security = security_of(vehicle);
+                    if (security.is_valid() && security->get_blinking()) {
+                        driver_common::act(cabin, controls.security_reset, controls.hold);
+                        driver_common::act(cabin, controls.security_reset, controls.release);
+                    }
+                    break;
+                }
+                case SHP_SYSTEM_RESET:
+                    if (!is_done) {
+                        driver_common::act(cabin, controls.cabsignal_reset, controls.hold);
+                        driver_common::act(cabin, controls.cabsignal_reset, controls.release);
+                    }
+                    break;
+                case TRAIN_BRAKE_APPLY:
+                    ERR_FAIL_COND_V(p_situation.get_braking().is_null(), false);
+                    p_situation.get_braking()->apply_train_brake();
+                    break;
+                case INDEPENDENT_BRAKE_RELEASE:
+                    ERR_FAIL_COND_V(p_situation.get_braking().is_null(), false);
+                    p_situation.get_braking()->release_local_brake(vehicle, cabin);
+                    break;
+                case RELEASER_ON:
+                    driver_common::act(cabin, controls.releaser, controls.hold);
+                    break;
+                case RELEASER_OFF:
+                    driver_common::act(cabin, controls.releaser, controls.release);
+                    break;
+                case MASTER_CONTROLLER_SET_ZERO_SPEED:
+                    if (p_situation.get_traction().is_valid()) {
+                        p_situation.get_traction()->zero(p_situation);
+                    }
+                    break;
+                case MASTER_CONTROLLER_SET_SERIES_MODE:
+                    if (p_situation.get_traction().is_valid()) {
+                        p_situation.get_traction()->set_series_mode(p_situation);
+                    }
+                    break;
+                // a diesel's master controller up to its first position with the clutch in
+                // (RList[].Mn), so that it does not stall - SN61's idle (driverhints.cpp:489-501)
+                case MASTER_CONTROLLER_SET_IDLE: {
+                    const Ref<MaszynaMoverDieselConfiguration> configuration =
+                            diesel_configuration(engine_of(controlling));
+                    const int64_t positions =
+                            configuration.is_valid() ? configuration->get_throttle_table_positions().size() : 0;
+                    while (driver_common::main_position(controlling) < positions &&
+                           clutch_out(configuration, driver_common::main_position(controlling)) &&
+                           driver_common::step_main(cabin, controlling, 1)) {}
+                    break;
+                }
+                // the master controller down until the reverser may move (driverhints.cpp:534-547)
+                case MASTER_CONTROLLER_SET_REVERSER_UNLOCK: {
+                    const Ref<MaszynaMoverRailVehicleMasterController> master = master_of(controlling);
+                    while (master.is_valid() &&
+                           master->get_main_position() > master->get_direction_change_max_position() &&
+                           driver_common::step_main(cabin, controlling, -1)) {}
+                    break;
+                }
+                // the reverser, relative to the cab, stepped to where it is wanted
+                // (OrderDirectionChange(), ZeroDirection(), Driver.cpp:5756-5791); a step the vehicle
+                // refuses ends the stepping
+                case DIRECTION_FORWARD:
+                case DIRECTION_BACKWARD:
+                case DIRECTION_OTHER:
+                case DIRECTION_NONE: {
+                    const int64_t cab = active_cab(vehicle);
+                    int64_t wanted = 0;
+                    if (p_hint == DIRECTION_FORWARD) {
+                        wanted = cab;
+                    } else if (p_hint == DIRECTION_BACKWARD) {
+                        wanted = -cab;
+                    } else if (p_hint == DIRECTION_OTHER) {
+                        ERR_FAIL_COND_V(p_situation.get_state().is_null(), false);
+                        wanted = p_situation.get_state()->get_direction_order() * cab;
+                    }
+                    const Ref<VehicleController> controller = controller_of<VehicleController>(vehicle);
+                    ERR_FAIL_COND_V(controller.is_null(), false);
+                    int64_t current = controller->get_direction();
+                    while (current != wanted) {
+                        driver_common::act(
+                                cabin, controls.reverser, wanted > current ? controls.increase : controls.decrease);
+                        const int64_t stepped = controller->get_direction();
+                        if (stepped == current) {
+                            break;
+                        }
+                        current = stepped;
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+        const Ref<MaszynaAIDriverStateCore> state = p_situation.get_state();
+        ERR_FAIL_COND_V(state.is_null(), false);
+        LocalVector<MaszynaAIDriverStateCore::Queued> &hints = state->get_hint_list();
+        // the hint's own parameter, where the original works it out (driverhints.cpp:557-561, 834,
+        // 851-855, 897, 546) - the forces read only for the hints that take them
+        switch (p_hint) {
+            // the horn's hint keeps no parameter of its own (driverhints.cpp:998)
+            case HORN_ON:
+                p_parameter = 0.0;
+                break;
+            // quirk kept: min(0, ...) makes the force to reach 0 - the hint stays until no force is left
+            case TRACTIVE_FORCE_DECREASE: {
+                const double force = Math::abs(tractive_force(controlling));
+                p_parameter = MIN(0.0, MAX(force * DECREASE_SHARE, force - DECREASE_MIN));
+                break;
+            }
+            case BRAKING_FORCE_DECREASE: {
+                const double force = Math::abs(braking_force(controlling));
+                p_parameter = MIN(0.0, DECREASE_SHARE * force);
+                break;
+            }
+            case BRAKING_FORCE_INCREASE: {
+                const double force = Math::abs(braking_force(controlling));
+                p_parameter = MAX(0.0, MAX(force * BRAKING_INCREASE_SHARE, force + BRAKING_INCREASE_MIN));
+                break;
+            }
+            case INDEPENDENT_BRAKE_APPLY: {
+                const Ref<MaszynaMoverEngineConfiguration> configuration = engine_configuration(engine_of(vehicle));
+                p_parameter =
+                        (LOCAL_BRAKE_POSITIONS -
+                         (configuration.is_valid() && configuration->get_cntrl_eim_control_emergency() ? 1.0 : 0.0)) /
+                        LOCAL_BRAKE_POSITIONS;
+                break;
+            }
+            case MASTER_CONTROLLER_SET_REVERSER_UNLOCK: {
+                const Ref<MaszynaMoverRailVehicleMasterController> master = master_of(controlling);
+                p_parameter = master.is_valid() ? master->get_direction_change_max_position() : 0.0;
+                break;
+            }
+            default:
+                break;
+        }
+        const bool unkept = table.unkept[p_hint];
+        if (!unkept && done(p_situation, p_hint, p_parameter)) {
+            return true;
+        }
+        // the list keeps the order the steps came in, which is the order a player follows it: a hint
+        // rules out the others of its group, not itself (MaszynaDriverHints.cue())
+        const LocalVector<Hint> &ruled_out = table.ruled_out[p_hint];
+        for (int64_t index = static_cast<int64_t>(hints.size()) - 1; index >= 0; --index) {
+            if (hints[index].hint != p_hint && contains(ruled_out, hints[index].hint)) {
+                hints.remove_at(index);
+            }
+        }
+        if (unkept) {
+            return true;
+        }
+        for (MaszynaAIDriverStateCore::Queued &queued: hints) {
+            if (queued.hint == p_hint) {
+                queued.parameter = p_parameter;
+                return false;
+            }
+        }
+        const LocalVector<Hint> &preceded = table.preceding[p_hint];
+        for (uint32_t index = 0; index < hints.size(); ++index) {
+            if (contains(preceded, hints[index].hint)) {
+                hints.insert(index, {p_hint, p_parameter});
+                return false;
+            }
+        }
+        hints.push_back({p_hint, p_parameter});
+        return false;
     }
 } // namespace godot

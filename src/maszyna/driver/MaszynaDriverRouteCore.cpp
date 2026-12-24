@@ -1,3 +1,4 @@
+#include "MaszynaDriverBrakingCore.hpp"
 #include "MaszynaDriverRouteCore.hpp"
 #include "MaszynaDriverTrainsetCore.hpp"
 #include "driver/DriverCommand.hpp"
@@ -137,7 +138,8 @@ namespace godot {
         ERR_FAIL_NULL(events);
         ERR_FAIL_COND(p_trainset.is_null());
         ERR_FAIL_NULL(p_timetable);
-        ERR_FAIL_NULL(p_braking);
+        const auto *braking = Object::cast_to<MaszynaDriverBrakingCore>(p_braking);
+        ERR_FAIL_NULL(braking);
         commands.clear();
         stop_orders.clear();
         announcements.clear();
@@ -161,12 +163,12 @@ namespace godot {
                 rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(p_vehicle));
         const bool is_cargo = trainset_type == RailVehicleServer::TRAINSET_TYPE_CARGO;
         cargo = is_cargo;
-        // the timetable and the braking are GDScript (MaszynaDriverTimetable, MaszynaDriverBraking),
-        // unknown at build time: read and called by name.
+        // the timetable is GDScript (MaszynaDriverTimetable), unknown at build time: read and called
+        // by name.
         // moveLate: late on leaving the last station (UpdateDelayFlag(), Driver.cpp:5683-5692)
         _determine_distances(
                 p_vehicle, p_order, p_speed, p_trainset, p_shunt_velocity, p_velocity_desired, p_coupling, is_cargo,
-                p_braking->get("acceleration_threshold"), static_cast<double>(p_timetable->get("latency")) < 0.0);
+                braking->get_acceleration_threshold(), static_cast<double>(p_timetable->get("latency")) < 0.0);
         reach = MAX(MIN_RANGE, Math::abs(p_speed) > MOVEMENT_SPEED ? MOVING_RANGE + brake_distance : STANDING_RANGE);
         const double front_along_before = front_along;
         // the next station's stop the whole trainset has left behind without going on from it there:
@@ -406,10 +408,9 @@ namespace godot {
                     wanted = ((velocity * velocity) - (p_speed * p_speed)) / (DECELERATION_FACTOR * distance);
                     if (p_speed < velocity || velocity == 0.0) {
                         // plenty of room to brake: keep the preferred acceleration, easing into braking
-                        const double easing = EASING_BRAKING_SHARE * brake_distance *
-                                              static_cast<double>(p_braking->call(
-                                                      "distance_multiplier", velocity, Math::abs(p_speed), p_trainset,
-                                                      static_cast<int64_t>(trainset_type)));
+                        const double easing =
+                                EASING_BRAKING_SHARE * brake_distance *
+                                braking->multiplier_of(velocity, Math::abs(p_speed), *p_trainset.ptr(), trainset_type);
                         if (easing > 0.0) {
                             // std::lerp gives its end exactly (Driver.cpp:919), a lerp may miss it by a
                             // rounding (FINDINGS.md 2026-09-29)

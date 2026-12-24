@@ -5,10 +5,23 @@
 #include "maszyna/cabin/MaszynaCabinLampIslands.hpp"
 #include "maszyna/cabin/MaszynaPythonScreenState.hpp"
 #include "maszyna/cabin/PythonScreenServer.hpp"
+#include "maszyna/driver/MaszynaAIDriverCore.hpp"
+#include "maszyna/driver/MaszynaAIDriverStateCore.hpp"
+#include "maszyna/driver/MaszynaDriverBrakingCore.hpp"
+#include "maszyna/driver/MaszynaDriverControlCarTractionCore.hpp"
+#include "maszyna/driver/MaszynaDriverDieselElectricTractionCore.hpp"
+#include "maszyna/driver/MaszynaDriverDieselTractionCore.hpp"
 #include "maszyna/driver/MaszynaDriverHintsCore.hpp"
+#include "maszyna/driver/MaszynaDriverInductionMotorTractionCore.hpp"
 #include "maszyna/driver/MaszynaDriverLightsCore.hpp"
+#include "maszyna/driver/MaszynaDriverPantographsCore.hpp"
 #include "maszyna/driver/MaszynaDriverRouteCore.hpp"
+#include "maszyna/driver/MaszynaDriverSeriesMotorTractionCore.hpp"
+#include "maszyna/driver/MaszynaDriverSituation.hpp"
+#include "maszyna/driver/MaszynaDriverSpeedCore.hpp"
+#include "maszyna/driver/MaszynaDriverTractionCore.hpp"
 #include "maszyna/driver/MaszynaDriverTrainsetCore.hpp"
+#include "maszyna/driver/MaszynaStationCore.hpp"
 #include "maszyna/e3d/MaszynaE3DLightFactory.hpp"
 #include "maszyna/e3d/MaszynaE3DModel.hpp"
 #include "maszyna/e3d/MaszynaE3DModelGeometry.hpp"
@@ -194,6 +207,19 @@ namespace godot {
         GDREGISTER_CLASS(MaszynaDriverRouteCore);
         GDREGISTER_ABSTRACT_CLASS(MaszynaDriverLightsCore);
         GDREGISTER_ABSTRACT_CLASS(MaszynaDriverHintsCore);
+        GDREGISTER_CLASS(MaszynaDriverSpeedCore);
+        GDREGISTER_CLASS(MaszynaDriverTractionCore);
+        GDREGISTER_CLASS(MaszynaDriverSeriesMotorTractionCore);
+        GDREGISTER_CLASS(MaszynaDriverDieselElectricTractionCore);
+        GDREGISTER_CLASS(MaszynaDriverInductionMotorTractionCore);
+        GDREGISTER_CLASS(MaszynaDriverDieselTractionCore);
+        GDREGISTER_CLASS(MaszynaDriverControlCarTractionCore);
+        GDREGISTER_CLASS(MaszynaDriverBrakingCore);
+        GDREGISTER_CLASS(MaszynaAIDriverStateCore);
+        GDREGISTER_CLASS(MaszynaDriverSituation);
+        GDREGISTER_ABSTRACT_CLASS(MaszynaDriverPantographsCore);
+        GDREGISTER_ABSTRACT_CLASS(MaszynaStationCore);
+        GDREGISTER_CLASS(MaszynaAIDriverCore);
         GDREGISTER_CLASS(MaszynaMoverRailVehicleBrake);
         GDREGISTER_CLASS(MaszynaMoverRailVehicleSpringBrake);
         GDREGISTER_CLASS(MaszynaMoverRailVehicleDoors);

@@ -1,7 +1,11 @@
+#include "MaszynaDriverCommon.hpp"
+#include "MaszynaDriverHintsCore.hpp"
 #include "MaszynaDriverLightsCore.hpp"
+#include "MaszynaDriverSituation.hpp"
 #include "vehicles/base/VehicleComponentType.hpp"
 #include "vehicles/base/VehicleController.hpp"
 #include "vehicles/base/VehicleServer.hpp"
+#include "vehicles/rail/RailVehicleLightListItem.hpp"
 #include "vehicles/rail/RailVehicleLighting.hpp"
 #include "vehicles/rail/RailVehicleServer.hpp"
 
@@ -21,6 +25,17 @@ namespace godot {
                 &MaszynaDriverLightsCore::end_of_train);
         ClassDB::bind_static_method(
                 "MaszynaDriverLightsCore", D_METHOD("tb1", "vehicle"), &MaszynaDriverLightsCore::tb1);
+        ClassDB::bind_static_method(
+                "MaszynaDriverLightsCore", D_METHOD("check_vehicles", "situation"),
+                &MaszynaDriverLightsCore::check_vehicles_situation);
+        ClassDB::bind_static_method(
+                "MaszynaDriverLightsCore", D_METHOD("control", "situation"),
+                &MaszynaDriverLightsCore::control_situation);
+        ClassDB::bind_static_method(
+                "MaszynaDriverLightsCore", D_METHOD("off", "situation"), &MaszynaDriverLightsCore::off_situation);
+        ClassDB::bind_static_method(
+                "MaszynaDriverLightsCore", D_METHOD("light_preset", "situation", "hints"),
+                &MaszynaDriverLightsCore::light_preset_situation);
         BIND_ENUM_CONSTANT(PATTERN_OFF);
         BIND_ENUM_CONSTANT(PATTERN_PC1);
         BIND_ENUM_CONSTANT(PATTERN_PC2);
@@ -210,5 +225,145 @@ namespace godot {
             return {static_cast<int32_t>(HEADLIGHT_RIGHT), static_cast<int32_t>(HEADLIGHT_LEFT)};
         }
         return {static_cast<int32_t>(HEADLIGHT_LEFT), static_cast<int32_t>(HEADLIGHT_RIGHT)};
+    }
+    void MaszynaDriverLightsCore::check_vehicles_situation(Object *p_situation) {
+        auto *situation = Object::cast_to<MaszynaDriverSituation>(p_situation);
+        ERR_FAIL_NULL(situation);
+        check_vehicles(*situation);
+    }
+
+    void MaszynaDriverLightsCore::control_situation(Object *p_situation) {
+        auto *situation = Object::cast_to<MaszynaDriverSituation>(p_situation);
+        ERR_FAIL_NULL(situation);
+        control(*situation);
+    }
+
+    void MaszynaDriverLightsCore::off_situation(Object *p_situation) {
+        auto *situation = Object::cast_to<MaszynaDriverSituation>(p_situation);
+        ERR_FAIL_NULL(situation);
+        off(*situation);
+    }
+
+    int64_t MaszynaDriverLightsCore::light_preset_situation(Object *p_situation, const Array &p_hints) {
+        const auto *situation = Object::cast_to<MaszynaDriverSituation>(p_situation);
+        ERR_FAIL_NULL_V(situation, -1);
+        PackedInt32Array hints;
+        for (int64_t index = 0; index < p_hints.size(); ++index) {
+            hints.push_back(static_cast<int32_t>(static_cast<int64_t>(p_hints[index])));
+        }
+        return light_preset(*situation, hints);
+    }
+
+    void MaszynaDriverLightsCore::check_vehicles(MaszynaDriverSituation &p_situation) {
+        ERR_FAIL_COND(p_situation.get_state().is_null());
+        const TypedArray<RID> vehicles = _trainset(p_situation.get_vehicle(), p_situation.get_state()->get_direction());
+        for (int64_t index = 0; index < vehicles.size(); ++index) {
+            set_end(vehicles[index], RailVehicleController::COUPLER_END_FRONT, 0);
+            set_end(vehicles[index], RailVehicleController::COUPLER_END_REAR, 0);
+        }
+        control(p_situation);
+    }
+
+    void MaszynaDriverLightsCore::control(MaszynaDriverSituation &p_situation) {
+        using Hints = MaszynaDriverHintsCore;
+        ERR_FAIL_COND(p_situation.get_state().is_null());
+        ERR_FAIL_COND(p_situation.get_trainset().is_null());
+        const Vector2i hints = p_situation.get_state()->get_light_hints();
+        const RID vehicle = p_situation.get_vehicle();
+        const bool acting = driver_common::control_active(vehicle);
+        // the way it drives read as each light is set, as the GDScript lambdas read it
+        const auto lit = [&p_situation, &vehicle](const int64_t p_head, const int64_t p_rear) {
+            light(vehicle, p_situation.get_state()->get_direction(), p_head, p_rear);
+        };
+        if ((p_situation.get_order() & ORDER_OBEY_TRAIN) != 0) {
+            if (hints.x == NO_HINT) {
+                Hints::cue(p_situation, Hints::HEADCODE_PC1, 0.0, [&lit]() { lit(PC1, KEEP); });
+            } else if (hints.x == PC2) {
+                Hints::cue(p_situation, Hints::HEADCODE_PC2, 0.0, [&lit]() { lit(PC2, KEEP); });
+            } else if (acting) {
+                lit(hints.x, KEEP);
+            }
+            // a plain wagon's tail markers are not a key the cab has - only a lone vehicle or an
+            // EMU/DMU (push_pull) is suggested Pc5; a driver the computer is lights it on any train
+            // (headcodepc5, driverhints.cpp:1291-1295)
+            if (hints.y == NO_HINT && p_situation.get_trainset()->get_push_pull()) {
+                Hints::cue(p_situation, Hints::HEADCODE_PC5, 0.0, [&lit]() { lit(KEEP, PC5); });
+            } else if (hints.y == NO_HINT && acting) {
+                lit(KEEP, PC5);
+            } else if (acting) {
+                lit(KEEP, hints.y);
+            }
+        } else if ((p_situation.get_order() & SHUNTING_ORDERS) != 0) {
+            const Vector2i lamps = tb1(vehicle);
+            Hints::cue(p_situation, Hints::HEADCODE_TB1, 0.0, [&lit, &lamps]() { lit(lamps.x, lamps.y); });
+        }
+    }
+
+    void MaszynaDriverLightsCore::off(MaszynaDriverSituation &p_situation) {
+        ERR_FAIL_COND(p_situation.get_state().is_null());
+        light(p_situation.get_vehicle(), p_situation.get_state()->get_direction(), 0, 0);
+    }
+
+    int64_t MaszynaDriverLightsCore::_preset_pattern(const RailVehicleLightListItem &p_item, const bool p_head) {
+        if (p_head) {
+            return (p_item.get_cabin_a_head_light() ? HEADLIGHT_UPPER : 0) |
+                   (p_item.get_cabin_a_left_white_signal() ? HEADLIGHT_LEFT : 0) |
+                   (p_item.get_cabin_a_left_red_signal() ? REDMARKER_LEFT : 0) |
+                   (p_item.get_cabin_a_right_white_signal() ? HEADLIGHT_RIGHT : 0) |
+                   (p_item.get_cabin_a_right_red_signal() ? REDMARKER_RIGHT : 0) |
+                   (p_item.get_cabin_a_end_signals() ? REAR_END_SIGNALS : 0);
+        }
+        return (p_item.get_cabin_b_head_light() ? HEADLIGHT_UPPER : 0) |
+               (p_item.get_cabin_b_left_white_signal() ? HEADLIGHT_LEFT : 0) |
+               (p_item.get_cabin_b_left_red_signal() ? REDMARKER_LEFT : 0) |
+               (p_item.get_cabin_b_right_white_signal() ? HEADLIGHT_RIGHT : 0) |
+               (p_item.get_cabin_b_right_red_signal() ? REDMARKER_RIGHT : 0) |
+               (p_item.get_cabin_b_end_signals() ? REAR_END_SIGNALS : 0);
+    }
+
+    int64_t
+    MaszynaDriverLightsCore::light_preset(const MaszynaDriverSituation &p_situation, const PackedInt32Array &p_hints) {
+        using Hints = MaszynaDriverHintsCore;
+        const RID vehicle = p_situation.get_vehicle();
+        const Ref<RailVehicleLighting> lighting =
+                driver_common::component<RailVehicleLighting>(vehicle, VehicleComponentType::COMPONENT_LIGHTING);
+        const TypedArray<RailVehicleLightListItem> presets =
+                lighting.is_valid() ? lighting->get_lights_list() : TypedArray<RailVehicleLightListItem>();
+        const int64_t current = lighting.is_valid() ? lighting->get_position() - 1 : 0;
+        int64_t found = -1;
+        for (int64_t index = 0; index < presets.size(); ++index) {
+            const Ref<RailVehicleLightListItem> item = presets[index];
+            ERR_CONTINUE(item.is_null());
+            const int64_t head = _preset_pattern(*item.ptr(), true);
+            const int64_t rear = _preset_pattern(*item.ptr(), false);
+            bool shows_hints = true;
+            for (const int32_t hint: p_hints) {
+                switch (hint) {
+                    case Hints::HEADCODE_PC1:
+                        shows_hints = shows_hints && head == PC1;
+                        break;
+                    case Hints::HEADCODE_PC2:
+                        shows_hints = shows_hints && head == PC2;
+                        break;
+                    case Hints::HEADCODE_PC5:
+                        shows_hints = shows_hints && (rear & RED_MARKERS) == RED_MARKERS;
+                        break;
+                    case Hints::HEADCODE_TB1: {
+                        const Vector2i lamps = tb1(vehicle);
+                        shows_hints = shows_hints && head == lamps.x && rear == lamps.y;
+                        break;
+                    }
+                    case Hints::LIGHTS_OFF:
+                        shows_hints = shows_hints && head == 0 && rear == 0;
+                        break;
+                    default:
+                        break;
+                }
+            }
+            if (shows_hints && (found < 0 || Math::abs(index - current) < Math::abs(found - current))) {
+                found = index;
+            }
+        }
+        return found;
     }
 } // namespace godot

@@ -24,6 +24,13 @@ the vehicles' step (C++) 33%, the AI drivers (GDScript) 32%, the rest of the ste
 
 ## 1. The AI driver - `addons/libmaszyna/ai_driver/` (7 587 lines)
 
+**Ported (2026-12-24).** Every update runs in C++ (`MaszynaAIDriverCore` and the `MaszynaDriver*Core`
+classes of `src/maszyna/driver/`); the GDScript keeps the constants, the orders a scenery gives and
+the rare steps (`_release_engine()`, `_activation()`, coupling and uncoupling) behind the core's
+virtual methods. Wrzosy: the AI's main thread 1.55 -> 1.18 ms a frame, the GDScript interpreter
+gone from it; what is left is the servers it calls (the vehicle ahead, the cab's controls, the
+log). The measurements below are of the GDScript it was.
+
 `DriverServer` calls `MaszynaAIDriver._update()` about 1 550 times a second (each driver at its
 reaction time). 78% of that time is the GDScript interpreter itself; the native calls it makes
 (`vehicle_trace_route` 5%, `vehicle_is_control_active` 4%, `vehicle_component_get` 3%) are the

@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverTractionCore" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The AI driver's tractive force, in C++; [code]MaszynaDriverTraction[/code] extends it.
+	</brief_description>
+	<description>
+		The original driver's tractive force (TController::control_tractive_force(), increase_tractive_force(), control_handles(), Driver.cpp:7996-8063, 6438-6482) - MaszynaDriverTraction (ai_driver/maszyna_driver_traction.gd), which keeps the constants the rest of the AI reads, ported to C++ from GDScript as it was: a decision about the power on every one of the AI's updates.  Power added while the trainset accelerates less than wanted and runs slower than wanted, taken off when it runs too fast or accelerates too much. Every change is a step of the cab's controllers, as a player makes it (CabinSystem.act()). How a step of power is made depends on the engine of the driver's vehicle (IncSpeed(), DecSpeed(), SpeedSet(), Driver.cpp:3406-3827, 3846-4010): one subclass per engine type, chosen by create(). This base class is the vehicle without an engine of its own to drive.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="check_time_controllers">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				The engine's part of CheckTimeControllers() (Driver.cpp:4260-4322).
+			</description>
+		</method>
+		<method name="control">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				One decision of the driver about the power (control_tractive_force(), Driver.cpp:7996-8040).
+			</description>
+		</method>
+		<method name="control_handles">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				control_handles() (Driver.cpp:6438-6482): the engine's own care of its controllers.
+			</description>
+		</method>
+		<method name="control_series_motor_handles">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				control_handles() of a series motor (Driver.cpp:6441-6464).
+			</description>
+		</method>
+		<method name="create" qualifiers="static">
+			<return type="MaszynaDriverTractionCore" />
+			<param index="0" name="type" type="int" enum="RailVehicleEngine.EngineType" />
+			<description>
+				The traction of the driver's vehicle's engine (the switch of IncSpeed(), Driver.cpp:3409).
+			</description>
+		</method>
+		<method name="cruise">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				The cruise control's speed on an increase (Driver.cpp:3601-3617).
+			</description>
+		</method>
+		<method name="decrease">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="force" type="bool" default="false" />
+			<description>
+				DecSpeed(): a step of power off (never braking); true when the controllers moved. [param force]: at once, as at a cab's activation.
+			</description>
+		</method>
+		<method name="decrease_eim">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				DecSpeedEIM() (Driver.cpp:3791-3826).
+			</description>
+		</method>
+		<method name="diesel_configuration" qualifiers="static">
+			<return type="MaszynaMoverDieselConfiguration" />
+			<param index="0" name="engine" type="RailVehicleEngine" />
+			<description>
+				The Mover's model of a diesel engine (its throttle table, clutch and torque converter), of the diesel and the diesel-electric engine; null for another engine or backend.
+			</description>
+		</method>
+		<method name="eim_control_type" qualifiers="static">
+			<return type="int" enum="MaszynaMoverEngineConfiguration.EimControlType" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				EIMCtrlType of the engine the controls of [param situation] drive.
+			</description>
+		</method>
+		<method name="engine_configuration" qualifiers="static">
+			<return type="MaszynaMoverEngineConfiguration" />
+			<param index="0" name="engine" type="RailVehicleEngine" />
+			<description>
+				The Mover's model of the engine (its controls' kind); null for an engine of another backend.
+			</description>
+		</method>
+		<method name="hold">
+			<return type="void" />
+			<param index="0" name="seconds" type="float" />
+			<description>
+				The driver waits [param seconds] before it adds power (fActionTime &lt; 0).
+			</description>
+		</method>
+		<method name="increase">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				IncSpeed(): a step of power; true when the controllers moved.
+			</description>
+		</method>
+		<method name="increase_eim">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				IncSpeedEIM() (Driver.cpp:3761-3789); true when it moved.
+			</description>
+		</method>
+		<method name="is_past_idle">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				Whether the engine is set past idle (control_doors(), Driver.cpp:6558-6561).
+			</description>
+		</method>
+		<method name="main_controller_position" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				MainCtrlPos of the engine the controls of [param situation] drive - the cab's controllers act on it.
+			</description>
+		</method>
+		<method name="main_position_count" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				MainCtrlPosNo of the engine the controls of [param situation] drive: its master controller's last position.
+			</description>
+		</method>
+		<method name="main_powercontroller_position" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				MainCtrlPowerPos(): the master controller's position past the last without power.
+			</description>
+		</method>
+		<method name="master_controller" qualifiers="static">
+			<return type="MaszynaMoverRailVehicleMasterController" />
+			<param index="0" name="vehicle" type="RID" />
+			<description>
+				The Mover's master controller of a vehicle, null on one without.
+			</description>
+		</method>
+		<method name="prepare">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				The relays and the controllers before any power (control_tractive_and_braking_force(), control_relays(), control_motor_connectors(), control_wheelslip(), Driver.cpp:7925-7952, 7967-7993, 6200-6217); false when the power and the brakes are to be left alone.
+			</description>
+		</method>
+		<method name="press">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				bufferscompress's action (driverhints.cpp:582-594): power against its own brakes, to press the buffers.
+			</description>
+		</method>
+		<method name="put_main_controller" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="position" type="int" />
+			<description>
+				The master controller put at [param position] at once, as the original's driver sets an EIM controller's MainCtrlPos; true when it moved.
+			</description>
+		</method>
+		<method name="read">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="elapsed" type="float" />
+			<description>
+				What the driver reads of its engine on every update (UpdateSituation(), Driver.cpp:5984, 6232-6240): the time it waits runs on, and the line's voltage.
+			</description>
+		</method>
+		<method name="second_controller_position" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				ScndCtrlPos of the engine the controls of [param situation] drive.
+			</description>
+		</method>
+		<method name="second_position_count" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				ScndCtrlPosNo of the engine the controls of [param situation] drive: its second controller's last position.
+			</description>
+		</method>
+		<method name="series_voltage">
+			<return type="float" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				The voltage under which a series motor's controls keep to series mode (Driver.cpp:3456-3461).
+			</description>
+		</method>
+		<method name="set_cruise_control">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="velocity" type="float" />
+			<description>
+				SpeedCntrl() (Driver.cpp:4011-4045): the cruise control set to [param velocity] [km/h]; 0 turns it off.
+			</description>
+		</method>
+		<method name="set_main_controller" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="position" type="int" />
+			<description>
+				The master controller stepped to [param position], as far as it goes; true when it moved.
+			</description>
+		</method>
+		<method name="set_second_controller" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="position" type="int" />
+			<description>
+				The second controller stepped to [param position], as far as it goes; true when it moved.
+			</description>
+		</method>
+		<method name="set_series_mode">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				mastercontrollersetseriesmode's action (driverhints.cpp:503-521): off the parallel positions.
+			</description>
+		</method>
+		<method name="set_speed">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				SpeedSet() (Driver.cpp:3846-4010): the regulation made with every decision about the power.
+			</description>
+		</method>
+		<method name="set_time_controllers">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				The engine's part of SetTimeControllers() (Driver.cpp:4047-4258).
+			</description>
+		</method>
+		<method name="step_main" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="direction" type="int" />
+			<description>
+				A step of the master controller up (+1) or down (-1) through the cab; true when it moved.
+			</description>
+		</method>
+		<method name="step_second" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="direction" type="int" />
+			<description>
+				A step of the second controller up (+1) or down (-1) through the cab; true when it moved.
+			</description>
+		</method>
+		<method name="zero">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="force" type="bool" default="false" />
+			<description>
+				ZeroSpeed() (Driver.cpp:3683), mastercontrollersetzerospeed's action: the power off.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="action_time" type="float" setter="set_action_time" getter="get_action_time" default="0.0">
+			fActionTime [s]: below zero the driver waits before it adds power; counts up with every update.
+		</member>
+		<member name="engine_type" type="int" setter="set_engine_type" getter="get_engine_type" enum="RailVehicleEngine.EngineType" default="0">
+			The engine type the subclass drives (create()).
+		</member>
+		<member name="retry" type="bool" setter="set_retry" getter="get_retry" default="false">
+			Need_TryAgain: power asked for without current coming - the controllers go back to zero on the next update (Driver.cpp:3553-3559, 7984-7993).
+		</member>
+		<member name="voltage" type="float" setter="set_voltage" getter="get_voltage" default="0.0">
+			fVoltage [V]
+		</member>
+	</members>
+</class>

@@ -89,18 +89,18 @@ Each stage is one PR, titled `(#184) <area> - <what>`, and leaves the game runna
 * Typed server getters to add in libreloaded: `VehicleServer` - `vehicle_get_direction`,
   `vehicle_get_power`, `vehicle_get_max_velocity`, `vehicle_get_mass_total`; `RailVehicleServer` -
   `vehicle_get_train_type`, `vehicle_get_coupler_stretched`, `vehicle_get_train_damage`; the load
-  through its component. Move onto them the AI (`ai_driver/maszyna_*`, `maszyna_auto_rewident.gd`),
+  through its component. Move onto them the AI (`src/maszyna/driver/MaszynaDriver*Core.cpp`, `maszyna_auto_rewident.gd`),
   sound (`train_sound_system`, `brake_sound_model`, `running_sound_model`),
   `MaszynaE3DRailVehicleRenderingServer.cpp` (smoke, load) and the start-up tests' helper, so only
   assembling a vehicle keeps the controller (no `vehicle_get_controller(` outside assembly);
   `CODE_STYLE.md` still allows `controller.max_velocity`.
 * The AI's fallbacks and copies of the Mover's defaults -> typed server getters, no invented
-  values: `maszyna_driver_braking.gd`, `maszyna_driver_pantographs.gd`,
-  `maszyna_driver_traction.gd`, `maszyna_ai_driver.gd` (the line numbers were the game's copy's,
-  before the AI came here - to be found again).
+  values: `MaszynaDriverBrakingCore.cpp`, `MaszynaDriverPantographsCore.cpp`,
+  `MaszynaDriverTractionCore.cpp`, `MaszynaAIDriverCore.cpp` (ported from the GDScript as it was,
+  2026-12-24).
 * Where the original's AI bypasses the cab (`driverhints.cpp`: `mvOccupied->RelayReset()`, ...),
   the AI sends `VehicleServer.vehicle_send_command()`, not `CabinSystem.act()`: `fuse_bt` and
-  `converterfuse_bt` (`MaszynaDriverHints.BUTTONS`).
+  `converterfuse_bt` (`MaszynaDriverHintsCore.cpp`, `hint_table()`'s buttons).
 * `MaszynaCabinDirectionKey` (`cabin/direction_key.gd`) reads `direction` from the dump until
   there is `vehicle_get_direction()`.
 

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverControlCarTractionCore" inherits="MaszynaDriverTractionCore" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The traction of an EMU's control car, in C++; [code]MaszynaDriverControlCarTraction[/code] extends it.
+	</brief_description>
+	<description>
+		The traction of an EMU's control car (EN57; IncSpeed(), DecSpeed(), SpeedSet(), Driver.cpp:3411-3414, 3693-3701, 3851-3913) - MaszynaDriverControlCarTraction (ai_driver/maszyna_driver_traction_control_car.gd), which keeps its constants: no engine of its own - the driver only decides to drive (moveIncSpeed), and the master controller is set on every update to the position the speed wanted takes, one whole group of positions at a time, and held a while after each.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="driving" type="bool" setter="set_driving" getter="get_driving" default="false">
+			moveIncSpeed: the driver drives.
+		</member>
+	</members>
+</class>

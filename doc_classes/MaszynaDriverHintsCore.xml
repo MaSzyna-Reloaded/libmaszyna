@@ -9,6 +9,16 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="cue" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="hint" type="int" />
+			<param index="2" name="parameter" type="float" default="0.0" />
+			<param index="3" name="action" type="Callable" default="Callable()" />
+			<description>
+				MaszynaDriverHints.cue() (cue_action(), driverhints.cpp:79-1350): a driver the computer is takes the step - by [param action] when the step is the driver's own traction's or braking's, else by the hint's control or command - and the step is kept in the driver's list until the vehicle shows it done, the hints it rules out taken away. True when it is done.
+			</description>
+		</method>
 		<method name="hint_names" qualifiers="static">
 			<return type="PackedStringArray" />
 			<description>
@@ -21,7 +31,22 @@
 			<param index="1" name="hint" type="int" />
 			<param index="2" name="parameter" type="float" />
 			<description>
-				Whether the vehicle of [param situation] (a [code]MaszynaDriverTraction.Situation[/code]) shows [param hint] (a [code]MaszynaDriverHints.Hint[/code]) done, with the hint's [param parameter]; true for a hint it has nothing to check.
+				Whether the vehicle of [param situation] (a [code]MaszynaDriverSituation[/code]) shows [param hint] (a [code]MaszynaDriverHints.Hint[/code]) done, with the hint's [param parameter]; true for a hint it has nothing to check.
+			</description>
+		</method>
+		<method name="update" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<description>
+				MaszynaDriverHints.update() (update_hints(), driverhints.cpp:30-35): the hints the vehicle shows done leave the list.
+			</description>
+		</method>
+		<method name="withdraw" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="Object" />
+			<param index="1" name="hint" type="int" />
+			<description>
+				MaszynaDriverHints.withdraw(): a hint whose reason has gone leaves the list undone.
 			</description>
 		</method>
 	</methods>

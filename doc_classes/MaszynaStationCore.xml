@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaStationCore" inherits="Object" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The passengers of a station at a train's stop; [code]MaszynaStation[/code] calls it.
+	</brief_description>
+	<description>
+		The passengers of a station (basic_station::update_load(), station.cpp:25-88) - MaszynaStation (ai_driver/maszyna_station.gd), which keeps the constants, ported to C++ from GDScript as it was, for the AI driver's update in C++: at a stop of its timetable a train's passenger cars let a random group off and take one on at the platform; the train's dispatch (StationServer) waits for them. Only cars with doors and passengers, or empty ones that take passengers, exchange anything.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="opposite_side" qualifiers="static">
+			<return type="int" enum="RailVehicleLoad.PlatformSide" />
+			<param index="0" name="side" type="int" enum="RailVehicleLoad.PlatformSide" />
+			<description>
+				The platform seen from a car the other way round - MaszynaStation.opposite_side().
+			</description>
+		</method>
+		<method name="update_load" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="trainset" type="MaszynaDriverTrainsetCore" />
+			<param index="1" name="timetable" type="RefCounted" />
+			<param index="2" name="platform" type="int" enum="RailVehicleLoad.PlatformSide" />
+			<description>
+				The exchange at the station [param timetable] (a MaszynaDriverTimetable) stands at, on the [param platform] side of the way [param trainset] drives: its cars told what to let off and take on - MaszynaStation.update_load().
+			</description>
+		</method>
+	</methods>
+</class>

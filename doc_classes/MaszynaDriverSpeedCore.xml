@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaDriverSpeedCore" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The speed and the acceleration the AI driver wants, in C++; [code]MaszynaDriverSpeed[/code] extends it.
+	</brief_description>
+	<description>
+		The speed and the acceleration the original's driver wants on every update (TController::pick_optimal_speed(), Driver.cpp:7297-7400) - MaszynaDriverSpeed (ai_driver/maszyna_driver_speed.gd), which keeps the constants the rest of the AI reads, ported to C++ from GDScript as it was: picked on every one of the AI's updates.  The trainset's limit, the timetable's, the shunting speed, the speed allowed by the orders, the track's limit; then the acceleration towards it (adjust_desired_speed_for_target_speed(), adjust_desired_speed_for_current_speed()). The tracks and the vehicles ahead come from the speed table (MaszynaDriverRouteCore), the braking characteristic from MaszynaDriverBrakingCore; it stands while its train is dispatched at a stop (StationServer, the original's fStopTime).
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="pick">
+			<return type="void" />
+			<param index="0" name="order" type="int" />
+			<param index="1" name="active" type="bool" />
+			<param index="2" name="stop_here" type="bool" />
+			<param index="3" name="dispatch_step" type="int" enum="StationServer.DispatchStep" />
+			<param index="4" name="velocity" type="float" />
+			<param index="5" name="shunt_velocity" type="float" />
+			<param index="6" name="timetable_velocity" type="float" />
+			<param index="7" name="speed" type="float" />
+			<param index="8" name="trainset" type="MaszynaDriverTrainsetCore" />
+			<param index="9" name="route" type="MaszynaDriverRouteCore" />
+			<param index="10" name="reaction" type="float" />
+			<param index="11" name="braking" type="MaszynaDriverBrakingCore" />
+			<param index="12" name="trainset_type" type="int" enum="RailVehicleServer.TrainsetType" />
+			<description>
+				pick_optimal_speed() (Driver.cpp:7297-7400): [param order] the current one; [param dispatch_step] its train's dispatch at a stop; [param velocity] the speed allowed (VelSignal), [param timetable_velocity] the timetable's limit (TTVmax), [param speed] the vehicle's along the way it drives (DirectionalVel()) [km/h]; [param route] what it read of the tracks and the vehicles ahead; [param reaction] the driver's own reaction time [s].
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="acceleration_desired" type="float" setter="set_acceleration_desired" getter="get_acceleration_desired" default="0.0">
+			AccDesired [m/s2]
+		</member>
+		<member name="acceleration_preferred" type="float" setter="set_acceleration_preferred" getter="get_acceleration_preferred" default="0.85">
+			AccPreferred [m/s2]: a calm driver's, lower near a vehicle ahead.
+		</member>
+		<member name="proximity_distance" type="float" setter="set_proximity_distance" getter="get_proximity_distance" default="0.0">
+			ActualProximityDist [m]: the speed table's, the vehicle ahead taken in.
+		</member>
+		<member name="reaction_time" type="float" setter="set_reaction_time" getter="get_reaction_time" default="0.0">
+			How soon the driver looks again [s] (ReactionTime).
+		</member>
+		<member name="stop_reason" type="int" setter="set_stop_reason" getter="get_stop_reason" enum="DriverState.StopReason" default="0">
+			Why the driver wants to stand (velocity_desired 0), for whoever shows it.
+		</member>
+		<member name="velocity_desired" type="float" setter="set_velocity_desired" getter="get_velocity_desired" default="0.0">
+			VelDesired [km/h]
+		</member>
+		<member name="velocity_next" type="float" setter="set_velocity_next" getter="get_velocity_next" default="-1.0">
+			VelNext [km/h] and ActualProximityDist [m]: the speed table's, the vehicle ahead taken in.
+		</member>
+	</members>
+</class>

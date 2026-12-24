@@ -375,6 +375,10 @@ code belongs to the game's `FINDINGS.md`.
   announced to nobody. *(10-05 cab change in RailVehicleServer)*
 
 ## Godot / GDExtension
+* GDScript writing an element of a packed array property of a native class
+  (`state.orders[i] = order`) writes into a copy the getter returned: nothing reaches the object,
+  and no error is given. Such a list is changed through a method of the class
+  (`MaszynaAIDriverStateCore.order_set()`). *(12-24 the AI drivers that took no order)*
 * A visible material that reads `hint_screen_texture` costs a copy of the screen and its mipmaps
   every frame, whatever it does with it: a variant without the read is drawn while the effect is
   off. *(12-23 the windscreen that copied the screen in dry weather)*

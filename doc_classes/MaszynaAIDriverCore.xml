@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MaszynaAIDriverCore" inherits="DriverImplementation" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The original's AI driver: its update on every reaction time, in C++; [code]MaszynaAIDriver[/code] extends it.
+	</brief_description>
+	<description>
+		The computing half of MaszynaAIDriver (ai_driver/maszyna_ai_driver.gd), which extends it and keeps the orders, the commands, the timetable and what the player is shown: the driver's update (TController::UpdateSituation(), Driver.cpp:5980-6190), ported to C++ from GDScript as it was - run for every driver one reaction time apart, it was the AI's own share of the main thread on Wrzosy once its parts had moved to C++.  It keeps the drivers' states (MaszynaAIDriverStateCore, a MaszynaAIDriver.AIDriverState made by the script), by driver. What an update meets only now and then - putting the vehicle away, turning, coupling and uncoupling, the list of orders, the passengers' exchange and the guard's message - stays with the script, which overrides the virtual methods below under the names of its own functions.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="_activation" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="state" type="MaszynaAIDriverStateCore" />
+			<description>
+				Activation() (Driver.cpp:2445-2532): turning a standing vehicle - the script's, called from the update while the driver turns.
+			</description>
+		</method>
+		<method name="_has_guard_signal" qualifiers="virtual">
+			<return type="bool" />
+			<param index="0" name="state" type="MaszynaAIDriverStateCore" />
+			<description>
+				Whether the driver has the guard's departure message (tsGuardSignal), and its sending on the guard's handheld radio from the vehicle (UpdateObeyTrain(), Driver.cpp:6850-6884).
+			</description>
+		</method>
+		<method name="_jump_to_next_order" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="state" type="MaszynaAIDriverStateCore" />
+			<param index="1" name="vehicle" type="RID" />
+			<description>
+				JumpToNextOrder() (Driver.cpp:5125-5236): the driver goes on to its next order - the script's.
+			</description>
+		</method>
+		<method name="_load_exchange" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="state" type="MaszynaAIDriverStateCore" />
+			<param index="1" name="vehicle" type="RID" />
+			<description>
+				A passenger stop's exchange: the station's passengers, and the train's dispatch waiting for them (MaszynaStation.update_load(), StationServer.dispatch_start(), Driver.cpp:1233-1241) - the script's.
+			</description>
+		</method>
+		<method name="_order_next" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="state" type="MaszynaAIDriverStateCore" />
+			<param index="1" name="order" type="int" />
+			<description>
+				OrderNext() (Driver.cpp:5187-5207): the order to do next, in place of the current one or after the operations under way - the script's.
+			</description>
+		</method>
+		<method name="_order_push" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="state" type="MaszynaAIDriverStateCore" />
+			<param index="1" name="order" type="int" />
+			<description>
+				OrderPush() (Driver.cpp:5209-5220): an order added after the rest - the script's.
+			</description>
+		</method>
+		<method name="_release_engine" qualifiers="virtual">
+			<return type="bool" />
+			<param index="0" name="situation" type="MaszynaDriverSituation" />
+			<description>
+				ReleaseEngine() (Driver.cpp:2918-3012): a step of putting the vehicle away; true once it is dead.
+			</description>
+		</method>
+		<method name="_transmit_guard_signal" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="state" type="MaszynaAIDriverStateCore" />
+			<param index="1" name="vehicle" type="RID" />
+			<description>
+				The guard's departure message sent on the guard's handheld radio from the vehicle (UpdateObeyTrain(), Driver.cpp:6850-6884) - the script's, as the message's sound is.
+			</description>
+		</method>
+		<method name="_update_connect" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="situation" type="MaszynaDriverSituation" />
+			<description>
+				UpdateConnect() (Driver.cpp:6993-7055): coupling up under a Connect order - the script's, called from the update.
+			</description>
+		</method>
+		<method name="_update_disconnect" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="situation" type="MaszynaDriverSituation" />
+			<description>
+				UpdateDisconnect() (Driver.cpp:7101-7235): uncoupling under a Disconnect order - the script's, called from the update.
+			</description>
+		</method>
+		<method name="driver_erase_state">
+			<return type="void" />
+			<param index="0" name="driver" type="RID" />
+			<description>
+				The driver's state forgotten, at its detaching (MaszynaAIDriver._driver_detached()).
+			</description>
+		</method>
+		<method name="driver_get_state" qualifiers="const">
+			<return type="MaszynaAIDriverStateCore" />
+			<param index="0" name="driver" type="RID" />
+			<description>
+				The driver's state, null for a driver this implementation does not keep.
+			</description>
+		</method>
+		<method name="driver_get_states" qualifiers="const">
+			<return type="MaszynaAIDriverStateCore[]" />
+			<description>
+				The states of every driver kept.
+			</description>
+		</method>
+		<method name="driver_set_state">
+			<return type="void" />
+			<param index="0" name="driver" type="RID" />
+			<param index="1" name="state" type="MaszynaAIDriverStateCore" />
+			<description>
+				The driver's state, kept from its attaching (MaszynaAIDriver._driver_attached()) to its detaching.
+			</description>
+		</method>
+		<method name="prepare_direction" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="MaszynaDriverSituation" />
+			<description>
+				PrepareDirection() (Driver.cpp:5116-5121).
+			</description>
+		</method>
+		<method name="prepare_engine">
+			<return type="bool" />
+			<param index="0" name="situation" type="MaszynaDriverSituation" />
+			<description>
+				PrepareEngine() (Driver.cpp:2759-2916), for the script's turning and commands.
+			</description>
+		</method>
+		<method name="read_situation" qualifiers="const">
+			<return type="MaszynaDriverSituation" />
+			<param index="0" name="state" type="MaszynaAIDriverStateCore" />
+			<description>
+				What one decision of the driver works with, read afresh (MaszynaAIDriver._read_situation()).
+			</description>
+		</method>
+		<method name="start_closing_doors" qualifiers="static">
+			<return type="void" />
+			<param index="0" name="situation" type="MaszynaDriverSituation" />
+			<description>
+				Doors(false) (Driver.cpp:4357-4395), for StationServer's dispatch handled by the script.
+			</description>
+		</method>
+	</methods>
+</class>
