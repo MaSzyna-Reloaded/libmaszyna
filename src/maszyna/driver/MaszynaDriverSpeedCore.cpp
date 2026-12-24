@@ -128,7 +128,6 @@ namespace godot {
                 acceleration_preferred = MIN(OBSTACLE_NEAR_ACCELERATION, acceleration_preferred);
             }
         }
-        constexpr int64_t COUPLING = ORDER_CONNECT | ORDER_LOOSE_SHUNT;
         if (obstacle_distance - p_route.get_max_proximity() - (p_route.get_brake_distance() * OBSTACLE_BRAKE_SHARE) >=
             0.0) {
             if ((p_order & ORDER_CONNECT) != 0) {
@@ -140,33 +139,45 @@ namespace godot {
         }
         // nearer than it could stop at a safe distance
         if (other_speed < OBSTACLE_SLOW_SPEED) {
-            velocity_desired = Math::floor(min_speed(
-                    velocity_desired, obstacle_distance > OBSTACLE_FAR
-                                              ? other_speed + OBSTACLE_FAR_MARGIN
-                                              : MIN(OBSTACLE_CLOSE_SPEED, other_speed + OBSTACLE_CLOSE_MARGIN)));
-            if ((p_order & COUPLING) != 0) {
-                // coupling up: drive on to it, without braking
-                acceleration_preferred = MIN(OBSTACLE_CONNECT_ACCELERATION, acceleration_preferred);
-                velocity_next = Math::floor(MIN(OBSTACLE_CLOSE_SPEED, other_speed + OBSTACLE_CONNECT_MARGIN));
-            } else {
-                velocity_next = 0.0;
-                if (obstacle_distance <= p_route.get_min_proximity()) {
-                    velocity_desired = 0.0;
-                }
-                // a train stops at a safe distance
-                if ((p_order & ORDER_OBEY_TRAIN) != 0) {
-                    proximity_distance -= DRIVER_DISTANCE;
-                }
-            }
+            _close_up_to_slow_obstacle(p_order, other_speed, obstacle_distance, p_route);
         } else if (obstacle_distance < (2.0 * p_route.get_max_proximity()) + (OBSTACLE_SPEED_DISTANCE * p_speed)) {
-            // both moving, and it is within the braking distance: slow down below its speed
-            acceleration_preferred = MIN(OBSTACLE_BRAKE_ACCELERATION, acceleration_preferred);
-            velocity_next = min_speed(Math::round(other_speed) - OBSTACLE_SPEED_MARGIN, velocity_desired);
-            if (obstacle_distance <= 2.0 * p_route.get_max_proximity()) {
-                velocity_desired = velocity_next;
-            }
+            _slow_down_behind_obstacle(other_speed, obstacle_distance, p_route);
         }
         reaction_time = p_speed > NO_MOVEMENT_SPEED ? HURRIED_REACTION_TIME : PREPARE_TIME;
+    }
+
+    void MaszynaDriverSpeedCore::_close_up_to_slow_obstacle(
+            const int64_t p_order, const double p_other_speed, const double p_obstacle_distance,
+            const MaszynaDriverRouteCore &p_route) {
+        constexpr int64_t COUPLING = ORDER_CONNECT | ORDER_LOOSE_SHUNT;
+        const double approach_speed = p_obstacle_distance > OBSTACLE_FAR
+                                              ? p_other_speed + OBSTACLE_FAR_MARGIN
+                                              : MIN(OBSTACLE_CLOSE_SPEED, p_other_speed + OBSTACLE_CLOSE_MARGIN);
+        velocity_desired = Math::floor(min_speed(velocity_desired, approach_speed));
+        if ((p_order & COUPLING) != 0) {
+            // coupling up: drive on to it, without braking
+            acceleration_preferred = MIN(OBSTACLE_CONNECT_ACCELERATION, acceleration_preferred);
+            velocity_next = Math::floor(MIN(OBSTACLE_CLOSE_SPEED, p_other_speed + OBSTACLE_CONNECT_MARGIN));
+            return;
+        }
+        velocity_next = 0.0;
+        if (p_obstacle_distance <= p_route.get_min_proximity()) {
+            velocity_desired = 0.0;
+        }
+        // a train stops at a safe distance
+        if ((p_order & ORDER_OBEY_TRAIN) != 0) {
+            proximity_distance -= DRIVER_DISTANCE;
+        }
+    }
+
+    void MaszynaDriverSpeedCore::_slow_down_behind_obstacle(
+            const double p_other_speed, const double p_obstacle_distance, const MaszynaDriverRouteCore &p_route) {
+        // both moving, and it is within the braking distance: slow down below its speed
+        acceleration_preferred = MIN(OBSTACLE_BRAKE_ACCELERATION, acceleration_preferred);
+        velocity_next = min_speed(Math::round(p_other_speed) - OBSTACLE_SPEED_MARGIN, velocity_desired);
+        if (p_obstacle_distance <= 2.0 * p_route.get_max_proximity()) {
+            velocity_desired = velocity_next;
+        }
     }
 
     void MaszynaDriverSpeedCore::_adjust_for_target_speed(
@@ -188,48 +199,7 @@ namespace godot {
             }
             return;
         }
-        if (distance > p_route.get_min_proximity()) {
-            if (distance < p_route.get_max_proximity()) {
-                if (next == 0.0) {
-                    constexpr int64_t SHUNTING = ORDER_SHUNT | ORDER_CONNECT;
-                    if ((p_order & SHUNTING) != 0 && p_route.get_obstacle().is_valid() &&
-                        p_route.get_obstacle()->get_distance() < OBSTACLE_COAST_DISTANCE) {
-                        // coast up to a vehicle ahead, to close up on a siding
-                        velocity_desired = min_speed(COAST_SPEED_NEAR, velocity_desired);
-                    } else {
-                        // brake to stop there
-                        velocity_desired = next;
-                        acceleration_desired =
-                                MIN(((next * next) - (p_speed * p_speed)) /
-                                            (DECELERATION_FACTOR * (distance + STOP_MARGIN -
-                                                                    (STOP_MARGIN_SHARE * p_route.get_min_proximity()))),
-                                    p_braking.get_acceleration_threshold());
-                    }
-                }
-            } else {
-                acceleration_desired = acceleration_preferred;
-                if (p_speed >
-                    min_speed(distance > COAST_DISTANCE ? COAST_SPEED_FAR : COAST_SPEED_NEAR, velocity_desired)) {
-                    // don't slow down while there is room to stop at a safe distance - a goods train and a
-                    // slow target need longer (braking_distance_multiplier(), Driver.cpp:7644-7654)
-                    const double multiplier = p_braking.multiplier_of(next, p_speed, p_trainset, p_trainset_type);
-                    const double braking_distance = p_route.get_brake_distance() * multiplier;
-                    const double slowdown = MAX(
-                            (p_order & ORDER_CONNECT) != 0 ? SLOWDOWN_CONNECT : SLOWDOWN_DISTANCE, braking_distance);
-                    if (braking_distance + MAX(slowdown, p_route.get_max_proximity()) >=
-                        distance - p_route.get_max_proximity()) {
-                        const double braking_point = next * multiplier;
-                        acceleration_desired =
-                                MIN(acceleration_desired,
-                                    ((next * next) - (p_speed * p_speed)) /
-                                            ((DECELERATION_FACTOR *
-                                              MAX(distance - braking_point, MIN(distance, braking_point))) +
-                                             STOP_MARGIN));
-                    }
-                }
-            }
-            acceleration_desired = MIN(acceleration_desired, acceleration_preferred);
-        } else {
+        if (!(distance > p_route.get_min_proximity())) {
             // closer than it keeps: stop, or go on over a small excess
             if (next == 0.0) {
                 velocity_desired = next;
@@ -237,7 +207,60 @@ namespace godot {
                 acceleration_desired = MAX(0.0, acceleration_preferred);
             }
             reaction_time = HURRIED_REACTION_TIME;
+            return;
         }
+        if (distance < p_route.get_max_proximity()) {
+            if (next == 0.0) {
+                _stop_within_proximity(p_order, p_speed, distance, p_route, p_braking);
+            }
+        } else {
+            _brake_towards_next(p_order, p_speed, next, distance, p_route, p_braking, p_trainset, p_trainset_type);
+        }
+        acceleration_desired = MIN(acceleration_desired, acceleration_preferred);
+    }
+
+    void MaszynaDriverSpeedCore::_stop_within_proximity(
+            const int64_t p_order, const double p_speed, const double p_distance, const MaszynaDriverRouteCore &p_route,
+            const MaszynaDriverBrakingCore &p_braking) {
+        constexpr int64_t SHUNTING = ORDER_SHUNT | ORDER_CONNECT;
+        if ((p_order & SHUNTING) != 0 && p_route.get_obstacle().is_valid() &&
+            p_route.get_obstacle()->get_distance() < OBSTACLE_COAST_DISTANCE) {
+            // coast up to a vehicle ahead, to close up on a siding
+            velocity_desired = min_speed(COAST_SPEED_NEAR, velocity_desired);
+            return;
+        }
+        // brake to stop there
+        const double next = velocity_next;
+        velocity_desired = next;
+        const double stopping_distance = p_distance + STOP_MARGIN - (STOP_MARGIN_SHARE * p_route.get_min_proximity());
+        const double deceleration = ((next * next) - (p_speed * p_speed)) / (DECELERATION_FACTOR * stopping_distance);
+        acceleration_desired = MIN(deceleration, p_braking.get_acceleration_threshold());
+    }
+
+    void MaszynaDriverSpeedCore::_brake_towards_next(
+            const int64_t p_order, const double p_speed, const double p_next, const double p_distance,
+            const MaszynaDriverRouteCore &p_route, const MaszynaDriverBrakingCore &p_braking,
+            const MaszynaDriverTrainsetCore &p_trainset, const RailVehicleServer::TrainsetType p_trainset_type) {
+        acceleration_desired = acceleration_preferred;
+        const double coasting_speed = p_distance > COAST_DISTANCE ? COAST_SPEED_FAR : COAST_SPEED_NEAR;
+        if (!(p_speed > min_speed(coasting_speed, velocity_desired))) {
+            return;
+        }
+        // don't slow down while there is room to stop at a safe distance - a goods train and a slow
+        // target need longer (braking_distance_multiplier(), Driver.cpp:7644-7654)
+        const double multiplier = p_braking.multiplier_of(p_next, p_speed, p_trainset, p_trainset_type);
+        const double braking_distance = p_route.get_brake_distance() * multiplier;
+        const double slowdown =
+                MAX((p_order & ORDER_CONNECT) != 0 ? SLOWDOWN_CONNECT : SLOWDOWN_DISTANCE, braking_distance);
+        if (!(braking_distance + MAX(slowdown, p_route.get_max_proximity()) >=
+              p_distance - p_route.get_max_proximity())) {
+            return;
+        }
+        const double braking_point = p_next * multiplier;
+        const double braking_room = MAX(p_distance - braking_point, MIN(p_distance, braking_point));
+        const double deceleration =
+                ((p_next * p_next) - (p_speed * p_speed)) / ((DECELERATION_FACTOR * braking_room) + STOP_MARGIN);
+        acceleration_desired = MIN(acceleration_desired, deceleration);
     }
 
     void MaszynaDriverSpeedCore::_adjust_for_slope_and_couplers(

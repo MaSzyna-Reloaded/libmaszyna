@@ -76,6 +76,16 @@ namespace godot {
              * being group_vehicles[group_starts[g]..group_starts[g + 1]) in the frame's order;
              * group_parents is the union-find they are joined in, a Mover outside the frame's
              * vehicles joining it as a node of its own for the frame */
+            /* The groups' roots ordered the largest group first, the root's index breaking a tie:
+             * the roots are told apart whatever the sort */
+            struct LargerFirst {
+                    const LocalVector<uint32_t> *sizes = nullptr;
+                    bool operator()(const uint32_t p_left, const uint32_t p_right) const {
+                        const uint32_t left = (*sizes)[p_left];
+                        const uint32_t right = (*sizes)[p_right];
+                        return left != right ? left > right : p_left < p_right;
+                    }
+            };
             LocalVector<uint32_t> group_vehicles;
             LocalVector<uint32_t> group_starts;
             LocalVector<uint32_t> group_parents;

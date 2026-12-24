@@ -114,6 +114,25 @@ namespace godot {
                     int64_t p_order, double p_speed, const MaszynaDriverRouteCore &p_route,
                     MaszynaDriverBrakingCore &p_braking, const MaszynaDriverTrainsetCore &p_trainset,
                     RailVehicleServer::TrainsetType p_trainset_type);
+            /// Nearer to a slow vehicle ahead than it could stop at a safe distance: up to it at a
+            /// crawl, coupling up without braking, else stopping short of it
+            void _close_up_to_slow_obstacle(
+                    int64_t p_order, double p_other_speed, double p_obstacle_distance,
+                    const MaszynaDriverRouteCore &p_route);
+            /// Both moving and the vehicle ahead within the braking distance: slow down below its speed
+            void _slow_down_behind_obstacle(
+                    double p_other_speed, double p_obstacle_distance, const MaszynaDriverRouteCore &p_route);
+            /// The next speed a stop within the distances kept: brake to stop there, or coast up to a
+            /// vehicle ahead shunting
+            void _stop_within_proximity(
+                    int64_t p_order, double p_speed, double p_distance, const MaszynaDriverRouteCore &p_route,
+                    const MaszynaDriverBrakingCore &p_braking);
+            /// The next speed further than the distances kept: brake towards it only once the braking
+            /// distance, longer for a goods train and a slow target, reaches it
+            void _brake_towards_next(
+                    int64_t p_order, double p_speed, double p_next, double p_distance,
+                    const MaszynaDriverRouteCore &p_route, const MaszynaDriverBrakingCore &p_braking,
+                    const MaszynaDriverTrainsetCore &p_trainset, RailVehicleServer::TrainsetType p_trainset_type);
             void _adjust_for_slope_and_couplers(
                     double p_speed, const MaszynaDriverTrainsetCore &p_trainset, const MaszynaDriverRouteCore &p_route,
                     MaszynaDriverBrakingCore &p_braking, RailVehicleServer::TrainsetType p_trainset_type);

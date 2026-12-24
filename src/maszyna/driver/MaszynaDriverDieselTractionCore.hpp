@@ -46,6 +46,11 @@ namespace godot {
             _clutch(const MaszynaDriverSituation &p_situation, const MaszynaMoverDieselConfiguration &p_configuration);
             /// A neutral gear, to be passed (MotorParam[].mIsat == 0)
             static bool _neutral(const TypedArray<MaszynaMoverMotorParameter> &p_gears, int64_t p_gear);
+            /// The share of power an EIM controller's diesel is driven at: full once the clutch is fully
+            /// engaged or the cruise control holds a speed, the starting share otherwise
+            void _set_power_percentage(
+                    const RID &p_controlling, const MaszynaMoverDieselConfiguration &p_configuration,
+                    double p_velocity);
 
         protected:
             static void _bind_methods();

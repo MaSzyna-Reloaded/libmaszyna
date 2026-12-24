@@ -853,8 +853,11 @@ the logic into a separate class) instead of reaching into internals.
 Every function body - a member's, a static one's, a free function's - lives in the `.cpp` of its
 header; the `.hpp` holds declarations only. A body in a header is compiled into every file that
 includes it, puts implementation where a reader looks for the interface, and lets one change
-rebuild everything that includes it. Constant tables a class needs are defined in its `.cpp` too
-(a `static const` member, or an anonymous namespace there).
+rebuild everything that includes it. Constant tables a class needs are defined in its `.cpp` too,
+as a `static const` member the header declares. A type the code of a class uses - a struct, an
+enum, a table's row - is declared in the class's header, a private nested type where nothing
+outside needs it, never in its `.cpp` nor in an anonymous namespace there (operator, libmaszyna#538
+review).
 
 ```cpp
 // not this - MaszynaMoverCoupling.hpp, the mapping written in the header
@@ -869,8 +872,11 @@ static int flags_to_mover(BitField<CouplingFlags> p_flags);
 int MaszynaMoverCoupling::flags_to_mover(const BitField<CouplingFlags> p_flags) { ... }
 ```
 
-The only bodies a header may hold are what C++ requires there - a template - and the accessors
-the `MAKE_*` macros generate.
+The only bodies a header may hold are what C++ requires there - a template - the accessors the
+`MAKE_*` macros generate, and the small `inline` helpers several `.cpp` of one module share in a
+header of their own, where a member of one class would not belong: the AI driver's
+`driver_common` (`src/maszyna/driver/MaszynaDriverCommon.hpp`) - a vehicle's component, a step of
+the cab's controller, a command - called on every update by every core of the driver.
 
 ### Singletons C++
 

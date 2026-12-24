@@ -408,14 +408,6 @@ namespace godot {
             }
         }
         // the root's index breaks a tie: the roots are told apart whatever the sort
-        struct LargerFirst {
-                const LocalVector<uint32_t> *sizes = nullptr;
-                bool operator()(const uint32_t p_left, const uint32_t p_right) const {
-                    const uint32_t left = (*sizes)[p_left];
-                    const uint32_t right = (*sizes)[p_right];
-                    return left != right ? left > right : p_left < p_right;
-                }
-        };
         std::sort(group_roots.begin(), group_roots.end(), LargerFirst{&group_sizes});
         // group_sizes becomes each root's next free place in group_vehicles
         group_starts.resize(group_roots.size() + 1);

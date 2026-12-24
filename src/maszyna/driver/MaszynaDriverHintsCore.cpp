@@ -45,118 +45,6 @@
 #include <godot_cpp/core/math.hpp>
 
 namespace godot {
-    static constexpr const char *HINT_NAMES[MaszynaDriverHintsCore::HINT_MAX] = {
-            "BATTERY_ON",
-            "BATTERY_OFF",
-            "RADIO_ON",
-            "RADIO_OFF",
-            "RADIO_CHANNEL",
-            "OIL_PUMP_ON",
-            "OIL_PUMP_OFF",
-            "FUEL_PUMP_ON",
-            "FUEL_PUMP_OFF",
-            "PANTOGRAPH_AIR_SOURCE_SET_MAIN",
-            "PANTOGRAPH_AIR_SOURCE_SET_AUXILIARY",
-            "PANTOGRAPH_COMPRESSOR_ON",
-            "PANTOGRAPH_COMPRESSOR_OFF",
-            "PANTOGRAPHS_VALVE_ON",
-            "PANTOGRAPHS_VALVE_OFF",
-            "FRONT_PANTOGRAPH_VALVE_ON",
-            "FRONT_PANTOGRAPH_VALVE_OFF",
-            "REAR_PANTOGRAPH_VALVE_ON",
-            "REAR_PANTOGRAPH_VALVE_OFF",
-            "CONVERTER_ON",
-            "CONVERTER_OFF",
-            "PRIMARY_CONVERTER_OVERLOAD_RESET",
-            "MAIN_CIRCUIT_GROUND_RESET",
-            "TRACTION_MOTOR_OVERLOAD_RESET",
-            "LINE_BREAKER_CLOSE",
-            "LINE_BREAKER_OPEN",
-            "COMPRESSOR_ON",
-            "COMPRESSOR_OFF",
-            "FRONT_MOTOR_BLOWERS_ON",
-            "FRONT_MOTOR_BLOWERS_OFF",
-            "REAR_MOTOR_BLOWERS_ON",
-            "REAR_MOTOR_BLOWERS_OFF",
-            "SPRING_BRAKE_ON",
-            "SPRING_BRAKE_OFF",
-            "MANUAL_BRAKE_ON",
-            "MANUAL_BRAKE_OFF",
-            "MASTER_CONTROLLER_SET_IDLE",
-            "MASTER_CONTROLLER_SET_SERIES_MODE",
-            "WATER_HEATER_ON",
-            "WATER_HEATER_OFF",
-            "WATER_HEATER_BREAKER_ON",
-            "WATER_HEATER_BREAKER_OFF",
-            "WATER_PUMP_ON",
-            "WATER_PUMP_OFF",
-            "WATER_PUMP_BREAKER_ON",
-            "WATER_PUMP_BREAKER_OFF",
-            "WATER_CIRCUITS_LINK_ON",
-            "WATER_CIRCUITS_LINK_OFF",
-            "WAIT_TEMPERATURE_TOO_LOW",
-            "MASTER_CONTROLLER_SET_ZERO_SPEED",
-            "MASTER_CONTROLLER_SET_REVERSER_UNLOCK",
-            "TRAIN_BRAKE_SET_PIPE_UNLOCK",
-            "MAIN_PIPE_UNLOCK",
-            "TRAIN_BRAKE_RELEASE",
-            "TRAIN_BRAKE_APPLY",
-            "DIRECTION_FORWARD",
-            "DIRECTION_BACKWARD",
-            "DIRECTION_OTHER",
-            "DIRECTION_NONE",
-            "WAIT_PRESSURE_TOO_LOW",
-            "WAIT_PANTOGRAPH_PRESSURE_TOO_LOW",
-            "SANDING_ON",
-            "SANDING_OFF",
-            "CONSIST_DOOR_LOCKS_ON",
-            "DEPARTURE_SIGNAL_ON",
-            "DEPARTURE_SIGNAL_OFF",
-            "DOOR_RIGHT_OPEN",
-            "DOOR_RIGHT_CLOSE",
-            "DOOR_LEFT_OPEN",
-            "DOOR_LEFT_CLOSE",
-            "DOOR_RIGHT_PERMIT_ON",
-            "DOOR_RIGHT_PERMIT_OFF",
-            "DOOR_LEFT_PERMIT_ON",
-            "DOOR_LEFT_PERMIT_OFF",
-            "DOOR_PERMIT_REVOKE_ALL",
-            "HORN_ON",
-            "HORN_OFF",
-            "CONSIST_LIGHTS_ON",
-            "CONSIST_LIGHTS_OFF",
-            "CONSIST_HEATING_ON",
-            "CONSIST_HEATING_OFF",
-            "SECURITY_SYSTEM_RESET",
-            "SHP_SYSTEM_RESET",
-            "COUPLING_ADAPTER_ATTACH",
-            "COUPLING_ADAPTER_REMOVE",
-            "SECOND_CONTROLLER_SET_ZERO",
-            "TRACTIVE_FORCE_DECREASE",
-            "TRACTIVE_FORCE_INCREASE",
-            "BRAKING_FORCE_DECREASE",
-            "BRAKING_FORCE_INCREASE",
-            "BRAKING_FORCE_SET_ZERO",
-            "BRAKING_FORCE_LAP",
-            "INDEPENDENT_BRAKE_APPLY",
-            "INDEPENDENT_BRAKE_RELEASE",
-            "INDEPENDENT_BRAKE_RELEASE_OTHER_END",
-            "ANTISLIP",
-            "WAIT_LOAD_EXCHANGE",
-            "WAIT_DEPARTURE_TIME",
-            "HEADCODE_PC1",
-            "HEADCODE_PC2",
-            "HEADCODE_PC5",
-            "HEADCODE_TB1",
-            "LIGHTS_OFF",
-            "RELEASER_ON",
-            "RELEASER_OFF",
-            "BUFFERS_COMPRESS",
-            "CAB_ACTIVATION",
-            "CAB_DEACTIVATION",
-            "CAB_DEACTIVATION_OTHER_END",
-    };
-
     using driver_common::brake_of;
     using driver_common::component;
     using driver_common::controller_of;
@@ -828,49 +716,8 @@ namespace godot {
                 return true;
         }
     }
-    /// What a hint's cue does and takes away (MaszynaDriverHints' SWITCHES, BUTTONS, PANTOGRAPH_VALVES,
-    /// COMMANDS, MOTOR_BLOWERS, GROUPS, OPPOSITES, PRECEDING, UNKEPT, DOOR_OPERATIONS), by hint
-    struct HintTable {
-            using Device = MaszynaDriverHintsCore::Device;
-            /// A command's value: none, or a switch's position
-            enum Value {
-                VALUE_NONE,
-                VALUE_FALSE,
-                VALUE_TRUE,
-            };
-            struct Switch {
-                    StringName control;
-                    bool position = false;
-            };
-            struct Valve {
-                    bool valid = false;
-                    RailVehicleEnginePowerSource::PantographSelector pantograph =
-                            RailVehicleEnginePowerSource::PANTOGRAPH_FIRST;
-                    RailVehicleEnginePowerSource::ValveOperation operation =
-                            RailVehicleEnginePowerSource::VALVE_OPERATION_ENABLE;
-            };
-            struct Command {
-                    Device device = MaszynaDriverHintsCore::DEVICE_OCCUPIED;
-                    StringName command;
-                    Value value = VALUE_NONE;
-            };
-            struct Blowers {
-                    StringName on;
-                    StringName switch_off;
-            };
-            Switch switches[MaszynaDriverHintsCore::HINT_MAX];
-            StringName buttons[MaszynaDriverHintsCore::HINT_MAX];
-            Valve valves[MaszynaDriverHintsCore::HINT_MAX];
-            Command commands[MaszynaDriverHintsCore::HINT_MAX];
-            Blowers blowers[MaszynaDriverHintsCore::HINT_MAX];
-            /// GROUPS and OPPOSITES, in that order: the hints a hint's cue takes away
-            LocalVector<MaszynaDriverHintsCore::Hint> ruled_out[MaszynaDriverHintsCore::HINT_MAX];
-            LocalVector<MaszynaDriverHintsCore::Hint> preceding[MaszynaDriverHintsCore::HINT_MAX];
-            bool unkept[MaszynaDriverHintsCore::HINT_MAX] = {};
-            bool door_operations[MaszynaDriverHintsCore::HINT_MAX] = {};
-    };
 
-    static const HintTable &hint_table() {
+    const MaszynaDriverHintsCore::HintTable &MaszynaDriverHintsCore::_hint_table() {
         using H = MaszynaDriverHintsCore;
         static const HintTable table = [] {
             HintTable t;
@@ -1079,29 +926,7 @@ namespace godot {
         return table;
     }
 
-    /// The cab controls cue() operates (MaszynaDriverHints' constants)
-    struct HintControls {
-            StringName line_breaker_close = "main_on_bt";
-            StringName line_breaker_open = "main_off_bt";
-            StringName reverser = "dirkey";
-            StringName security_reset = "security_reset_bt";
-            StringName cabsignal_reset = "shp_reset_bt";
-            StringName releaser = "releaser_bt";
-            StringName toggle = "toggle";
-            StringName hold = "hold";
-            StringName release = "release";
-            StringName increase = "increase";
-            StringName decrease = "decrease";
-            StringName pantograph_valve_operate = "pantograph_valve_operate";
-            StringName horn_low = "horn_low";
-            StringName horn_high = "horn_high";
-            StringName compartment_lights = "compartment_lights";
-            StringName compartment_lights_switch_off = "compartment_lights_switch_off";
-            StringName manual_brake_increase = "manual_brake_increase";
-            StringName manual_brake_decrease = "manual_brake_decrease";
-    };
-
-    static const HintControls &hint_controls() {
+    const MaszynaDriverHintsCore::HintControls &MaszynaDriverHintsCore::_hint_controls() {
         static const HintControls controls;
         return controls;
     }
@@ -1141,7 +966,7 @@ namespace godot {
 
     int64_t MaszynaDriverHintsCore::command_device(const int64_t p_hint) {
         ERR_FAIL_INDEX_V(p_hint, HINT_MAX, -1);
-        const HintTable::Command &command = hint_table().commands[p_hint];
+        const HintTable::Command &command = _hint_table().commands[p_hint];
         return command.command.is_empty() ? -1 : static_cast<int64_t>(command.device);
     }
 
@@ -1194,8 +1019,8 @@ namespace godot {
             MaszynaDriverSituation &p_situation, const Hint p_hint, double p_parameter,
             const MaszynaDriverHintAction &p_action) {
         ERR_FAIL_INDEX_V(p_hint, HINT_MAX, false);
-        const HintTable &table = hint_table();
-        const HintControls &controls = hint_controls();
+        const HintTable &table = _hint_table();
+        const HintControls &controls = _hint_controls();
         const RID vehicle = p_situation.get_vehicle();
         const RID cabin = p_situation.get_cabin();
         const RID controlling = p_situation.get_controlling();

@@ -1,13 +1,5 @@
 #include "MaszynaAIDriverStateCore.hpp"
 
-/// An object property of the class `p_class` named `p_name`, of the class `p_type`
-#define BIND_OBJECT_PROPERTY(p_class, p_name, p_type)                                                                  \
-    ClassDB::bind_method(D_METHOD("set_" #p_name, "value"), &p_class::set_##p_name);                                   \
-    ClassDB::bind_method(D_METHOD("get_" #p_name), &p_class::get_##p_name);                                            \
-    ADD_PROPERTY(                                                                                                      \
-            PropertyInfo(Variant::OBJECT, #p_name, PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT, p_type),            \
-            "set_" #p_name, "get_" #p_name)
-
 namespace godot {
     MaszynaAIDriverStateCore::MaszynaAIDriverStateCore() {
         orders.resize(MAX_ORDERS);
@@ -49,11 +41,11 @@ namespace godot {
         BIND_PROPERTY(MaszynaAIDriverStateCore, Variant::BOOL, departure_warned);
         BIND_PROPERTY(MaszynaAIDriverStateCore, Variant::FLOAT, reaction_time);
         BIND_PROPERTY(MaszynaAIDriverStateCore, Variant::FLOAT, update_due);
-        BIND_OBJECT_PROPERTY(MaszynaAIDriverStateCore, trainset, "MaszynaDriverTrainsetCore");
-        BIND_OBJECT_PROPERTY(MaszynaAIDriverStateCore, speed, "MaszynaDriverSpeedCore");
-        BIND_OBJECT_PROPERTY(MaszynaAIDriverStateCore, braking, "MaszynaDriverBrakingCore");
-        BIND_OBJECT_PROPERTY(MaszynaAIDriverStateCore, traction, "MaszynaDriverTractionCore");
-        BIND_OBJECT_PROPERTY(MaszynaAIDriverStateCore, route, "MaszynaDriverRouteCore");
+        BIND_PROPERTY_OBJECT(MaszynaAIDriverStateCore, trainset, "MaszynaDriverTrainsetCore");
+        BIND_PROPERTY_OBJECT(MaszynaAIDriverStateCore, speed, "MaszynaDriverSpeedCore");
+        BIND_PROPERTY_OBJECT(MaszynaAIDriverStateCore, braking, "MaszynaDriverBrakingCore");
+        BIND_PROPERTY_OBJECT(MaszynaAIDriverStateCore, traction, "MaszynaDriverTractionCore");
+        BIND_PROPERTY_OBJECT(MaszynaAIDriverStateCore, route, "MaszynaDriverRouteCore");
         ClassDB::bind_method(D_METHOD("get_order"), &MaszynaAIDriverStateCore::get_order);
         ClassDB::bind_method(D_METHOD("order_set", "index", "order"), &MaszynaAIDriverStateCore::order_set);
         ClassDB::bind_method(D_METHOD("orders_fill", "order"), &MaszynaAIDriverStateCore::orders_fill);

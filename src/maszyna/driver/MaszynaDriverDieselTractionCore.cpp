@@ -35,6 +35,20 @@ namespace godot {
         BIND_PROPERTY(MaszynaDriverDieselTractionCore, Variant::INT, power_percentage_speed);
     }
 
+
+    void MaszynaDriverDieselTractionCore::_set_power_percentage(
+            const RID &p_controlling, const MaszynaMoverDieselConfiguration &p_configuration, const double p_velocity) {
+        const Ref<RailVehicleSpeedControl> control = speed_control_of(p_controlling);
+        const bool cruising =
+                control.is_valid() && control->get_speed_control_enabled() && second_position(p_controlling) > 0;
+        const bool clutch_engaged = p_velocity > p_configuration.get_clutch_min_velocity_full_engage();
+        if (clutch_engaged || cruising) {
+            power_percentage = FULL_POWER;
+        } else {
+            power_percentage = STARTING_POWER;
+        }
+    }
+
     bool MaszynaDriverDieselTractionCore::increase(MaszynaDriverSituation &p_situation) {
         cruise(p_situation);
         const RID cabin = p_situation.get_cabin();
@@ -49,12 +63,7 @@ namespace godot {
         bool moved = false;
         if (driver_common::eim_control_type(controlling) != MaszynaMoverEngineConfiguration::EIM_CONTROL_DIRECT) {
             if (ready) {
-                const Ref<RailVehicleSpeedControl> control = speed_control_of(controlling);
-                const bool cruising =
-                        control.is_valid() && control->get_speed_control_enabled() && second_position(controlling) > 0;
-                power_percentage = velocity > configuration->get_clutch_min_velocity_full_engage() || cruising
-                                           ? FULL_POWER
-                                           : STARTING_POWER;
+                _set_power_percentage(controlling, *configuration.ptr(), velocity);
             }
             return false;
         }

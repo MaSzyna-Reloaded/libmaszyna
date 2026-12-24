@@ -29,27 +29,6 @@ namespace godot {
     using driver_common::vehicle_speed;
     using Hints = MaszynaDriverHintsCore;
 
-    /// The names the update reads the timetable by and sends the vehicle
-    struct DriverNames {
-            StringName announce = MaszynaAIDriverCore::ANNOUNCE_COMMAND;
-            StringName velocity = "velocity";
-            StringName station_index = "station_index";
-            StringName radio_channel = "radio_channel";
-            StringName get_entry_count = "get_entry_count";
-            StringName radio_channel_set = "radio_channel_set";
-            StringName doors_left_permit = "doors_left_permit";
-            StringName doors_right_permit = "doors_right_permit";
-            StringName doors_left = "doors_left";
-            StringName doors_right = "doors_right";
-            StringName doors_left_local = "doors_left_local";
-            StringName doors_right_local = "doors_right_local";
-    };
-
-    static const DriverNames &driver_names() {
-        static const DriverNames names;
-        return names;
-    }
-
     static Ref<RailVehicleDoors> doors_of(const RID &p_vehicle) {
         return component<RailVehicleDoors>(p_vehicle, VehicleComponentType::COMPONENT_DOORS);
     }
@@ -95,6 +74,11 @@ namespace godot {
         ClassDB::bind_static_method(
                 "MaszynaAIDriverCore", D_METHOD("start_closing_doors", "situation"),
                 &MaszynaAIDriverCore::start_closing_doors);
+    }
+
+    const MaszynaAIDriverCore::Names &MaszynaAIDriverCore::_names() {
+        static const Names names;
+        return names;
     }
 
     void MaszynaAIDriverCore::driver_set_state(const RID &p_driver, const Ref<MaszynaAIDriverStateCore> &p_state) {
@@ -206,7 +190,6 @@ namespace godot {
         // build time: read by name
         Object *timetable = Object::cast_to<Object>(state.get("timetable"));
         ERR_FAIL_NULL(timetable);
-        const DriverNames &names = driver_names();
         // the time since the last update: the reaction time it was scheduled with, and how late it came -
         // the original's timers take every frame's dt (LastReactionTime += dt, Driver.cpp:5985)
         const double elapsed =
@@ -243,25 +226,114 @@ namespace godot {
             state.set_velocity(pressing ? PRESSING_VELOCITY : 0.0);
             state.set_velocity_next(0.0);
         }
-        // what the train announces: to every vehicle of it, the driver's own and along its couplings either
-        // way, each with a PA system taking it (TController::announce(), Driver.cpp:4446-4449)
-        const TypedArray<int64_t> announcements = route.get_announcements();
-        const TypedArray<PackedStringArray> announcement_files = route.get_announcement_files();
+        _announce(vehicle, route);
+        _take_stop_orders(state_ref, vehicle, timetable);
+        const TypedArray<DriverCommand> commands = route.get_commands();
+        for (int64_t index = 0; index < commands.size(); ++index) {
+            handle_command(p_driver, commands[index]);
+        }
+        _send_guard_signal(state_ref, vehicle);
+        // gone from the stop, its dispatch is over (Driver.cpp:7449-7452)
+        if (Math::abs(directional_speed) > DISPATCH_MAX_SPEED) {
+            stations->dispatch_cancel(vehicle);
+        }
+        speed.pick(
+                state.get_order(), state.get_engine_active(), state.get_stop_here(),
+                stations->dispatch_get_step(vehicle), state.get_velocity(), state.get_shunt_velocity(),
+                timetable->get(_names().velocity), directional_speed, state.get_trainset(), state.get_route(),
+                EASY_REACTION_TIME, state.get_braking(),
+                rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(vehicle)));
+        _log_standing(state, vehicle, directional_speed);
+        state.set_reaction_time(speed.get_reaction_time());
+        _check_route_behind(state);
+        // the engine it drives decides how (IncSpeed()'s switch on the engine type, Driver.cpp:3409)
+        const RailVehicleEngine::EngineType engine_type = driver_common::engine_type(vehicle);
+        if (state.get_traction()->get_engine_type() != engine_type) {
+            state.set_traction(MaszynaDriverTractionCore::create(engine_type));
+        }
+        const Ref<MaszynaDriverSituation> situation_ref = _read_situation(state_ref);
+        ERR_FAIL_COND(situation_ref.is_null());
+        MaszynaDriverSituation &situation = *situation_ref.ptr();
+        MaszynaDriverTractionCore &traction = *state.get_traction().ptr();
+        traction.read(situation, elapsed);
+        // the steps the vehicle now shows done leave the hints (update_hints(), Driver.cpp:4987)
+        Hints::update(situation);
+        const bool in_control = control_active(vehicle);
+        _check_cab(situation, p_driver);
+        // the doors warned of at their closing close now (Doors(), Driver.cpp:4374-4378)
+        if (state.get_departure_warned()) {
+            Hints::cue(situation, Hints::DEPARTURE_SIGNAL_OFF);
+            _close_doors(situation);
+        }
+        _set_radio_channel(situation, state, timetable);
+        // waiting for the passengers (adjust_desired_speed_for_limits(), Driver.cpp:7550-7555)
+        if (stations->dispatch_get_step(vehicle) == StationServer::DISPATCH_STEP_EXCHANGE) {
+            Hints::cue(situation, Hints::WAIT_LOAD_EXCHANGE);
+        }
+        if (route.get_waiting_for_departure()) {
+            Hints::cue(situation, Hints::WAIT_DEPARTURE_TIME);
+        }
+        _control_security_system(situation, elapsed);
+        if (state.get_engine_active()) {
+            _control_horns(situation, state);
+            _control_delayed(situation, state, in_control);
+        }
+        // the controllers held by time back to holding, the power and the brakes, the controllers
+        // held by time set to work until the next update (UpdateSituation(), Driver.cpp:5016-5027)
+        if (in_control) {
+            traction.check_time_controllers(situation);
+            braking.check_time_controllers(situation);
+        }
+        const Ref<RailVehicleDoors> own_doors = doors_of(vehicle);
+        _close_doors_to_go(situation, state, own_doors);
+        _revoke_door_permits(situation, own_doors);
+        // the same for the independent brake of a car left: it brakes that car whatever the cab driving
+        if (_asks_for_power(situation)) {
+            Hints::cue(situation, Hints::INDEPENDENT_BRAKE_RELEASE_OTHER_END);
+        }
+        braking.control_main_pipe(situation);
+        if (traction.prepare(situation)) {
+            braking.control_releaser(situation);
+            traction.control(situation);
+            braking.control(situation, elapsed);
+        }
+        if (in_control) {
+            traction.set_time_controllers(situation);
+            braking.set_time_controllers(situation);
+        }
+        _follow_orders(situation_ref, state_ref, vehicle, in_control);
+        state.set_update_due(simulation->simulation_get_time() + state.get_reaction_time());
+        driver_server->driver_schedule_update(p_driver, state.get_reaction_time());
+    }
+
+    void MaszynaAIDriverCore::_announce(const RID &p_vehicle, const MaszynaDriverRouteCore &p_route) {
+        VehicleServer *vehicle_server = VehicleServer::get_instance();
+        RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
+        ERR_FAIL_NULL(vehicle_server);
+        ERR_FAIL_NULL(rail_vehicles);
+        const StringName &announce = _names().announce;
+        const TypedArray<int64_t> announcements = p_route.get_announcements();
+        const TypedArray<PackedStringArray> announcement_files = p_route.get_announcement_files();
         for (int64_t index = 0; index < announcements.size(); ++index) {
             const int64_t announcement = announcements[index];
             const PackedStringArray files = announcement_files[index];
-            if (vehicle_server->vehicle_get_commands(vehicle).has(names.announce)) {
-                vehicle_server->vehicle_send_command(vehicle, names.announce, announcement, files);
+            if (vehicle_server->vehicle_get_commands(p_vehicle).has(announce)) {
+                vehicle_server->vehicle_send_command(p_vehicle, announce, announcement, files);
             }
             for (const RailVehicleController::CouplerEnd end:
                  {RailVehicleController::COUPLER_END_FRONT, RailVehicleController::COUPLER_END_REAR}) {
                 rail_vehicles->vehicle_send_line_command(
-                        vehicle, end, RailVehicleController::COUPLING_FLAG_COUPLER, names.announce, announcement,
-                        files);
+                        p_vehicle, end, RailVehicleController::COUPLING_FLAG_COUPLER, announce, announcement, files);
             }
         }
-        // what its passenger stop asked of the orders (TableUpdateStopPoint(), Driver.cpp:1258-1370)
-        const TypedArray<int64_t> stop_orders = route.get_stop_orders();
+    }
+
+    void MaszynaAIDriverCore::_take_stop_orders(
+            const Ref<MaszynaAIDriverStateCore> &p_state, const RID &p_vehicle, Object *p_timetable) {
+        StationServer *stations = StationServer::get_instance();
+        ERR_FAIL_NULL(stations);
+        MaszynaAIDriverStateCore &state = *p_state.ptr();
+        const TypedArray<int64_t> stop_orders = state.get_route()->get_stop_orders();
         for (int64_t index = 0; index < stop_orders.size(); ++index) {
             const int64_t stop_order = stop_orders[index];
             switch (stop_order) {
@@ -279,291 +351,298 @@ namespace godot {
                     state.set_stop_here(false);
                     break;
                 case MaszynaDriverRouteCore::STOP_ORDER_OBEY_TRAIN:
-                    _call_order_next(state_ref, ORDER_OBEY_TRAIN);
+                    _call_order_next(p_state, ORDER_OBEY_TRAIN);
                     break;
                 case MaszynaDriverRouteCore::STOP_ORDER_TURN_THEN_TRAIN:
                 case MaszynaDriverRouteCore::STOP_ORDER_TURN_THEN_SHUNT:
-                    if (state.get_orders()[(state.get_order_position() + 1) % MAX_ORDERS] != ORDER_CHANGE_DIRECTION) {
-                        _call_order_push(state_ref, ORDER_CHANGE_DIRECTION);
-                        _call_order_push(
-                                state_ref, stop_order == MaszynaDriverRouteCore::STOP_ORDER_TURN_THEN_TRAIN
-                                                   ? ORDER_OBEY_TRAIN
-                                                   : ORDER_SHUNT);
-                    }
+                    _take_turn(p_state, stop_order);
                     break;
                 case MaszynaDriverRouteCore::STOP_ORDER_NEXT_ORDER:
-                    _call_jump_to_next_order(state_ref, vehicle);
+                    _call_jump_to_next_order(p_state, p_vehicle);
                     break;
                 case MaszynaDriverRouteCore::STOP_ORDER_LOAD_EXCHANGE:
                     // the station's passengers, and the train's dispatch waits for them (Driver.cpp:1233-1241)
-                    GDVIRTUAL_CALL(_load_exchange, state_ref, vehicle);
+                    GDVIRTUAL_CALL(_load_exchange, p_state, p_vehicle);
                     break;
                 case MaszynaDriverRouteCore::STOP_ORDER_DEPART:
                     // no departure time to wait for: its dispatch ends once the exchange is done and the
                     // doors are closed (MaszynaAIDriver._update())
-                    stations->dispatch_depart(vehicle);
+                    stations->dispatch_depart(p_vehicle);
                     break;
-                case MaszynaDriverRouteCore::STOP_ORDER_GUARD_SIGNAL: {
-                    // the timetable lets it go: its doors close once the passengers are done
-                    stations->dispatch_depart(vehicle);
-                    // on the radio channel of the station left (Driver.cpp:1103-1112), once the train
-                    // may go (Driver.cpp:1313-1316)
-                    const int64_t left_channel = timetable->call(
-                            names.radio_channel, static_cast<int64_t>(timetable->get(names.station_index)) - 1);
-                    if (state.get_guard_radio() != 0 && left_channel > 0) {
-                        state.set_guard_radio(left_channel);
-                    }
-                    state.set_guard_signal_due(_call_has_guard_signal(state_ref));
+                case MaszynaDriverRouteCore::STOP_ORDER_GUARD_SIGNAL:
+                    _take_guard_signal(p_state, p_vehicle, p_timetable);
                     break;
-                }
                 default:
                     break;
             }
         }
-        const TypedArray<DriverCommand> commands = route.get_commands();
-        for (int64_t index = 0; index < commands.size(); ++index) {
-            handle_command(p_driver, commands[index]);
+    }
+
+    void MaszynaAIDriverCore::_take_turn(const Ref<MaszynaAIDriverStateCore> &p_state, const int64_t p_stop_order) {
+        const MaszynaAIDriverStateCore &state = *p_state.ptr();
+        if (state.get_orders()[(state.get_order_position() + 1) % MAX_ORDERS] == ORDER_CHANGE_DIRECTION) {
+            return;
         }
-        // the guard's message, once the way is clear and the stop waited out - to a player's train as
-        // much as to its own (UpdateObeyTrain(), Driver.cpp:6850-6884)
-        if (state.get_guard_signal_due() && state.get_order() == ORDER_OBEY_TRAIN &&
-            speed.get_velocity_desired() > 0.0) {
-            state.set_guard_signal_due(false);
-            GDVIRTUAL_CALL(_transmit_guard_signal, state_ref, vehicle);
-            state.get_traction()->hold(GUARD_HOLD_TIME);
+        _call_order_push(p_state, ORDER_CHANGE_DIRECTION);
+        _call_order_push(
+                p_state,
+                p_stop_order == MaszynaDriverRouteCore::STOP_ORDER_TURN_THEN_TRAIN ? ORDER_OBEY_TRAIN : ORDER_SHUNT);
+    }
+
+    void MaszynaAIDriverCore::_take_guard_signal(
+            const Ref<MaszynaAIDriverStateCore> &p_state, const RID &p_vehicle, Object *p_timetable) {
+        StationServer *stations = StationServer::get_instance();
+        ERR_FAIL_NULL(stations);
+        const Names &names = _names();
+        MaszynaAIDriverStateCore &state = *p_state.ptr();
+        // the timetable lets it go: its doors close once the passengers are done
+        stations->dispatch_depart(p_vehicle);
+        // on the radio channel of the station left (Driver.cpp:1103-1112), once the train may go
+        // (Driver.cpp:1313-1316)
+        const int64_t left_channel =
+                p_timetable->call(names.radio_channel, static_cast<int64_t>(p_timetable->get(names.station_index)) - 1);
+        if (state.get_guard_radio() != 0 && left_channel > 0) {
+            state.set_guard_radio(left_channel);
         }
-        // gone from the stop, its dispatch is over (Driver.cpp:7449-7452)
-        if (Math::abs(directional_speed) > DISPATCH_MAX_SPEED) {
-            stations->dispatch_cancel(vehicle);
+        state.set_guard_signal_due(_call_has_guard_signal(p_state));
+    }
+
+    void MaszynaAIDriverCore::_send_guard_signal(const Ref<MaszynaAIDriverStateCore> &p_state, const RID &p_vehicle) {
+        MaszynaAIDriverStateCore &state = *p_state.ptr();
+        if (!state.get_guard_signal_due() || state.get_order() != ORDER_OBEY_TRAIN ||
+            !(state.get_speed()->get_velocity_desired() > 0.0)) {
+            return;
         }
-        speed.pick(
-                state.get_order(), state.get_engine_active(), state.get_stop_here(),
-                stations->dispatch_get_step(vehicle), state.get_velocity(), state.get_shunt_velocity(),
-                timetable->get(names.velocity), directional_speed, state.get_trainset(), state.get_route(),
-                EASY_REACTION_TIME, state.get_braking(),
-                rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(vehicle)));
-        // why a driver told to drive stands, and what lies ahead of it
-        if ((state.get_order() & (ORDER_SHUNT | ORDER_LOOSE_SHUNT | ORDER_OBEY_TRAIN | ORDER_BANK)) != 0 &&
-            Math::abs(directional_speed) < NO_MOVEMENT_SPEED && speed.get_velocity_desired() == 0.0) {
-            const Ref<RailVehicleNeighbour> obstacle = route.get_obstacle();
-            driver_common::ai_debug(
-                    "standing %s order=%d stop_reason=%d stop_here=%s velocity=%.1f limit=%.1f signal=%.1f"
-                    " signal_next=%.1f next=%.1f proximity=%.1f obstacle=%.1f ahead=[%s]",
-                    Array::make(
-                            driver_common::vehicle_id(vehicle), state.get_order(),
-                            static_cast<int64_t>(speed.get_stop_reason()), state.get_stop_here(), state.get_velocity(),
-                            route.get_velocity_limit(), route.get_signal_velocity(), route.get_signal_velocity_next(),
-                            route.get_velocity_next(), route.get_proximity_distance(),
-                            obstacle.is_valid() ? obstacle->get_distance() : Math::NaN, route.describe_ahead()));
+        state.set_guard_signal_due(false);
+        GDVIRTUAL_CALL(_transmit_guard_signal, p_state, p_vehicle);
+        state.get_traction()->hold(GUARD_HOLD_TIME);
+    }
+
+    void MaszynaAIDriverCore::_log_standing(
+            const MaszynaAIDriverStateCore &p_state, const RID &p_vehicle, const double p_directional_speed) {
+        const MaszynaDriverSpeedCore &speed = *p_state.get_speed().ptr();
+        if ((p_state.get_order() & (ORDER_SHUNT | ORDER_LOOSE_SHUNT | ORDER_OBEY_TRAIN | ORDER_BANK)) == 0 ||
+            !(Math::abs(p_directional_speed) < NO_MOVEMENT_SPEED) || speed.get_velocity_desired() != 0.0) {
+            return;
         }
-        state.set_reaction_time(speed.get_reaction_time());
-        // check_route_behind() (Driver.cpp:8238-8266): the way ahead closed, a shunting driver turns back
-        // to a signal behind that lets it go (MaszynaAIDriver._update())
-        const int64_t order = state.get_order();
+        const MaszynaDriverRouteCore &route = *p_state.get_route().ptr();
+        const Ref<RailVehicleNeighbour> obstacle = route.get_obstacle();
+        driver_common::ai_debug(
+                "standing %s order=%d stop_reason=%d stop_here=%s velocity=%.1f limit=%.1f signal=%.1f"
+                " signal_next=%.1f next=%.1f proximity=%.1f obstacle=%.1f ahead=[%s]",
+                Array::make(
+                        driver_common::vehicle_id(p_vehicle), p_state.get_order(),
+                        static_cast<int64_t>(speed.get_stop_reason()), p_state.get_stop_here(), p_state.get_velocity(),
+                        route.get_velocity_limit(), route.get_signal_velocity(), route.get_signal_velocity_next(),
+                        route.get_velocity_next(), route.get_proximity_distance(),
+                        obstacle.is_valid() ? obstacle->get_distance() : Math::NaN, route.describe_ahead()));
+    }
+
+    void MaszynaAIDriverCore::_check_route_behind(MaszynaAIDriverStateCore &p_state) {
+        MaszynaDriverRouteCore &route = *p_state.get_route().ptr();
+        const int64_t order = p_state.get_order();
         const bool coupling =
                 (order & ORDER_CONNECT) != 0 && route.get_obstacle().is_valid() &&
                 route.get_obstacle()->get_distance() < MIN(CONNECT_SCAN_DISTANCE, route.get_first_semaphore_distance());
-        if (route.get_velocity_next() == 0.0 && !state.get_coupling_vehicle().is_valid() && !coupling) {
-            const int64_t behind = route.backward_scan(order, state.get_trainset());
-            if (behind != MaszynaDriverRouteCore::BACKWARD_COMMAND_NONE) {
-                // a memory's command there is taken without moving (uncoupling at the end of a siding)
-                if (behind == MaszynaDriverRouteCore::BACKWARD_COMMAND_COMMAND) {
-                    state.set_stop_here(true);
-                }
-                state.set_direction_order(-state.get_direction());
-                PackedInt32Array orders = state.get_orders();
-                orders.set(state.get_order_position(), static_cast<int32_t>(order | ORDER_CHANGE_DIRECTION));
-                state.set_orders(orders);
-            }
+        if (route.get_velocity_next() != 0.0 || p_state.get_coupling_vehicle().is_valid() || coupling) {
+            return;
         }
-        // the engine it drives decides how (IncSpeed()'s switch on the engine type, Driver.cpp:3409)
-        const RailVehicleEngine::EngineType engine_type = driver_common::engine_type(vehicle);
-        if (state.get_traction()->get_engine_type() != engine_type) {
-            state.set_traction(MaszynaDriverTractionCore::create(engine_type));
+        const int64_t behind = route.backward_scan(order, p_state.get_trainset());
+        if (behind == MaszynaDriverRouteCore::BACKWARD_COMMAND_NONE) {
+            return;
         }
-        const Ref<MaszynaDriverSituation> situation_ref = _read_situation(state_ref);
-        ERR_FAIL_COND(situation_ref.is_null());
-        MaszynaDriverSituation &situation = *situation_ref.ptr();
-        MaszynaDriverTractionCore &traction = *state.get_traction().ptr();
-        traction.read(situation, elapsed);
-        // the steps the vehicle now shows done leave the hints (update_hints(), Driver.cpp:4987)
-        Hints::update(situation);
-        const bool in_control = control_active(vehicle);
-        // the cab the crew sits in switched on, another one off (determine_consist_state(),
-        // Driver.cpp:6013-6022)
+        // a memory's command there is taken without moving (uncoupling at the end of a siding)
+        if (behind == MaszynaDriverRouteCore::BACKWARD_COMMAND_COMMAND) {
+            p_state.set_stop_here(true);
+        }
+        p_state.set_direction_order(-p_state.get_direction());
+        p_state.order_set(p_state.get_order_position(), order | ORDER_CHANGE_DIRECTION);
+    }
+
+    void MaszynaAIDriverCore::_check_cab(MaszynaDriverSituation &p_situation, const RID &p_driver) {
+        const RID vehicle = p_situation.get_vehicle();
         const Ref<RailVehicleMasterController> master = driver_common::any_master_of(vehicle);
+        if (master.is_null()) {
+            return;
+        }
         const Ref<MaszynaMoverRailVehicleController> controller =
                 controller_of<MaszynaMoverRailVehicleController>(vehicle);
         const bool powered = _power24_available(vehicle);
-        if (master.is_valid() && master->get_cabin() == 0 && powered) {
-            Hints::cue(situation, Hints::CAB_ACTIVATION);
-        } else if (
-                master.is_valid() && controller.is_valid() && !controller->get_cntrl_automatic_cab_activation() &&
-                (master->get_cabin() == -_cabin_direction(p_driver) || !master->is_cabin_master() || !powered)) {
-            // the deactivation done where it can be: the cab with the control, else the player is sent
-            // back to it (CabDeactivisation() takes only IsCabMaster(), Mover.cpp:2684)
-            const bool here = master->is_cabin_master() || !powered;
-            Hints::cue(situation, here ? Hints::CAB_DEACTIVATION : Hints::CAB_DEACTIVATION_OTHER_END);
-            // the independent brake left applied there let off on the same way back
-            if (!here) {
-                Hints::cue(situation, Hints::INDEPENDENT_BRAKE_RELEASE_OTHER_END);
-            }
+        if (master->get_cabin() == 0 && powered) {
+            Hints::cue(p_situation, Hints::CAB_ACTIVATION);
+            return;
         }
-        // the doors warned of at their closing close now (Doors(), Driver.cpp:4374-4378)
-        if (state.get_departure_warned()) {
-            Hints::cue(situation, Hints::DEPARTURE_SIGNAL_OFF);
-            _close_doors(situation);
+        if (controller.is_null() || controller->get_cntrl_automatic_cab_activation()) {
+            return;
         }
-        // the timetable's radio channel of the next station, driving a train (TableUpdateStopPoint(),
-        // Driver.cpp:1123-1135)
-        if ((state.get_order() & (ORDER_OBEY_TRAIN | ORDER_BANK)) != 0 &&
-            static_cast<int64_t>(timetable->get(names.station_index)) <
-                    static_cast<int64_t>(timetable->call(names.get_entry_count))) {
-            const int64_t channel = timetable->call(names.radio_channel, timetable->get(names.station_index));
-            if (channel > 0) {
-                if (state.get_guard_radio() != 0) {
-                    state.set_guard_radio(channel);
-                }
-                // only when the driver's radio is on another channel (iRadioChannel != radiochannel)
-                if (state.get_radio_channel() != channel) {
-                    Hints::cue(
-                            situation, Hints::RADIO_CHANNEL, static_cast<double>(channel),
-                            [&state, &vehicle, channel]() {
-                                state.set_radio_channel(channel);
-                                send(vehicle, driver_names().radio_channel_set, channel);
-                            });
-                }
-            }
+        // a cab other than the crew's switched on, or one the crew cannot switch off here
+        const bool deactivating =
+                master->get_cabin() == -_cabin_direction(p_driver) || !master->is_cabin_master() || !powered;
+        if (!deactivating) {
+            return;
         }
-        // waiting for the passengers (adjust_desired_speed_for_limits(), Driver.cpp:7550-7555)
-        if (stations->dispatch_get_step(vehicle) == StationServer::DISPATCH_STEP_EXCHANGE) {
-            Hints::cue(situation, Hints::WAIT_LOAD_EXCHANGE);
+        // the deactivation done where it can be: the cab with the control, else the player is sent back
+        // to it (CabDeactivisation() takes only IsCabMaster(), Mover.cpp:2684)
+        const bool here = master->is_cabin_master() || !powered;
+        Hints::cue(p_situation, here ? Hints::CAB_DEACTIVATION : Hints::CAB_DEACTIVATION_OTHER_END);
+        // the independent brake left applied there let off on the same way back
+        if (!here) {
+            Hints::cue(p_situation, Hints::INDEPENDENT_BRAKE_RELEASE_OTHER_END);
         }
-        if (route.get_waiting_for_departure()) {
-            Hints::cue(situation, Hints::WAIT_DEPARTURE_TIME);
+    }
+
+    void MaszynaAIDriverCore::_set_radio_channel(
+            MaszynaDriverSituation &p_situation, MaszynaAIDriverStateCore &p_state, Object *p_timetable) {
+        const Names &names = _names();
+        if ((p_state.get_order() & (ORDER_OBEY_TRAIN | ORDER_BANK)) == 0) {
+            return;
         }
-        _control_security_system(situation, elapsed);
-        if (state.get_engine_active()) {
-            // control_horns() (Driver.cpp:6348-6368): the horn sounds while there is time left, and
-            // stops after
-            const Ref<MaszynaMoverRailVehicleHorns> horns =
-                    component<MaszynaMoverRailVehicleHorns>(vehicle, VehicleComponentType::COMPONENT_HORNS);
-            if (horns.is_valid() && state.get_warning_duration() > 0.0 && horns->get_horn() == 0) {
-                Hints::cue(situation, Hints::HORN_ON, DEFAULT_HORN);
-            } else if (horns.is_valid() && state.get_warning_duration() <= 0.0 && horns->get_horn() != 0) {
-                Hints::cue(situation, Hints::HORN_OFF);
-            }
-            // moving, the horn is due before the next start (Driver.cpp:6362-6367)
-            if (vehicle_speed(vehicle) > MOVEMENT_SPEED) {
-                state.set_start_horn_done(false);
-                state.set_start_horn(true);
-            }
-            // the horn before moving off, once the power comes on (Driver.cpp:6369-6377)
-            const Ref<RailVehicleMasterController> master_controller =
-                    driver_common::any_master_of(trainset.get_controlling());
-            if (state.get_start_horn_now() && trainset.get_ready() && master_controller.is_valid() &&
-                master_controller->get_main_position() > master_controller->get_main_no_power_position()) {
-                state.set_warning_duration(START_HORN_DURATION);
-                Hints::cue(situation, Hints::HORN_ON, DEFAULT_HORN);
-                state.set_start_horn_done(true);
-                state.set_start_horn_now(false);
-            }
-            MaszynaDriverPantographsCore::control(
-                    situation, driver_common::is_emu(vehicle), traction.get_action_time() <= 0.0);
-            // the delayed actions: the lights of its order kept up, and the doors closed (Driver.cpp:4933-4937)
-            if (traction.get_action_time() > 0.0) {
-                MaszynaDriverLightsCore::control(situation);
-                // control_doors() (Driver.cpp:6545-6566): once the train moves, or a player's engine is
-                // set past idle - not to shuffle the doors over a W4 stop taken at a crawl
-                if (_trainset_doors_open(state) &&
-                    (vehicle_speed(vehicle) > MOVEMENT_SPEED || (!in_control && traction.is_past_idle(situation)))) {
-                    _start_closing_doors(situation);
-                }
-            }
+        const int64_t station_index = p_timetable->get(names.station_index);
+        if (station_index >= static_cast<int64_t>(p_timetable->call(names.get_entry_count))) {
+            return;
         }
-        // the controllers held by time back to holding, the power and the brakes, the controllers
-        // held by time set to work until the next update (UpdateSituation(), Driver.cpp:5016-5027)
-        if (in_control) {
-            traction.check_time_controllers(situation);
-            braking.check_time_controllers(situation);
+        const int64_t channel = p_timetable->call(names.radio_channel, station_index);
+        if (channel <= 0) {
+            return;
         }
-        // the doors closed before the power comes on, told to go (increase_tractive_force(),
-        // Driver.cpp:8052-8057): a door of the trainset open, or the driver's permit given
-        const Ref<RailVehicleDoors> own_doors = doors_of(vehicle);
+        if (p_state.get_guard_radio() != 0) {
+            p_state.set_guard_radio(channel);
+        }
+        // only when the driver's radio is on another channel (iRadioChannel != radiochannel)
+        if (p_state.get_radio_channel() == channel) {
+            return;
+        }
+        const RID vehicle = p_situation.get_vehicle();
+        Hints::cue(p_situation, Hints::RADIO_CHANNEL, static_cast<double>(channel), [&p_state, &vehicle, channel]() {
+            p_state.set_radio_channel(channel);
+            send(vehicle, _names().radio_channel_set, channel);
+        });
+    }
+
+    void MaszynaAIDriverCore::_control_horns(MaszynaDriverSituation &p_situation, MaszynaAIDriverStateCore &p_state) {
+        const RID vehicle = p_situation.get_vehicle();
+        const Ref<MaszynaMoverRailVehicleHorns> horns =
+                component<MaszynaMoverRailVehicleHorns>(vehicle, VehicleComponentType::COMPONENT_HORNS);
+        if (horns.is_valid() && p_state.get_warning_duration() > 0.0 && horns->get_horn() == 0) {
+            Hints::cue(p_situation, Hints::HORN_ON, DEFAULT_HORN);
+        } else if (horns.is_valid() && p_state.get_warning_duration() <= 0.0 && horns->get_horn() != 0) {
+            Hints::cue(p_situation, Hints::HORN_OFF);
+        }
+        // moving, the horn is due before the next start (Driver.cpp:6362-6367)
+        if (vehicle_speed(vehicle) > MOVEMENT_SPEED) {
+            p_state.set_start_horn_done(false);
+            p_state.set_start_horn(true);
+        }
+        // the horn before moving off, once the power comes on (Driver.cpp:6369-6377)
+        const MaszynaDriverTrainsetCore &trainset = *p_state.get_trainset().ptr();
+        const Ref<RailVehicleMasterController> master_controller =
+                driver_common::any_master_of(trainset.get_controlling());
+        if (!p_state.get_start_horn_now() || !trainset.get_ready() || master_controller.is_null() ||
+            master_controller->get_main_position() <= master_controller->get_main_no_power_position()) {
+            return;
+        }
+        p_state.set_warning_duration(START_HORN_DURATION);
+        Hints::cue(p_situation, Hints::HORN_ON, DEFAULT_HORN);
+        p_state.set_start_horn_done(true);
+        p_state.set_start_horn_now(false);
+    }
+
+    void MaszynaAIDriverCore::_control_delayed(
+            MaszynaDriverSituation &p_situation, MaszynaAIDriverStateCore &p_state, const bool p_in_control) {
+        const RID vehicle = p_situation.get_vehicle();
+        MaszynaDriverTractionCore &traction = *p_state.get_traction().ptr();
+        MaszynaDriverPantographsCore::control(
+                p_situation, driver_common::is_emu(vehicle), traction.get_action_time() <= 0.0);
+        // the delayed actions: the lights of its order kept up, and the doors closed (Driver.cpp:4933-4937)
+        if (traction.get_action_time() <= 0.0) {
+            return;
+        }
+        MaszynaDriverLightsCore::control(p_situation);
+        // control_doors() (Driver.cpp:6545-6566): once the train moves, or a player's engine is set past
+        // idle - not to shuffle the doors over a W4 stop taken at a crawl
+        const bool moving = vehicle_speed(vehicle) > MOVEMENT_SPEED;
+        if (_trainset_doors_open(p_state) && (moving || (!p_in_control && traction.is_past_idle(p_situation)))) {
+            _start_closing_doors(p_situation);
+        }
+    }
+
+    void MaszynaAIDriverCore::_close_doors_to_go(
+            MaszynaDriverSituation &p_situation, MaszynaAIDriverStateCore &p_state,
+            const Ref<RailVehicleDoors> &p_doors) {
         const bool doors_open =
-                (own_doors.is_valid() && (own_doors->get_left_open_permit() || own_doors->get_right_open_permit())) ||
-                _trainset_doors_open(state);
-        if (doors_open && !state.get_departure_warned() && speed.get_velocity_desired() > 0.0 &&
-            speed.get_acceleration_desired() > NO_ACCELERATION && traction.get_action_time() >= 0.0) {
-            _start_closing_doors(situation);
+                (p_doors.is_valid() && (p_doors->get_left_open_permit() || p_doors->get_right_open_permit())) ||
+                _trainset_doors_open(p_state);
+        const MaszynaDriverSpeedCore &speed = *p_state.get_speed().ptr();
+        if (doors_open && !p_state.get_departure_warned() && speed.get_velocity_desired() > 0.0 &&
+            speed.get_acceleration_desired() > NO_ACCELERATION && p_state.get_traction()->get_action_time() >= 0.0) {
+            _start_closing_doors(p_situation);
         }
+    }
+
+    void MaszynaAIDriverCore::_revoke_door_permits(
+            MaszynaDriverSituation &p_situation, const Ref<RailVehicleDoors> &p_doors) {
+        if (p_doors.is_null()) {
+            return;
+        }
+        const RID vehicle = p_situation.get_vehicle();
         // cued on its own, every update (MaszynaAIDriver._update()): closing the doors remotely already
         // revokes the permit by itself while they are still open to close that way
-        const bool remote_close = own_doors.is_valid() && closes_remotely(own_doors->get_close_method());
-        const bool closing_doors = remote_close && (!Hints::done(situation, Hints::DOOR_RIGHT_CLOSE, 0.0) ||
-                                                    !Hints::done(situation, Hints::DOOR_LEFT_CLOSE, 0.0));
+        const bool remote_close = closes_remotely(p_doors->get_close_method());
+        const bool closing_doors = remote_close && (!Hints::done(p_situation, Hints::DOOR_RIGHT_CLOSE, 0.0) ||
+                                                    !Hints::done(p_situation, Hints::DOOR_LEFT_CLOSE, 0.0));
         const auto revoke_permits = [&vehicle]() {
-            send(vehicle, driver_names().doors_left_permit, false);
-            send(vehicle, driver_names().doors_right_permit, false);
+            send(vehicle, _names().doors_left_permit, false);
+            send(vehicle, _names().doors_right_permit, false);
         };
+        const bool presets = !p_doors->get_permit_list().is_empty();
+        const MaszynaDriverRouteCore &route = *p_situation.get_route().ptr();
         // never before the departure time (MaszynaAIDriver._update())
-        if (own_doors.is_valid() && own_doors->get_permit_required() && own_doors->get_permit_list().is_empty() &&
-            !closing_doors && !route.get_waiting_for_departure()) {
-            Hints::cue(situation, Hints::DOOR_PERMIT_REVOKE_ALL, 0.0, revoke_permits);
+        if (p_doors->get_permit_required() && !presets && !closing_doors && !route.get_waiting_for_departure()) {
+            Hints::cue(p_situation, Hints::DOOR_PERMIT_REVOKE_ALL, 0.0, revoke_permits);
         }
         // differs from the original, which takes the permits back only as its own driver departs
         // (Driver.cpp:4389-4392): an EIM controller asked for power gives none while a door permit stands
-        if (own_doors.is_valid() && (own_doors->get_left_open_permit() || own_doors->get_right_open_permit()) &&
-            _asks_for_power(situation)) {
-            if (!own_doors->get_permit_list().is_empty()) {
-                Hints::cue(situation, Hints::DOOR_LEFT_PERMIT_OFF);
-                Hints::cue(situation, Hints::DOOR_RIGHT_PERMIT_OFF);
-            } else {
-                Hints::cue(situation, Hints::DOOR_PERMIT_REVOKE_ALL, 0.0, revoke_permits);
-            }
+        if (!(p_doors->get_left_open_permit() || p_doors->get_right_open_permit()) || !_asks_for_power(p_situation)) {
+            return;
         }
-        // the same for the independent brake of a car left: it brakes that car whatever the cab driving
-        if (_asks_for_power(situation)) {
-            Hints::cue(situation, Hints::INDEPENDENT_BRAKE_RELEASE_OTHER_END);
+        if (presets) {
+            Hints::cue(p_situation, Hints::DOOR_LEFT_PERMIT_OFF);
+            Hints::cue(p_situation, Hints::DOOR_RIGHT_PERMIT_OFF);
+            return;
         }
-        braking.control_main_pipe(situation);
-        if (traction.prepare(situation)) {
-            braking.control_releaser(situation);
-            traction.control(situation);
-            braking.control(situation, elapsed);
+        Hints::cue(p_situation, Hints::DOOR_PERMIT_REVOKE_ALL, 0.0, revoke_permits);
+    }
+
+    void MaszynaAIDriverCore::_follow_orders(
+            const Ref<MaszynaDriverSituation> &p_situation, const Ref<MaszynaAIDriverStateCore> &p_state,
+            const RID &p_vehicle, const bool p_in_control) {
+        MaszynaAIDriverStateCore &state = *p_state.ptr();
+        const bool standing = vehicle_speed(p_vehicle) < NO_MOVEMENT_SPEED;
+        _handle_engine(*p_situation.ptr());
+        if (state.get_order() == ORDER_RELEASE_ENGINE && standing && _call_release_engine(p_situation)) {
+            _call_jump_to_next_order(p_state, p_vehicle);
         }
-        if (in_control) {
-            traction.set_time_controllers(situation);
-            braking.set_time_controllers(situation);
-        }
-        const bool standing = vehicle_speed(vehicle) < NO_MOVEMENT_SPEED;
-        _handle_engine(situation);
-        if (state.get_order() == ORDER_RELEASE_ENGINE && standing) {
-            if (_call_release_engine(situation_ref)) {
-                _call_jump_to_next_order(state_ref, vehicle);
-            }
-        }
-        // coupling and uncoupling hinted to a player too, the couplers joined and undone by the
-        // computer only (UpdateConnect(), UpdateDisconnect(), Driver.cpp:7016, 7101-7106); turning is the
+        // coupling and uncoupling hinted to a player too, the couplers joined and undone by the computer
+        // only (UpdateConnect(), UpdateDisconnect(), Driver.cpp:7016, 7101-7106); turning is the
         // computer's own (UpdateChangeDirection(), Driver.cpp:6899)
         if (state.get_order() == ORDER_CONNECT) {
-            GDVIRTUAL_CALL(_update_connect, situation_ref);
+            GDVIRTUAL_CALL(_update_connect, p_situation);
         } else if (state.get_order() == ORDER_DISCONNECT) {
-            GDVIRTUAL_CALL(_update_disconnect, situation_ref);
+            GDVIRTUAL_CALL(_update_disconnect, p_situation);
         }
-        if ((state.get_order() & ORDER_CHANGE_DIRECTION) != 0 && standing) {
-            if (in_control) {
-                GDVIRTUAL_CALL(_activation, state_ref);
-            }
-            if (state.get_direction() == state.get_direction_order()) {
-                const Ref<MaszynaDriverSituation> turned = _read_situation(state_ref);
-                ERR_FAIL_COND(turned.is_null());
-                _prepare_engine(*turned.ptr());
-                _call_jump_to_next_order(state_ref, vehicle);
-            }
+        if ((state.get_order() & ORDER_CHANGE_DIRECTION) == 0 || !standing) {
+            return;
         }
-        state.set_update_due(simulation->simulation_get_time() + state.get_reaction_time());
-        driver_server->driver_schedule_update(p_driver, state.get_reaction_time());
+        if (p_in_control) {
+            GDVIRTUAL_CALL(_activation, p_state);
+        }
+        if (state.get_direction() != state.get_direction_order()) {
+            return;
+        }
+        const Ref<MaszynaDriverSituation> turned = _read_situation(p_state);
+        ERR_FAIL_COND(turned.is_null());
+        _prepare_engine(*turned.ptr());
+        _call_jump_to_next_order(p_state, p_vehicle);
     }
 
     void MaszynaAIDriverCore::_handle_engine(MaszynaDriverSituation &p_situation) {
@@ -574,10 +653,8 @@ namespace godot {
             _power24_available(p_situation.get_vehicle())) {
             _call_order_next(state, ORDER_PREPARE_ENGINE);
         }
-        if (state->get_order() == ORDER_PREPARE_ENGINE) {
-            if (_prepare_engine(p_situation)) {
-                _call_jump_to_next_order(state, p_situation.get_vehicle());
-            }
+        if (state->get_order() == ORDER_PREPARE_ENGINE && _prepare_engine(p_situation)) {
+            _call_jump_to_next_order(state, p_situation.get_vehicle());
         }
         if ((state->get_order() & DRIVING_ORDERS) != 0 && !state->get_engine_active()) {
             _prepare_engine(p_situation);
@@ -609,41 +686,7 @@ namespace godot {
         Hints::cue(p_situation, Hints::RADIO_ON);
         if (_has_diesel_engine(vehicle)) {
             Hints::cue(p_situation, Hints::OIL_PUMP_ON);
-            // PrepareHeating() (Driver.cpp:5032-5085): the water heater wanted while the water or the
-            // oil is too cold, or always when it switches itself off - the water pump working first
-            state.set_heating_temperature_too_low(false);
-            const Ref<RailVehicleDieselEngine> diesel = engine_of(trainset.get_controlling());
-            if (diesel.is_valid()) {
-                const double margin = diesel->get_water_heater_active() ? HEATING_HYSTERESIS : 0.0;
-                state.set_heating_temperature_too_low(
-                        (diesel->get_cooling_water_min_temperature() > 0.0 &&
-                         diesel->get_main_circuit_water_temperature() <
-                                 diesel->get_cooling_water_min_temperature() + margin) ||
-                        (diesel->get_cooling_water_aux_min_temperature() > 0.0 &&
-                         diesel->get_auxiliary_circuit_water_temperature() <
-                                 diesel->get_cooling_water_aux_min_temperature() + margin) ||
-                        (diesel->get_cooling_oil_min_temperature() > 0.0 &&
-                         diesel->get_oil_temperature() < diesel->get_cooling_oil_min_temperature() + margin));
-                if (diesel->get_cooling_heater_max_temperature() > 0.0 || state.get_heating_temperature_too_low()) {
-                    if (!diesel->get_water_pump_active()) {
-                        Hints::cue(p_situation, Hints::WATER_PUMP_BREAKER_ON);
-                        Hints::cue(p_situation, Hints::WATER_PUMP_ON);
-                    }
-                    if (diesel->get_water_pump_active()) {
-                        Hints::cue(p_situation, Hints::WATER_HEATER_BREAKER_ON);
-                        Hints::cue(p_situation, Hints::WATER_HEATER_ON);
-                        Hints::cue(p_situation, Hints::WATER_CIRCUITS_LINK_ON);
-                    }
-                } else {
-                    Hints::cue(p_situation, Hints::WATER_CIRCUITS_LINK_OFF);
-                    Hints::cue(p_situation, Hints::WATER_HEATER_OFF);
-                    Hints::cue(p_situation, Hints::WATER_HEATER_BREAKER_OFF);
-                    if (diesel->get_water_pump_start_mode() != RailVehicleController::START_MODE_BATTERY) {
-                        Hints::cue(p_situation, Hints::WATER_PUMP_OFF);
-                        Hints::cue(p_situation, Hints::WATER_PUMP_BREAKER_OFF);
-                    }
-                }
-            }
+            _prepare_heating(p_situation, state, trainset.get_controlling());
             Hints::cue(
                     p_situation,
                     state.get_heating_temperature_too_low() ? Hints::WAIT_TEMPERATURE_TOO_LOW : Hints::FUEL_PUMP_ON);
@@ -655,55 +698,7 @@ namespace godot {
         const bool preparable = rail_vehicles->vehicle_is_preparable(controlling);
         if (preparable) {
             _prepare_direction(p_situation);
-            // the main circuit, the converter and the air are the engine's the controls drive - an EMU's
-            // motor car (mvControlling, Driver.cpp:2827-2878)
-            if (converter_overload) {
-                Hints::cue(p_situation, Hints::COMPRESSOR_OFF);
-                Hints::cue(p_situation, Hints::CONVERTER_OFF);
-                Hints::cue(p_situation, Hints::PRIMARY_CONVERTER_OVERLOAD_RESET);
-            }
-            if (!mains) {
-                Hints::cue(p_situation, Hints::MASTER_CONTROLLER_SET_ZERO_SPEED);
-                Hints::cue(p_situation, Hints::MAIN_CIRCUIT_GROUND_RESET);
-                Hints::cue(p_situation, Hints::TRACTION_MOTOR_OVERLOAD_RESET);
-                // a diesel with a gearbox starts at its idle position, or it stalls (Driver.cpp:2840-2843)
-                if (driver_common::engine_type(vehicle) == RailVehicleEngine::DIESEL) {
-                    Hints::cue(p_situation, Hints::MASTER_CONTROLLER_SET_IDLE);
-                }
-                Hints::cue(p_situation, Hints::LINE_BREAKER_CLOSE);
-            } else {
-                if (!converter_overload) {
-                    // a converter only where there is one; the compressor once it is on (Driver.cpp:2851-2857)
-                    if (trainset.get_converter_present() && Hints::cue(p_situation, Hints::CONVERTER_ON)) {
-                        Hints::cue(p_situation, Hints::COMPRESSOR_ON);
-                    }
-                    Hints::cue(p_situation, Hints::WAIT_PRESSURE_TOO_LOW);
-                    // the traction motors' blowers that run at all (Driver.cpp:2860-2866)
-                    const Ref<MaszynaMoverEngineConfiguration> configuration =
-                            driver_common::engine_configuration(engine_of(vehicle));
-                    if (configuration.is_valid() && configuration->get_motor_blowers_speed() != 0.0) {
-                        Hints::cue(p_situation, Hints::FRONT_MOTOR_BLOWERS_ON);
-                        Hints::cue(p_situation, Hints::REAR_MOTOR_BLOWERS_ON);
-                    }
-                }
-                // the driver's level taken from the handle, then the handle off running released
-                // (Driver.cpp:2867-2884)
-                const Ref<MaszynaDriverBrakingCore> braking = p_situation.get_braking();
-                ERR_FAIL_COND_V(braking.is_null(), false);
-                braking->take_handle_position(vehicle);
-                const Ref<RailVehicleBrake> brake = driver_common::brake_of(vehicle);
-                if (brake.is_valid() && brake->get_controller_position() !=
-                                                brake->get_handle_position(RailVehicleBrake::HANDLE_POSITION_DRIVE)) {
-                    Hints::cue(p_situation, Hints::TRAIN_BRAKE_RELEASE, 0.0, [&braking]() {
-                        braking->release_train_brake();
-                    });
-                }
-                const Ref<RailVehicleSpringBrake> spring_brake = rail_component<RailVehicleSpringBrake>(
-                        vehicle, RailVehicleComponentType::COMPONENT_SPRING_BRAKE);
-                Hints::cue(
-                        p_situation, spring_brake.is_valid() && spring_brake->get_active() ? Hints::SPRING_BRAKE_ON
-                                                                                           : Hints::SPRING_BRAKE_OFF);
-            }
+            _prepare_circuits(p_situation, converter_overload, mains);
         }
         int64_t missing = 0;
         if (converter_overload) {
@@ -729,6 +724,100 @@ namespace godot {
         state.set_engine_missing(missing);
         state.set_engine_active(preparable && missing == 0);
         return state.get_engine_active();
+    }
+
+    void MaszynaAIDriverCore::_prepare_heating(
+            MaszynaDriverSituation &p_situation, MaszynaAIDriverStateCore &p_state, const RID &p_controlling) {
+        p_state.set_heating_temperature_too_low(false);
+        const Ref<RailVehicleDieselEngine> diesel = engine_of(p_controlling);
+        if (diesel.is_null()) {
+            return;
+        }
+        const double margin = diesel->get_water_heater_active() ? HEATING_HYSTERESIS : 0.0;
+        const bool water_cold =
+                diesel->get_cooling_water_min_temperature() > 0.0 &&
+                diesel->get_main_circuit_water_temperature() < diesel->get_cooling_water_min_temperature() + margin;
+        const bool auxiliary_water_cold = diesel->get_cooling_water_aux_min_temperature() > 0.0 &&
+                                          diesel->get_auxiliary_circuit_water_temperature() <
+                                                  diesel->get_cooling_water_aux_min_temperature() + margin;
+        const bool oil_cold = diesel->get_cooling_oil_min_temperature() > 0.0 &&
+                              diesel->get_oil_temperature() < diesel->get_cooling_oil_min_temperature() + margin;
+        p_state.set_heating_temperature_too_low(water_cold || auxiliary_water_cold || oil_cold);
+        const bool heating =
+                diesel->get_cooling_heater_max_temperature() > 0.0 || p_state.get_heating_temperature_too_low();
+        if (!heating) {
+            Hints::cue(p_situation, Hints::WATER_CIRCUITS_LINK_OFF);
+            Hints::cue(p_situation, Hints::WATER_HEATER_OFF);
+            Hints::cue(p_situation, Hints::WATER_HEATER_BREAKER_OFF);
+            if (diesel->get_water_pump_start_mode() != RailVehicleController::START_MODE_BATTERY) {
+                Hints::cue(p_situation, Hints::WATER_PUMP_OFF);
+                Hints::cue(p_situation, Hints::WATER_PUMP_BREAKER_OFF);
+            }
+            return;
+        }
+        if (!diesel->get_water_pump_active()) {
+            Hints::cue(p_situation, Hints::WATER_PUMP_BREAKER_ON);
+            Hints::cue(p_situation, Hints::WATER_PUMP_ON);
+        }
+        if (diesel->get_water_pump_active()) {
+            Hints::cue(p_situation, Hints::WATER_HEATER_BREAKER_ON);
+            Hints::cue(p_situation, Hints::WATER_HEATER_ON);
+            Hints::cue(p_situation, Hints::WATER_CIRCUITS_LINK_ON);
+        }
+    }
+
+    void MaszynaAIDriverCore::_prepare_circuits(
+            MaszynaDriverSituation &p_situation, const bool p_converter_overload, const bool p_mains) {
+        if (p_converter_overload) {
+            Hints::cue(p_situation, Hints::COMPRESSOR_OFF);
+            Hints::cue(p_situation, Hints::CONVERTER_OFF);
+            Hints::cue(p_situation, Hints::PRIMARY_CONVERTER_OVERLOAD_RESET);
+        }
+        if (p_mains) {
+            _prepare_running(p_situation, p_converter_overload);
+            return;
+        }
+        Hints::cue(p_situation, Hints::MASTER_CONTROLLER_SET_ZERO_SPEED);
+        Hints::cue(p_situation, Hints::MAIN_CIRCUIT_GROUND_RESET);
+        Hints::cue(p_situation, Hints::TRACTION_MOTOR_OVERLOAD_RESET);
+        // a diesel with a gearbox starts at its idle position, or it stalls (Driver.cpp:2840-2843)
+        if (driver_common::engine_type(p_situation.get_vehicle()) == RailVehicleEngine::DIESEL) {
+            Hints::cue(p_situation, Hints::MASTER_CONTROLLER_SET_IDLE);
+        }
+        Hints::cue(p_situation, Hints::LINE_BREAKER_CLOSE);
+    }
+
+    void MaszynaAIDriverCore::_prepare_running(MaszynaDriverSituation &p_situation, const bool p_converter_overload) {
+        const RID vehicle = p_situation.get_vehicle();
+        if (!p_converter_overload) {
+            // a converter only where there is one; the compressor once it is on (Driver.cpp:2851-2857)
+            if (p_situation.get_trainset()->get_converter_present() && Hints::cue(p_situation, Hints::CONVERTER_ON)) {
+                Hints::cue(p_situation, Hints::COMPRESSOR_ON);
+            }
+            Hints::cue(p_situation, Hints::WAIT_PRESSURE_TOO_LOW);
+            // the traction motors' blowers that run at all (Driver.cpp:2860-2866)
+            const Ref<MaszynaMoverEngineConfiguration> configuration =
+                    driver_common::engine_configuration(engine_of(vehicle));
+            if (configuration.is_valid() && configuration->get_motor_blowers_speed() != 0.0) {
+                Hints::cue(p_situation, Hints::FRONT_MOTOR_BLOWERS_ON);
+                Hints::cue(p_situation, Hints::REAR_MOTOR_BLOWERS_ON);
+            }
+        }
+        // the driver's level taken from the handle, then the handle off running released
+        // (Driver.cpp:2867-2884)
+        const Ref<MaszynaDriverBrakingCore> braking = p_situation.get_braking();
+        ERR_FAIL_COND(braking.is_null());
+        braking->take_handle_position(vehicle);
+        const Ref<RailVehicleBrake> brake = driver_common::brake_of(vehicle);
+        if (brake.is_valid() &&
+            brake->get_controller_position() != brake->get_handle_position(RailVehicleBrake::HANDLE_POSITION_DRIVE)) {
+            Hints::cue(p_situation, Hints::TRAIN_BRAKE_RELEASE, 0.0, [&braking]() { braking->release_train_brake(); });
+        }
+        const Ref<RailVehicleSpringBrake> spring_brake =
+                rail_component<RailVehicleSpringBrake>(vehicle, RailVehicleComponentType::COMPONENT_SPRING_BRAKE);
+        Hints::cue(
+                p_situation, spring_brake.is_valid() && spring_brake->get_active() ? Hints::SPRING_BRAKE_ON
+                                                                                   : Hints::SPRING_BRAKE_OFF);
     }
 
     void MaszynaAIDriverCore::prepare_direction(const Ref<MaszynaDriverSituation> &p_situation) {
@@ -767,7 +856,7 @@ namespace godot {
         ERR_FAIL_COND(state.is_null() || state->get_trainset().is_null());
         RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
         ERR_FAIL_NULL(rail_vehicles);
-        const DriverNames &names = driver_names();
+        const Names &names = _names();
         const RID vehicle = p_situation.get_vehicle();
         state->set_departure_warned(false);
         const Ref<RailVehicleDoors> doors = doors_of(vehicle);
@@ -788,8 +877,8 @@ namespace godot {
                 Hints::cue(p_situation, Hints::DOOR_LEFT_PERMIT_OFF);
             } else {
                 Hints::cue(p_situation, Hints::DOOR_PERMIT_REVOKE_ALL, 0.0, [&vehicle]() {
-                    send(vehicle, driver_names().doors_left_permit, false);
-                    send(vehicle, driver_names().doors_right_permit, false);
+                    send(vehicle, _names().doors_left_permit, false);
+                    send(vehicle, _names().doors_right_permit, false);
                 });
             }
         }
