@@ -126,10 +126,11 @@ namespace godot {
     }
 
     void MaszynaDriverRouteCore::update(
-            const RID &p_vehicle, const int64_t p_order, const bool p_stop_here, double p_allowed, const double p_speed,
-            const double p_acceleration, const double p_velocity_max, const Ref<MaszynaDriverTrainsetCore> &p_trainset,
-            Object *p_timetable, const double p_hours, const double p_shunt_velocity, const double p_velocity_desired,
-            const bool p_coupling, Object *p_braking, const bool p_human_driving) {
+            const RID &p_vehicle, const int64_t p_order, const bool p_stop_here, const double p_allowed,
+            const double p_speed, const double p_acceleration, const double p_velocity_max,
+            const Ref<MaszynaDriverTrainsetCore> &p_trainset, Object *p_timetable, const double p_hours,
+            const double p_shunt_velocity, const double p_velocity_desired, const bool p_coupling, Object *p_braking,
+            const bool p_human_driving) {
         VehicleServer *vehicle_server = VehicleServer::get_instance();
         RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
         MaszynaScenarioEventServer *events = MaszynaScenarioEventServer::get_instance();
@@ -219,7 +220,9 @@ namespace godot {
         for (const RID &event: forgotten) {
             stops_moved.erase(event);
         }
-        double signal_distance = NO_SIGNAL_DISTANCE;
+        Reading reading;
+        reading.allowed = p_allowed;
+        reading.best_acceleration = p_acceleration;
         const bool obey_train = (p_order & ORDER_OBEY_TRAIN) != 0;
         // the events the front has reached; one dropped from the table unreached - a switch ahead
         // thrown - is not passed (FINDINGS.md, 2026-09-29)
@@ -234,48 +237,20 @@ namespace godot {
         velocity_limit = NO_LIMIT;
         velocity_limit_last = p_velocity_desired;
         velocity_limit_last_distance = NO_DISTANCE;
-        // SwitchClearDist, and whether the current limit is unbroken through the reading
-        // (speedlimitiscontinuous, Driver.cpp:862)
-        double switch_clear_distance = NO_DISTANCE;
-        bool limit_continuous = true;
-        double best_acceleration = p_acceleration;
-        bool signal_found = false;
-        Go go = GO_NONE;
-        const Entry *command_entry = nullptr;
-        // the entry that let it go, for the diagnostic line
-        const Entry *go_entry = nullptr;
-        HashSet<const Entry *> let_go;
         const TypedArray<RID> trainset_vehicles = p_trainset->get_vehicles();
         const double trainset_length = p_trainset->get_length();
         for (const EntryPointer &entry_pointer: table) {
             Entry &entry = *entry_pointer;
-            // a cab signalling magnet sets the signal off while the front is past it by the vehicle's
-            // magnet distance, and is let go of past its range (cm_SecuritySystemMagnet,
-            // Driver.cpp:1419-1441) - a person driving cannot acknowledge it over the magnet, a computer can
             if (entry.kind == KIND_SECURITY_MAGNET) {
-                const Ref<RailVehicleSecuritySystem> security =
-                        trainset_vehicles.is_empty()
-                                ? Ref<RailVehicleSecuritySystem>()
-                                : Ref<RailVehicleSecuritySystem>(rail_vehicles->vehicle_component_get(
-                                          trainset_vehicles[0], RailVehicleComponentType::COMPONENT_SECURITY));
-                const double magnet = security.is_valid() ? security->get_shp_magnet_distance() : 0.0;
-                const bool magnet_passed = entry.distance < -(magnet + MAGNET_RANGE);
-                if (entry.distance < -magnet && (Math::abs(p_speed) > NO_MOVEMENT_SPEED || !magnet_passed)) {
-                    vehicle_server->vehicle_send_command(p_vehicle, "security_cabsignal_lock", p_human_driving);
-                    commands.push_back(DriverCommand::create(entry.command, entry.value1, entry.value2));
-                }
-                if (magnet_passed) {
-                    let_go.insert(&entry);
-                    vehicle_server->vehicle_send_command(p_vehicle, "security_cabsignal_lock", false);
-                }
+                _read_magnet(entry, p_vehicle, p_speed, p_human_driving, trainset_vehicles, reading);
                 continue;
             }
             if (entry.kind == KIND_STOP_POINT) {
                 const StopResult result = _update_stop_point(
                         entry, p_order, Math::abs(p_speed), is_cargo, p_trainset, p_timetable, p_hours,
-                        signal_distance);
-                if (result == STOP_RESULT_READY && go == GO_NONE) {
-                    go = GO_READY;
+                        reading.signal_distance);
+                if (result == STOP_RESULT_READY && reading.go == GO_NONE) {
+                    reading.go = GO_READY;
                 }
                 if (result != STOP_RESULT_USE) {
                     continue;
@@ -287,116 +262,16 @@ namespace godot {
             const bool breaks_limit = entry.kind != KIND_SWITCH && entry.kind != KIND_STOP_POINT;
             if (entry.kind == KIND_SWITCH) {
                 // the trainset is on a switch until it has left it (Driver.cpp:880-883)
-                switch_clear_distance = distance + entry.length + trainset_length;
+                reading.switch_clear_distance = distance + entry.length + trainset_length;
             }
-            // a signal the front has reached gives the speed in force, read again on every update
-            // while it is in the table (TableUpdateEvent(), Driver.cpp:1545-1558, FINDINGS.md
-            // 2026-10-06); a player's is dropped once passed far enough
-            if (entry.event.is_valid() && distance <= 0.0 && _is_proper_semaphore(entry.kind, obey_train)) {
-                if (p_human_driving &&
-                    distance < -MAX(trainset_length + HUMAN_PASSED_SIGNAL_MARGIN, HUMAN_PASSED_SIGNAL_DISTANCE)) {
-                    p_allowed = NO_LIMIT;
-                    let_go.insert(&entry);
-                    continue;
-                }
-                signal_velocity_last = velocity;
-            }
-            if (entry.event.is_valid()) {
-                if (distance > 0.0) {
-                    if (_is_proper_semaphore(entry.kind, obey_train)) {
-                        signal_distance = MIN(distance, signal_distance);
-                    }
-                    if (_is_proper_semaphore(entry.kind, obey_train) && !signal_found) {
-                        // the nearest signal (TableUpdateEvent(), Driver.cpp:1585-1602) - with a vehicle
-                        // nearer to it, that one's and a stop for this driver (isforsomeoneelse,
-                        // Driver.cpp:1976-1983): the vehicle ahead as the last update found it (#526)
-                        signal_found = true;
-                        if (obstacle.is_valid() && obstacle->get_distance() < distance) {
-                            signal_velocity_next = 0.0;
-                            velocity = 0.0;
-                        } else {
-                            signal_velocity_next = entry.velocity;
-                            if (velocity < 0.0) {
-                                velocity = p_velocity_max;
-                                p_allowed = p_velocity_max;
-                            }
-                        }
-                    }
-                    bool skip = false;
-                    switch (entry.kind) {
-                        case KIND_OUTSIDE_STATION:
-                            // a train goes on past it; shunting ends there
-                            velocity = obey_train ? NO_LIMIT : 0.0;
-                            break;
-                        case KIND_SHUNT_SEMAPHORE:
-                            if (obey_train && velocity == 0.0) {
-                                velocity = NO_LIMIT;
-                            } else if (velocity != 0.0 && go == GO_NONE) {
-                                go = GO_SHUNT_VELOCITY;
-                                go_entry = &entry;
-                                if (p_allowed == 0.0) {
-                                    p_allowed = velocity;
-                                }
-                            }
-                            break;
-                        case KIND_SEMAPHORE:
-                            if ((velocity < 0.0 || velocity >= GO_SPEED) && go == GO_NONE) {
-                                go = GO_SET_VELOCITY;
-                                go_entry = &entry;
-                                if (p_allowed == 0.0) {
-                                    p_allowed = NO_LIMIT;
-                                }
-                            }
-                            break;
-                        case KIND_COMMAND:
-                            // a memory's command for a standing driver, while the memory has one not
-                            // sent (is_command(), Event.cpp:652; cm_Command, Driver.cpp:1704-1723)
-                            if (go == GO_NONE && entry.action->get_source().is_valid() &&
-                                events->memory_has_command(entry.action->get_source()) &&
-                                (p_stop_here || distance <= max_proximity)) {
-                                go = GO_COMMAND;
-                                command_entry = &entry;
-                            }
-                            break;
-                        case KIND_OTHER:
-                            skip = true;
-                            break;
-                        default:
-                            break;
-                    }
-                    if (skip) {
-                        continue;
-                    }
-                } else if (entry.kind == KIND_OTHER || entry.kind == KIND_COMMAND) {
-                    continue;
-                } else if (entry.kind == KIND_SHUNT_SEMAPHORE && obey_train && velocity == 0.0) {
-                    // a train ignores a Tm at stop passed as much as one ahead, and lets go of it
-                    // (TableUpdateEvent(), Driver.cpp:1618-1626)
-                    let_go.insert(&entry);
-                    continue;
-                } else if (entry.kind == KIND_SHUNT_SEMAPHORE && velocity != 0.0 && go == GO_NONE) {
-                    // passed, a Tm letting it go gives its speed and is let go of (TableUpdateEvent(),
-                    // Driver.cpp:1649-1665)
-                    go = GO_SHUNT_VELOCITY;
-                    go_entry = &entry;
-                    p_allowed = velocity;
-                    let_go.insert(&entry);
-                    continue;
-                } else if (
-                        (entry.kind == KIND_SEMAPHORE || (entry.kind == KIND_OUTSIDE_STATION && obey_train)) &&
-                        (velocity < 0.0 || velocity >= GO_SPEED) && go == GO_NONE) {
-                    // passed showing the way on, it gives its speed and is let go of: its fall to stop
-                    // behind the train holds nothing (TableUpdateEvent(), Driver.cpp:1662-1679)
-                    go = GO_SET_VELOCITY;
-                    go_entry = &entry;
-                    p_allowed = NO_LIMIT;
-                    let_go.insert(&entry);
-                    continue;
-                }
+            if (entry.event.is_valid() && _read_event(
+                                                  entry, velocity, p_stop_here, p_velocity_max, obey_train,
+                                                  p_human_driving, trainset_length, reading)) {
+                continue;
             }
             // a point without a limit breaks the current one (Driver.cpp:1022-1029)
             if (entry.velocity < 0.0 && breaks_limit) {
-                limit_continuous = false;
+                reading.limit_continuous = false;
             }
             const bool line_end = entry.kind == KIND_LINE_END;
             if (velocity < 0.0 && !line_end) {
@@ -405,65 +280,27 @@ namespace godot {
             double wanted = p_acceleration;
             if (distance > 0.0) {
                 if (velocity >= 0.0) {
-                    wanted = ((velocity * velocity) - (p_speed * p_speed)) / (DECELERATION_FACTOR * distance);
-                    if (p_speed < velocity || velocity == 0.0) {
-                        // plenty of room to brake: keep the preferred acceleration, easing into braking
-                        const double easing =
-                                EASING_BRAKING_SHARE * brake_distance *
-                                braking->multiplier_of(velocity, Math::abs(p_speed), *p_trainset.ptr(), trainset_type);
-                        if (easing > 0.0) {
-                            // std::lerp gives its end exactly (Driver.cpp:919), a lerp may miss it by a
-                            // rounding (FINDINGS.md 2026-09-29)
-                            const double share = CLAMP((distance - easing) / easing, 0.0, 1.0);
-                            wanted = share == 1.0 ? p_acceleration : Math::lerp(wanted, p_acceleration, share);
-                        }
-                    }
+                    wanted = _approach_acceleration(
+                            velocity, distance, p_speed, p_acceleration, *braking, *p_trainset.ptr(), trainset_type);
                     if (distance < min_proximity) {
                         velocity_limit = min_speed(velocity_limit, velocity);
                     }
                 }
             } else if (entry.event.is_valid()) {
-                // an event behind holds only a stop (Driver.cpp:984-990)
-                if (velocity > 0.0) {
-                    wanted = p_acceleration;
-                } else {
-                    wanted = Math::abs(p_speed) < COMMAND_SPEED ? 0.0 : BEHIND_ACCELERATION;
-                }
-            } else {
-                // a track the trainset is still on: its limit holds until it has left it
-                if (velocity >= GO_SPEED && distance + entry.length < -trainset_length && !line_end) {
-                    continue;
-                }
-                velocity_limit = min_speed(velocity_limit, velocity);
-                // the current limit lasts until the trainset has left it (Driver.cpp:945-951)
-                if (velocity >= 0.0 && velocity < velocity_limit_last) {
-                    velocity_limit_last_distance = distance + entry.length + trainset_length;
-                } else if (velocity_limit_last_distance > 0.0 && breaks_limit) {
-                    limit_continuous = false;
-                }
-                if (!line_end) {
-                    continue;
-                }
+                wanted = _behind_acceleration(velocity, p_speed, p_acceleration);
+            } else if (!_read_track_under(
+                               entry, velocity, distance, trainset_length, line_end, breaks_limit, reading)) {
+                continue;
             }
             if (line_end) {
-                // the end of the line is a stop of its own (Driver.cpp:991-1001)
-                const double stopping =
-                        -p_speed * p_speed / (DECELERATION_FACTOR * MAX(distance + entry.length, COMMAND_SPEED));
-                if (stopping < wanted) {
-                    wanted = stopping;
-                    velocity = 0.0;
-                    distance += entry.length;
-                    if (distance < min_proximity) {
-                        velocity_limit = min_speed(velocity_limit, 0.0);
-                    }
-                }
+                _read_line_end(entry, p_speed, velocity, distance, wanted);
             }
-            if (wanted <= best_acceleration && (velocity < velocity_next || velocity_next < 0.0)) {
-                best_acceleration = wanted;
+            if (wanted <= reading.best_acceleration && (velocity < velocity_next || velocity_next < 0.0)) {
+                reading.best_acceleration = wanted;
                 velocity_next = velocity;
                 proximity_distance = distance;
-            } else if (wanted > 0.0 && wanted <= best_acceleration && velocity >= 0.0 && velocity_next < 0.0) {
-                best_acceleration = wanted;
+            } else if (wanted > 0.0 && wanted <= reading.best_acceleration && velocity >= 0.0 && velocity_next < 0.0) {
+                reading.best_acceleration = wanted;
                 velocity_next = velocity;
                 proximity_distance = distance;
             }
@@ -473,23 +310,23 @@ namespace godot {
                 (distance < 0.0 || velocity_limit_last_distance > 0.0)) {
                 velocity_limit_last_distance = distance + entry.length + trainset_length;
             } else if (breaks_limit) {
-                limit_continuous = false;
+                reading.limit_continuous = false;
             }
             if (velocity_next == 0.0) {
                 break;
             }
         }
         // no signal ahead any more: the last one's speed is forgotten on the line (Driver.cpp:1030-1034)
-        if (obey_train && !signal_found) {
+        if (obey_train && !reading.signal_found) {
             signal_velocity_last = NO_LIMIT;
         }
         // a limit unbroken through the reading lasts beyond it; a signal's lasts until the trainset has
         // left the switches behind it (Driver.cpp:1050-1057)
-        if (velocity_limit_last_distance > 0.0 && limit_continuous) {
+        if (velocity_limit_last_distance > 0.0 && reading.limit_continuous) {
             velocity_limit_last_distance = LIMIT_BEYOND_RANGE;
         }
-        if (signal_velocity_last >= 0.0 && switch_clear_distance >= 0.0) {
-            velocity_limit_last_distance = MAX(velocity_limit_last_distance, switch_clear_distance);
+        if (signal_velocity_last >= 0.0 && reading.switch_clear_distance >= 0.0) {
+            velocity_limit_last_distance = MAX(velocity_limit_last_distance, reading.switch_clear_distance);
         }
         // standing at its passenger stop, it holds there (Driver.cpp:1080-1082)
         if (at_passenger_stop && Math::abs(p_speed) < STOPPED_SPEED) {
@@ -498,25 +335,25 @@ namespace godot {
             velocity_limit = min_speed(velocity_limit, signal_velocity_last);
         }
         // a stop let it go: on at once, unless something ahead holds it (check_route_ahead(), cm_Ready)
-        if (go == GO_READY && velocity_next != 0.0 && static_cast<bool>(p_timetable->get("stop_closer"))) {
-            p_allowed = NO_LIMIT;
+        if (reading.go == GO_READY && velocity_next != 0.0 && static_cast<bool>(p_timetable->get("stop_closer"))) {
+            reading.allowed = NO_LIMIT;
         }
-        signal_velocity = p_allowed;
+        signal_velocity = reading.allowed;
         // the orders it gives itself (check_route_ahead(), Driver.cpp:8302-8356)
         const bool takes_speed = (p_order & ~TAKES_SPEED) == 0;
         String go_name;
-        switch (go) {
+        switch (reading.go) {
             case GO_SET_VELOCITY:
                 go_name = "SetVelocity";
-                if (Math::abs(p_allowed) >= GO_SPEED && takes_speed) {
-                    commands.push_back(DriverCommand::create(go_name, p_allowed, velocity_next));
+                if (Math::abs(reading.allowed) >= GO_SPEED && takes_speed) {
+                    commands.push_back(DriverCommand::create(go_name, reading.allowed, velocity_next));
                 }
                 break;
             case GO_SHUNT_VELOCITY:
                 // not while it couples, uncouples or turns: a shunting speed there cancels the uncoupling
                 go_name = "ShuntVelocity";
                 if (takes_speed) {
-                    commands.push_back(DriverCommand::create(go_name, p_allowed, velocity_next));
+                    commands.push_back(DriverCommand::create(go_name, reading.allowed, velocity_next));
                 }
                 break;
             case GO_COMMAND:
@@ -525,32 +362,22 @@ namespace godot {
                 if (takes_speed && Math::abs(p_speed) < COMMAND_SPEED) {
                     commands.push_back(
                             DriverCommand::create(
-                                    command_entry->command, command_entry->value1, command_entry->value2));
+                                    reading.command_entry->command, reading.command_entry->value1,
+                                    reading.command_entry->value2));
                     // sent: the memory has no command any more, and says so (send_command(), Event.cpp:645-649)
-                    events->memory_command_sent(command_entry->action->get_source());
+                    events->memory_command_sent(reading.command_entry->action->get_source());
                 }
                 break;
             default:
                 break;
         }
-        if (!commands.is_empty() && !go_name.is_empty()) {
-            GameLog *game_log = GameLog::get_instance();
-            if (game_log != nullptr) {
-                const Ref<GameLogger> logger = game_log->get_logger("ai");
-                if (logger.is_valid()) {
-                    logger->debug(
-                            vformat("route %s go=%s allowed=%.1f next=%.1f from=%s",
-                                    vehicle_server->vehicle_get_id(p_vehicle), go_name, p_allowed, velocity_next,
-                                    _describe_entry(go == GO_COMMAND ? command_entry : go_entry)));
-                }
-            }
-        }
+        _log_go(p_vehicle, go_name, reading);
         // the entries let go of, after the reading that used them
-        if (!let_go.is_empty()) {
+        if (!reading.let_go.is_empty()) {
             std::vector<EntryPointer> kept;
             kept.reserve(table.size());
             for (const EntryPointer &entry: table) {
-                if (!let_go.has(entry.get())) {
+                if (!reading.let_go.has(entry.get())) {
                     kept.push_back(entry);
                 }
             }
@@ -575,6 +402,252 @@ namespace godot {
                         rail_vehicles->coupler_get_distance(trainset_vehicles[0], obstacle->get_vehicle_rid()));
             }
         }
+    }
+
+
+    void MaszynaDriverRouteCore::_read_magnet(
+            Entry &p_entry, const RID &p_vehicle, const double p_speed, const bool p_human_driving,
+            const TypedArray<RID> &p_trainset_vehicles, Reading &p_r_reading) {
+        VehicleServer *vehicle_server = VehicleServer::get_instance();
+        RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
+        ERR_FAIL_NULL(vehicle_server);
+        ERR_FAIL_NULL(rail_vehicles);
+        const Ref<RailVehicleSecuritySystem> security =
+                p_trainset_vehicles.is_empty()
+                        ? Ref<RailVehicleSecuritySystem>()
+                        : Ref<RailVehicleSecuritySystem>(rail_vehicles->vehicle_component_get(
+                                  p_trainset_vehicles[0], RailVehicleComponentType::COMPONENT_SECURITY));
+        const double magnet = security.is_valid() ? security->get_shp_magnet_distance() : 0.0;
+        const bool magnet_passed = p_entry.distance < -(magnet + MAGNET_RANGE);
+        if (p_entry.distance < -magnet && (Math::abs(p_speed) > NO_MOVEMENT_SPEED || !magnet_passed)) {
+            vehicle_server->vehicle_send_command(p_vehicle, "security_cabsignal_lock", p_human_driving);
+            commands.push_back(DriverCommand::create(p_entry.command, p_entry.value1, p_entry.value2));
+        }
+        if (magnet_passed) {
+            p_r_reading.let_go.insert(&p_entry);
+            vehicle_server->vehicle_send_command(p_vehicle, "security_cabsignal_lock", false);
+        }
+    }
+
+    bool MaszynaDriverRouteCore::_read_event(
+            Entry &p_entry, double &p_r_velocity, const bool p_stop_here, const double p_velocity_max,
+            const bool p_obey_train, const bool p_human_driving, const double p_trainset_length, Reading &p_r_reading) {
+        const double distance = p_entry.distance;
+        // a signal the front has reached gives the speed in force, read again on every update
+        // while it is in the table (TableUpdateEvent(), Driver.cpp:1545-1558, FINDINGS.md
+        // 2026-10-06); a player's is dropped once passed far enough
+        if (distance <= 0.0 && _is_proper_semaphore(p_entry.kind, p_obey_train)) {
+            if (p_human_driving &&
+                distance < -MAX(p_trainset_length + HUMAN_PASSED_SIGNAL_MARGIN, HUMAN_PASSED_SIGNAL_DISTANCE)) {
+                p_r_reading.allowed = NO_LIMIT;
+                p_r_reading.let_go.insert(&p_entry);
+                return true;
+            }
+            signal_velocity_last = p_r_velocity;
+        }
+        if (distance > 0.0) {
+            return _read_event_ahead(p_entry, p_r_velocity, p_stop_here, p_velocity_max, p_obey_train, p_r_reading);
+        }
+        return _read_event_passed(p_entry, p_r_velocity, p_obey_train, p_r_reading);
+    }
+
+    bool MaszynaDriverRouteCore::_read_event_ahead(
+            Entry &p_entry, double &p_r_velocity, const bool p_stop_here, const double p_velocity_max,
+            const bool p_obey_train, Reading &p_r_reading) {
+        const double distance = p_entry.distance;
+        const bool proper = _is_proper_semaphore(p_entry.kind, p_obey_train);
+        if (proper) {
+            p_r_reading.signal_distance = MIN(distance, p_r_reading.signal_distance);
+        }
+        if (proper && !p_r_reading.signal_found) {
+            _read_nearest_signal(p_entry, p_r_velocity, p_velocity_max, p_r_reading);
+        }
+        switch (p_entry.kind) {
+            case KIND_OUTSIDE_STATION:
+                // a train goes on past it; shunting ends there
+                p_r_velocity = p_obey_train ? NO_LIMIT : 0.0;
+                return false;
+            case KIND_SHUNT_SEMAPHORE:
+                if (p_obey_train && p_r_velocity == 0.0) {
+                    p_r_velocity = NO_LIMIT;
+                } else if (p_r_velocity != 0.0 && p_r_reading.go == GO_NONE) {
+                    p_r_reading.go = GO_SHUNT_VELOCITY;
+                    p_r_reading.go_entry = &p_entry;
+                    if (p_r_reading.allowed == 0.0) {
+                        p_r_reading.allowed = p_r_velocity;
+                    }
+                }
+                return false;
+            case KIND_SEMAPHORE:
+                if ((p_r_velocity < 0.0 || p_r_velocity >= GO_SPEED) && p_r_reading.go == GO_NONE) {
+                    p_r_reading.go = GO_SET_VELOCITY;
+                    p_r_reading.go_entry = &p_entry;
+                    if (p_r_reading.allowed == 0.0) {
+                        p_r_reading.allowed = NO_LIMIT;
+                    }
+                }
+                return false;
+            case KIND_COMMAND:
+                // a memory's command for a standing driver, while the memory has one not sent
+                // (is_command(), Event.cpp:652; cm_Command, Driver.cpp:1704-1723)
+                if (p_r_reading.go == GO_NONE && _has_command(p_entry) && (p_stop_here || distance <= max_proximity)) {
+                    p_r_reading.go = GO_COMMAND;
+                    p_r_reading.command_entry = &p_entry;
+                }
+                return false;
+            case KIND_OTHER:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    bool MaszynaDriverRouteCore::_has_command(const Entry &p_entry) {
+        MaszynaScenarioEventServer *events = MaszynaScenarioEventServer::get_instance();
+        ERR_FAIL_NULL_V(events, false);
+        return p_entry.action->get_source().is_valid() && events->memory_has_command(p_entry.action->get_source());
+    }
+
+    void MaszynaDriverRouteCore::_read_nearest_signal(
+            const Entry &p_entry, double &p_r_velocity, const double p_velocity_max, Reading &p_r_reading) {
+        // the nearest signal (TableUpdateEvent(), Driver.cpp:1585-1602) - with a vehicle nearer to it,
+        // that one's and a stop for this driver (isforsomeoneelse, Driver.cpp:1976-1983): the vehicle
+        // ahead as the last update found it (#526)
+        p_r_reading.signal_found = true;
+        if (obstacle.is_valid() && obstacle->get_distance() < p_entry.distance) {
+            signal_velocity_next = 0.0;
+            p_r_velocity = 0.0;
+            return;
+        }
+        signal_velocity_next = p_entry.velocity;
+        if (p_r_velocity < 0.0) {
+            p_r_velocity = p_velocity_max;
+            p_r_reading.allowed = p_velocity_max;
+        }
+    }
+
+    bool MaszynaDriverRouteCore::_read_event_passed(
+            Entry &p_entry, const double p_velocity, const bool p_obey_train, Reading &p_r_reading) {
+        if (p_entry.kind == KIND_OTHER || p_entry.kind == KIND_COMMAND) {
+            return true;
+        }
+        if (p_entry.kind == KIND_SHUNT_SEMAPHORE && p_obey_train && p_velocity == 0.0) {
+            // a train ignores a Tm at stop passed as much as one ahead, and lets go of it
+            // (TableUpdateEvent(), Driver.cpp:1618-1626)
+            p_r_reading.let_go.insert(&p_entry);
+            return true;
+        }
+        if (p_entry.kind == KIND_SHUNT_SEMAPHORE && p_velocity != 0.0 && p_r_reading.go == GO_NONE) {
+            // passed, a Tm letting it go gives its speed and is let go of (TableUpdateEvent(),
+            // Driver.cpp:1649-1665)
+            p_r_reading.go = GO_SHUNT_VELOCITY;
+            p_r_reading.go_entry = &p_entry;
+            p_r_reading.allowed = p_velocity;
+            p_r_reading.let_go.insert(&p_entry);
+            return true;
+        }
+        const bool shows_way = p_entry.kind == KIND_SEMAPHORE || (p_entry.kind == KIND_OUTSIDE_STATION && p_obey_train);
+        if (shows_way && (p_velocity < 0.0 || p_velocity >= GO_SPEED) && p_r_reading.go == GO_NONE) {
+            // passed showing the way on, it gives its speed and is let go of: its fall to stop
+            // behind the train holds nothing (TableUpdateEvent(), Driver.cpp:1662-1679)
+            p_r_reading.go = GO_SET_VELOCITY;
+            p_r_reading.go_entry = &p_entry;
+            p_r_reading.allowed = NO_LIMIT;
+            p_r_reading.let_go.insert(&p_entry);
+            return true;
+        }
+        return false;
+    }
+
+    double MaszynaDriverRouteCore::_approach_acceleration(
+            const double p_velocity, const double p_distance, const double p_speed, const double p_acceleration,
+            const MaszynaDriverBrakingCore &p_braking, const MaszynaDriverTrainsetCore &p_trainset,
+            const RailVehicleServer::TrainsetType p_trainset_type) const {
+        const double wanted = ((p_velocity * p_velocity) - (p_speed * p_speed)) / (DECELERATION_FACTOR * p_distance);
+        if (p_speed < p_velocity || p_velocity == 0.0) {
+            return _eased_acceleration(
+                    wanted, p_velocity, p_distance, p_speed, p_acceleration, p_braking, p_trainset, p_trainset_type);
+        }
+        return wanted;
+    }
+
+    double MaszynaDriverRouteCore::_eased_acceleration(
+            const double p_wanted, const double p_velocity, const double p_distance, const double p_speed,
+            const double p_acceleration, const MaszynaDriverBrakingCore &p_braking,
+            const MaszynaDriverTrainsetCore &p_trainset, const RailVehicleServer::TrainsetType p_trainset_type) const {
+        // plenty of room to brake: keep the preferred acceleration, easing into braking
+        const double easing = EASING_BRAKING_SHARE * brake_distance *
+                              p_braking.multiplier_of(p_velocity, Math::abs(p_speed), p_trainset, p_trainset_type);
+        if (!(easing > 0.0)) {
+            return p_wanted;
+        }
+        // std::lerp gives its end exactly (Driver.cpp:919), a lerp may miss it by a rounding
+        // (FINDINGS.md 2026-09-29)
+        const double share = CLAMP((p_distance - easing) / easing, 0.0, 1.0);
+        return share == 1.0 ? p_acceleration : Math::lerp(p_wanted, p_acceleration, share);
+    }
+
+    double MaszynaDriverRouteCore::_behind_acceleration(
+            const double p_velocity, const double p_speed, const double p_acceleration) {
+        // an event behind holds only a stop (Driver.cpp:984-990)
+        if (p_velocity > 0.0) {
+            return p_acceleration;
+        }
+        return Math::abs(p_speed) < COMMAND_SPEED ? 0.0 : BEHIND_ACCELERATION;
+    }
+
+    bool MaszynaDriverRouteCore::_read_track_under(
+            const Entry &p_entry, const double p_velocity, const double p_distance, const double p_trainset_length,
+            const bool p_line_end, const bool p_breaks_limit, Reading &p_r_reading) {
+        // a track the trainset is still on: its limit holds until it has left it
+        if (p_velocity >= GO_SPEED && p_distance + p_entry.length < -p_trainset_length && !p_line_end) {
+            return false;
+        }
+        velocity_limit = min_speed(velocity_limit, p_velocity);
+        // the current limit lasts until the trainset has left it (Driver.cpp:945-951)
+        if (p_velocity >= 0.0 && p_velocity < velocity_limit_last) {
+            velocity_limit_last_distance = p_distance + p_entry.length + p_trainset_length;
+        } else if (velocity_limit_last_distance > 0.0 && p_breaks_limit) {
+            p_r_reading.limit_continuous = false;
+        }
+        return p_line_end;
+    }
+
+    void MaszynaDriverRouteCore::_read_line_end(
+            const Entry &p_entry, const double p_speed, double &p_r_velocity, double &p_r_distance,
+            double &p_r_wanted) {
+        // the end of the line is a stop of its own (Driver.cpp:991-1001)
+        const double stopping =
+                -p_speed * p_speed / (DECELERATION_FACTOR * MAX(p_r_distance + p_entry.length, COMMAND_SPEED));
+        if (!(stopping < p_r_wanted)) {
+            return;
+        }
+        p_r_wanted = stopping;
+        p_r_velocity = 0.0;
+        p_r_distance += p_entry.length;
+        if (p_r_distance < min_proximity) {
+            velocity_limit = min_speed(velocity_limit, 0.0);
+        }
+    }
+
+    void
+    MaszynaDriverRouteCore::_log_go(const RID &p_vehicle, const String &p_go_name, const Reading &p_reading) const {
+        if (commands.is_empty() || p_go_name.is_empty()) {
+            return;
+        }
+        GameLog *game_log = GameLog::get_instance();
+        VehicleServer *vehicle_server = VehicleServer::get_instance();
+        if (game_log == nullptr || vehicle_server == nullptr) {
+            return;
+        }
+        const Ref<GameLogger> logger = game_log->get_logger("ai");
+        if (logger.is_null()) {
+            return;
+        }
+        logger->debug(
+                vformat("route %s go=%s allowed=%.1f next=%.1f from=%s", vehicle_server->vehicle_get_id(p_vehicle),
+                        p_go_name, p_reading.allowed, velocity_next,
+                        _describe_entry(p_reading.go == GO_COMMAND ? p_reading.command_entry : p_reading.go_entry)));
     }
 
     std::vector<MaszynaDriverRouteCore::EntryPointer>
@@ -732,11 +805,6 @@ namespace godot {
         }
         // Godot's sort, the one Array.sort_custom() sorts with: entries at the same place keep the order
         // the GDScript left them in
-        struct AlongLess {
-                bool operator()(const EntryPointer &p_left, const EntryPointer &p_right) const {
-                    return p_left->along < p_right->along;
-                }
-        };
         if (added.size() > 1) {
             SortArray<EntryPointer, AlongLess> sorter;
             sorter.sort(added.ptr(), added.size());

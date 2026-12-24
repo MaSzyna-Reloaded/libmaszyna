@@ -25,21 +25,8 @@ namespace godot {
     using driver_common::vehicle_speed;
     using Hints = MaszynaDriverHintsCore;
 
-    /// The cab's controls and the vehicle's commands the braking takes
-    struct BrakingNames {
-            StringName local_brake = MaszynaDriverBrakingCore::LOCAL_BRAKE;
-            StringName train_brake = MaszynaDriverBrakingCore::TRAIN_BRAKE;
-            StringName set = "set";
-            StringName ep_brake = "ep_brake";
-            StringName brake_releaser = "brake_releaser";
-            StringName brake_operation_mode_increase = "brake_operation_mode_increase";
-            StringName universal_brake_button = "universal_brake_button";
-            StringName manual_brake_increase = "manual_brake_increase";
-            StringName manual_brake_decrease = "manual_brake_decrease";
-    };
-
-    static const BrakingNames &braking_names() {
-        static const BrakingNames names;
+    const MaszynaDriverBrakingCore::Names &MaszynaDriverBrakingCore::_names() {
+        static const Names names;
         return names;
     }
 
@@ -145,7 +132,6 @@ namespace godot {
         const Ref<MaszynaMoverRailVehicleController> controller =
                 controller_of<MaszynaMoverRailVehicleController>(p_vehicle);
         ERR_FAIL_COND(controller.is_null());
-        const Ref<MaszynaMoverRailVehicleBrake> brake = mover_brake_of(p_vehicle);
         const MaszynaMoverRailVehicleController::TrainType train_type = controller->get_train_type();
         const bool emu = train_type == MaszynaMoverRailVehicleController::TRAIN_TYPE_EZT;
         dmu = train_type == MaszynaMoverRailVehicleController::TRAIN_TYPE_DMU;
@@ -159,64 +145,98 @@ namespace godot {
             checked_vehicles = vehicles.duplicate();
             checked_train = train;
             checked_shunt = shunt;
-            // the brake settings the train needs, where the original sets them (AutoRewident(),
-            // Driver.cpp:2302-2304); what it carries is the trainset's type, RailVehicleServer's
-            const bool passenger = set_brake_delays(p_vehicle, vehicles, p_in_control);
-            for (int index = 0; index <= TABLE_SIZE; ++index) {
-                a0[index] = 0.0;
-                a1[index] = 0.0;
-            }
-            if (shunt) {
-                nominal_threshold = SHUNT_THRESHOLD;
-                if (emu) {
-                    nominal_threshold = EMU_SHUNT_THRESHOLD;
-                } else if (dmu) {
-                    nominal_threshold = DMU_SHUNT_THRESHOLD;
-                }
-                if (emu && induction) {
-                    nominal_threshold += INDUCTION_EMU_EARLIER;
-                }
-                acceleration_threshold = nominal_threshold;
-            }
-            if (train && trainset.get_mass() > 0.0 && velocity_max > 0.0) {
-                _build_table(trainset, velocity_max);
-                RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
-                ERR_FAIL_NULL(rail_vehicles);
-                heavy_cargo = rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(p_vehicle)) ==
-                                      RailVehicleServer::TRAINSET_TYPE_CARGO &&
-                              a0[1] > HEAVY_CARGO_A0 && vehicles.size() - trainset.get_controlled_engines() > 0 &&
-                              trainset.get_mass() / static_cast<double>(vehicles.size()) > HEAVY_CARGO_MASS;
-                constexpr int LAST = TABLE_SIZE;
-                if (emu) {
-                    const double steps = brake.is_valid() && brake->get_cntrl_brake_system() ==
-                                                                     RailVehicleBrake::BRAKE_SYSTEM_ELECTRO_PNEUMATIC
-                                                 ? EP_THRESHOLD_STEPS
-                                                 : EMU_THRESHOLD_STEPS;
-                    nominal_threshold =
-                            MAX(induction ? INDUCTION_EMU_THRESHOLD_MAX : EMU_THRESHOLD_MAX,
-                                -a0[LAST] - (steps * a1[LAST]));
-                    reaction = MULTIPLE_UNIT_REACTION;
-                } else if (dmu) {
-                    nominal_threshold = MAX(EMU_THRESHOLD_MAX, -a0[LAST] - (DMU_THRESHOLD_STEPS * a1[LAST]));
-                    reaction = MULTIPLE_UNIT_REACTION;
-                } else if (passenger) {
-                    nominal_threshold = -a0[LAST] - (PASSENGER_THRESHOLD_STEPS * a1[LAST]);
-                    reaction = BRAKE_REACTION + (trainset.get_length() * PASSENGER_REACTION_PER_METRE);
-                } else {
-                    nominal_threshold = -a0[LAST] - (GOODS_THRESHOLD_STEPS * a1[LAST]);
-                    reaction = BRAKE_REACTION + (trainset.get_length() * GOODS_REACTION_PER_METRE);
-                }
-                acceleration_threshold = nominal_threshold;
-            }
+            _work_out_brakes(p_vehicle, trainset, emu, induction, velocity_max, train, shunt, p_in_control);
         }
-        // the table at the current speed
-        const double speed = vehicle_speed(p_vehicle);
-        const int64_t index =
-                CLAMP(velocity_max > 0.0 ? static_cast<int64_t>(TABLE_SIZE * speed / velocity_max) : 1, 1, TABLE_SIZE);
+        _read_table_at(vehicle_speed(p_vehicle), velocity_max, emu || dmu);
+    }
+
+    void MaszynaDriverBrakingCore::_work_out_brakes(
+            const RID &p_vehicle, const MaszynaDriverTrainsetCore &p_trainset, const bool p_emu, const bool p_induction,
+            const double p_velocity_max, const bool p_train, const bool p_shunt, const bool p_in_control) {
+        // the brake settings the train needs, where the original sets them (AutoRewident(),
+        // Driver.cpp:2302-2304); what it carries is the trainset's type, RailVehicleServer's
+        const bool passenger = set_brake_delays(p_vehicle, p_trainset.get_vehicles(), p_in_control);
+        for (int index = 0; index <= TABLE_SIZE; ++index) {
+            a0[index] = 0.0;
+            a1[index] = 0.0;
+        }
+        if (p_shunt) {
+            nominal_threshold = _shunt_threshold(p_emu, p_induction);
+            acceleration_threshold = nominal_threshold;
+        }
+        const bool tabled = p_train && p_trainset.get_mass() > 0.0 && p_velocity_max > 0.0;
+        if (!tabled) {
+            return;
+        }
+        _build_table(p_trainset, p_velocity_max);
+        heavy_cargo = _is_heavy_cargo(p_vehicle, p_trainset);
+        _set_train_threshold(p_vehicle, p_trainset, p_emu, p_induction, passenger);
+        acceleration_threshold = nominal_threshold;
+    }
+
+    double MaszynaDriverBrakingCore::_shunt_threshold(const bool p_emu, const bool p_induction) const {
+        double threshold = SHUNT_THRESHOLD;
+        if (p_emu) {
+            threshold = EMU_SHUNT_THRESHOLD;
+        } else if (dmu) {
+            threshold = DMU_SHUNT_THRESHOLD;
+        }
+        if (p_emu && p_induction) {
+            threshold += INDUCTION_EMU_EARLIER;
+        }
+        return threshold;
+    }
+
+    bool
+    MaszynaDriverBrakingCore::_is_heavy_cargo(const RID &p_vehicle, const MaszynaDriverTrainsetCore &p_trainset) const {
+        RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
+        ERR_FAIL_NULL_V(rail_vehicles, heavy_cargo);
+        const bool cargo = rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(p_vehicle)) ==
+                           RailVehicleServer::TRAINSET_TYPE_CARGO;
+        const int64_t vehicle_count = p_trainset.get_vehicles().size();
+        const bool wagons = vehicle_count - p_trainset.get_controlled_engines() > 0;
+        const double mass_per_vehicle = p_trainset.get_mass() / static_cast<double>(vehicle_count);
+        return cargo && a0[1] > HEAVY_CARGO_A0 && wagons && mass_per_vehicle > HEAVY_CARGO_MASS;
+    }
+
+    double MaszynaDriverBrakingCore::_threshold_at_steps(const double p_steps) const {
+        return -a0[TABLE_SIZE] - (p_steps * a1[TABLE_SIZE]);
+    }
+
+    void MaszynaDriverBrakingCore::_set_train_threshold(
+            const RID &p_vehicle, const MaszynaDriverTrainsetCore &p_trainset, const bool p_emu, const bool p_induction,
+            const bool p_passenger) {
+        if (p_emu) {
+            const Ref<MaszynaMoverRailVehicleBrake> brake = mover_brake_of(p_vehicle);
+            const bool electro_pneumatic = brake.is_valid() && brake->get_cntrl_brake_system() ==
+                                                                       RailVehicleBrake::BRAKE_SYSTEM_ELECTRO_PNEUMATIC;
+            const double steps = electro_pneumatic ? EP_THRESHOLD_STEPS : EMU_THRESHOLD_STEPS;
+            const double most = p_induction ? INDUCTION_EMU_THRESHOLD_MAX : EMU_THRESHOLD_MAX;
+            nominal_threshold = MAX(most, _threshold_at_steps(steps));
+            reaction = MULTIPLE_UNIT_REACTION;
+        } else if (dmu) {
+            nominal_threshold = MAX(EMU_THRESHOLD_MAX, _threshold_at_steps(DMU_THRESHOLD_STEPS));
+            reaction = MULTIPLE_UNIT_REACTION;
+        } else if (p_passenger) {
+            nominal_threshold = _threshold_at_steps(PASSENGER_THRESHOLD_STEPS);
+            reaction = BRAKE_REACTION + (p_trainset.get_length() * PASSENGER_REACTION_PER_METRE);
+        } else {
+            nominal_threshold = _threshold_at_steps(GOODS_THRESHOLD_STEPS);
+            reaction = BRAKE_REACTION + (p_trainset.get_length() * GOODS_REACTION_PER_METRE);
+        }
+    }
+
+    void MaszynaDriverBrakingCore::_read_table_at(
+            const double p_speed, const double p_velocity_max, const bool p_multiple_unit) {
+        int64_t index = 1;
+        if (p_velocity_max > 0.0) {
+            index = static_cast<int64_t>(TABLE_SIZE * p_speed / p_velocity_max);
+        }
+        index = CLAMP(index, 1, TABLE_SIZE);
         table_a0 = a0[index];
         table_a1 = a1[index];
-        if (emu || dmu) {
-            const double share = CLAMP(speed * MULTIPLE_UNIT_SPEED_SHARE, MULTIPLE_UNIT_SPEED_MIN, 1.0);
+        if (p_multiple_unit) {
+            const double share = CLAMP(p_speed * MULTIPLE_UNIT_SPEED_SHARE, MULTIPLE_UNIT_SPEED_MIN, 1.0);
             acceleration_threshold = (nominal_threshold * share) - (a0[TABLE_SIZE] * (1.0 - share));
         }
     }
@@ -259,24 +279,35 @@ namespace godot {
         const SimulationServer *simulation = SimulationServer::get_instance();
         ERR_FAIL_NULL_V(simulation, 1.0);
         const double weather = 1.0 / simulation->simulation_get_weather_friction_factor();
+        double multiplier = 1.0;
         if (p_target > FAST_TARGET) {
-            return weather;
+            multiplier = 1.0;
+        } else if (p_target < STOP_TARGET) {
+            multiplier = _stop_multiplier(p_vehicle_speed, p_target, p_trainset, p_trainset_type);
+        } else {
+            multiplier = Math::lerp(MOST_MULTIPLIER, 1.0, (p_target - STOP_TARGET) / MULTIPLIER_SPAN);
         }
-        if (p_target < STOP_TARGET) {
-            if (dmu && p_vehicle_speed < DMU_EASING_SPEED && p_target == 0.0) {
-                const double most = CLAMP(
-                        1.0 + (static_cast<double>(p_trainset.get_vehicles().size()) * DMU_MULTIPLIER_PER_VEHICLE),
-                        DMU_MULTIPLIER_MIN, DMU_MULTIPLIER_MAX);
-                return Math::lerp(most, 1.0, p_vehicle_speed / DMU_EASING_SPEED) * weather;
-            }
-            if (a0[1] > MULTIPLIER_A0 && (p_trainset_type == RailVehicleServer::TRAINSET_TYPE_CARGO ||
-                                          p_trainset.get_gravity_acceleration() > DOWNHILL_GRAVITY)) {
-                return Math::lerp(1.0, STOP_MULTIPLIER, CLAMP((a0[1] - MULTIPLIER_A0) / MULTIPLIER_A0, 0.0, 1.0)) *
-                       weather;
-            }
-            return weather;
+        return multiplier * weather;
+    }
+
+    double MaszynaDriverBrakingCore::_stop_multiplier(
+            const double p_vehicle_speed, const double p_target, const MaszynaDriverTrainsetCore &p_trainset,
+            const RailVehicleServer::TrainsetType p_trainset_type) const {
+        // a DMU's automatic gearbox brakes the last leg to a stop earlier
+        if (dmu && p_vehicle_speed < DMU_EASING_SPEED && p_target == 0.0) {
+            const double per_vehicle =
+                    static_cast<double>(p_trainset.get_vehicles().size()) * DMU_MULTIPLIER_PER_VEHICLE;
+            const double most = CLAMP(1.0 + per_vehicle, DMU_MULTIPLIER_MIN, DMU_MULTIPLIER_MAX);
+            return Math::lerp(most, 1.0, p_vehicle_speed / DMU_EASING_SPEED);
         }
-        return Math::lerp(MOST_MULTIPLIER, 1.0, (p_target - STOP_TARGET) / MULTIPLIER_SPAN) * weather;
+        // a goods train or one downhill, braking hard, needs up to twice as long
+        const bool cargo = p_trainset_type == RailVehicleServer::TRAINSET_TYPE_CARGO;
+        const bool downhill = p_trainset.get_gravity_acceleration() > DOWNHILL_GRAVITY;
+        if (a0[1] > MULTIPLIER_A0 && (cargo || downhill)) {
+            const double hardness = CLAMP((a0[1] - MULTIPLIER_A0) / MULTIPLIER_A0, 0.0, 1.0);
+            return Math::lerp(1.0, STOP_MULTIPLIER, hardness);
+        }
+        return 1.0;
     }
 
     void
@@ -305,7 +336,6 @@ namespace godot {
     void MaszynaDriverBrakingCore::control(MaszynaDriverSituation &p_situation, const double p_elapsed) {
         delay -= p_elapsed;
         const RID vehicle = p_situation.get_vehicle();
-        const RID cabin = p_situation.get_cabin();
         // differs from the original, which takes its level from the handle only while preparing the
         // engine (MaszynaDriverBraking.control()): the player's handle is the level on every decision
         if (!control_active(vehicle)) {
@@ -322,12 +352,8 @@ namespace godot {
         if (p_situation.get_pressing()) {
             return;
         }
-        const MaszynaDriverSpeedCore &speed = *p_situation.get_speed().ptr();
-        const MaszynaDriverTrainsetCore &trainset = *p_situation.get_trainset().ptr();
-        const MaszynaDriverRouteCore &route = *p_situation.get_route().ptr();
-        const double acceleration = speed.get_acceleration_desired();
-        const double gravity = trainset.get_gravity_acceleration();
-        const double directional_speed = p_situation.get_directional_speed();
+        const double acceleration = p_situation.get_speed()->get_acceleration_desired();
+        const double gravity = p_situation.get_trainset()->get_gravity_acceleration();
         const bool disconnecting = p_situation.get_order() == ORDER_DISCONNECT;
         // accelerating, it does not brake - but not while uncoupling
         if (acceleration > 0.0 && !disconnecting) {
@@ -335,87 +361,129 @@ namespace godot {
                     p_situation, Hints::BRAKING_FORCE_SET_ZERO, 0.0, [this, &p_situation]() { _release(p_situation); });
         }
         if (is_emu(vehicle)) {
-            // an EMU's own braking: the EP brake answers at once (Driver.cpp:8078-8110)
-            const double threshold = gravity < DOWNHILL_GRAVITY ? acceleration_threshold
-                                                                : MAX(EMU_DOWNHILL_THRESHOLD, acceleration_threshold);
-            const double acceleration_max =
-                    MIN(table_a0 + (TABLE_FULL_STEPS * table_a1), _med_max_deceleration(vehicle));
-            const double margin = acceleration_max > EMU_MARGIN_SHARE * acceleration && gravity < DOWNHILL_GRAVITY
-                                          ? EMU_BRAKING_MARGIN
-                                          : 0.0;
-            if (acceleration < threshold &&
-                (trainset.get_acceleration() > acceleration + margin || position < POSITION_RUNNING)) {
-                Hints::cue(p_situation, Hints::BRAKING_FORCE_INCREASE, 0.0, [this, &p_situation]() {
-                    _increase(p_situation, 1.0);
-                });
-            } else if (!disconnecting) {
-                if (trainset.get_acceleration() < acceleration - RELEASING_MARGIN) {
-                    if (position >= POSITION_RUNNING && speed.get_velocity_desired() > 0.0) {
-                        const double brake_factor = factor_of(speed, route, trainset, Math::abs(directional_speed));
-                        Hints::cue(
-                                p_situation, Hints::BRAKING_FORCE_DECREASE, 0.0,
-                                [this, &p_situation, brake_factor]() { _decrease(p_situation, brake_factor); });
-                    }
-                } else {
-                    // LapBrake() (Driver.cpp:3344-3353): an EP brake applied by time held where it is
-                    Hints::cue(p_situation, Hints::BRAKING_FORCE_LAP, 0.0, [&vehicle, &cabin]() {
-                        const Ref<MaszynaMoverRailVehicleBrake> brake = mover_brake_of(vehicle);
-                        if (!(brake.is_valid() && brake->get_handle_ep_time_controlled())) {
-                            return;
-                        }
-                        const double hold = brake->get_handle_position(RailVehicleBrake::HANDLE_POSITION_EP_HOLD);
-                        if (brake->get_handle_position(RailVehicleBrake::HANDLE_POSITION_EP_RELEASE) - hold <
-                            EP_SWITCHED) {
-                            send(vehicle, braking_names().ep_brake, false);
-                        } else {
-                            _set_handle(vehicle, cabin, hold);
-                        }
-                    });
-                }
-            }
+            _control_emu(p_situation, acceleration, gravity, disconnecting);
         } else {
-            const double brake_factor = factor_of(speed, route, trainset, Math::abs(directional_speed));
-            if ((acceleration < gravity - BRAKING_MARGIN && trainset.get_acceleration() > acceleration + table_a1) ||
-                (gravity < ROLLING_BACK_GRAVITY && directional_speed < ROLLING_BACK_SPEED)) {
-                if (delay < 0.0 || acceleration < gravity - SUDDEN_BRAKING_MARGIN || position <= POSITION_RUNNING) {
-                    // with the delay before the next change of the brakes (driverhints.cpp:840-845)
-                    Hints::cue(
-                            p_situation, Hints::BRAKING_FORCE_INCREASE, 0.0,
-                            [this, &p_situation, &vehicle, brake_factor]() {
-                                if (_increase(p_situation, brake_factor)) {
-                                    delay = (BRAKE_DELAY_BASE +
-                                             (BRAKE_DELAY_SHARE * (_brake_delay(vehicle, DELAY_APPLY_P, DELAY_APPLY_G) -
-                                                                   BRAKE_DELAY_BASE))) *
-                                            BRAKE_DELAY_SHARE;
-                                }
-                            });
-                }
-            }
-            if (acceleration < gravity - RELEASING_MARGIN &&
-                (acceleration - (table_a1 * RELEASING_TABLE_FACTOR)) - trainset.get_acceleration() > RELEASING_EXCESS &&
-                !disconnecting && speed.get_velocity_desired() > 0.0) {
-                Hints::cue(
-                        p_situation, Hints::BRAKING_FORCE_DECREASE, 0.0,
-                        [this, &p_situation, &vehicle, brake_factor]() {
-                            if (_decrease(p_situation, brake_factor)) {
-                                delay = _brake_delay(vehicle, DELAY_RELEASE_P, DELAY_RELEASE_G) / RELEASE_DELAY_SHARE *
-                                        BRAKE_DELAY_SHARE;
-                            }
-                        });
-            }
+            _control_train(p_situation, acceleration, gravity, disconnecting);
         }
+        _hold_at_stop(p_situation, acceleration, gravity);
+    }
+
+    void MaszynaDriverBrakingCore::_control_emu(
+            MaszynaDriverSituation &p_situation, const double p_acceleration, const double p_gravity,
+            const bool p_disconnecting) {
+        // an EMU's own braking: the EP brake answers at once (Driver.cpp:8078-8110)
+        const MaszynaDriverSpeedCore &speed = *p_situation.get_speed().ptr();
+        const MaszynaDriverTrainsetCore &trainset = *p_situation.get_trainset().ptr();
+        const MaszynaDriverRouteCore &route = *p_situation.get_route().ptr();
+        const bool downhill = p_gravity >= DOWNHILL_GRAVITY;
+        const double threshold =
+                downhill ? MAX(EMU_DOWNHILL_THRESHOLD, acceleration_threshold) : acceleration_threshold;
+        const double acceleration_max =
+                MIN(table_a0 + (TABLE_FULL_STEPS * table_a1), _med_max_deceleration(p_situation.get_vehicle()));
+        const bool can_do_more = acceleration_max > EMU_MARGIN_SHARE * p_acceleration;
+        const double margin = can_do_more && !downhill ? EMU_BRAKING_MARGIN : 0.0;
+        const bool lagging = trainset.get_acceleration() > p_acceleration + margin;
+        if (p_acceleration < threshold && (lagging || position < POSITION_RUNNING)) {
+            Hints::cue(p_situation, Hints::BRAKING_FORCE_INCREASE, 0.0, [this, &p_situation]() {
+                _increase(p_situation, 1.0);
+            });
+            return;
+        }
+        if (p_disconnecting) {
+            return;
+        }
+        if (trainset.get_acceleration() >= p_acceleration - RELEASING_MARGIN) {
+            // LapBrake() (Driver.cpp:3344-3353): an EP brake applied by time held where it is
+            const RID vehicle = p_situation.get_vehicle();
+            const RID cabin = p_situation.get_cabin();
+            Hints::cue(p_situation, Hints::BRAKING_FORCE_LAP, 0.0, [&vehicle, &cabin]() { _lap(vehicle, cabin); });
+            return;
+        }
+        if (position >= POSITION_RUNNING && speed.get_velocity_desired() > 0.0) {
+            const double brake_factor =
+                    factor_of(speed, route, trainset, Math::abs(p_situation.get_directional_speed()));
+            Hints::cue(p_situation, Hints::BRAKING_FORCE_DECREASE, 0.0, [this, &p_situation, brake_factor]() {
+                _decrease(p_situation, brake_factor);
+            });
+        }
+    }
+
+    void MaszynaDriverBrakingCore::_lap(const RID &p_vehicle, const RID &p_cabin) {
+        const Ref<MaszynaMoverRailVehicleBrake> brake = mover_brake_of(p_vehicle);
+        if (!(brake.is_valid() && brake->get_handle_ep_time_controlled())) {
+            return;
+        }
+        const double hold = brake->get_handle_position(RailVehicleBrake::HANDLE_POSITION_EP_HOLD);
+        const double release = brake->get_handle_position(RailVehicleBrake::HANDLE_POSITION_EP_RELEASE);
+        if (release - hold < EP_SWITCHED) {
+            send(p_vehicle, _names().ep_brake, false);
+        } else {
+            _set_handle(p_vehicle, p_cabin, hold);
+        }
+    }
+
+    void MaszynaDriverBrakingCore::_control_train(
+            MaszynaDriverSituation &p_situation, const double p_acceleration, const double p_gravity,
+            const bool p_disconnecting) {
+        const MaszynaDriverSpeedCore &speed = *p_situation.get_speed().ptr();
+        const MaszynaDriverTrainsetCore &trainset = *p_situation.get_trainset().ptr();
+        const MaszynaDriverRouteCore &route = *p_situation.get_route().ptr();
+        const RID vehicle = p_situation.get_vehicle();
+        const double directional_speed = p_situation.get_directional_speed();
+        const double brake_factor = factor_of(speed, route, trainset, Math::abs(directional_speed));
+        // braking past the gravity while the train lags behind, or rolling back uphill
+        const bool lagging =
+                p_acceleration < p_gravity - BRAKING_MARGIN && trainset.get_acceleration() > p_acceleration + table_a1;
+        const bool rolling_back = p_gravity < ROLLING_BACK_GRAVITY && directional_speed < ROLLING_BACK_SPEED;
+        // the delay waited out, a sudden need, or the train brake still running
+        const bool may_brake =
+                delay < 0.0 || p_acceleration < p_gravity - SUDDEN_BRAKING_MARGIN || position <= POSITION_RUNNING;
+        if ((lagging || rolling_back) && may_brake) {
+            // with the delay before the next change of the brakes (driverhints.cpp:840-845)
+            Hints::cue(p_situation, Hints::BRAKING_FORCE_INCREASE, 0.0, [this, &p_situation, &vehicle, brake_factor]() {
+                if (_increase(p_situation, brake_factor)) {
+                    delay = _apply_delay(vehicle);
+                }
+            });
+        }
+        // braking more than wanted, beyond half a step of the table
+        const double excess = (p_acceleration - (table_a1 * RELEASING_TABLE_FACTOR)) - trainset.get_acceleration();
+        if (p_acceleration < p_gravity - RELEASING_MARGIN && excess > RELEASING_EXCESS && !p_disconnecting &&
+            speed.get_velocity_desired() > 0.0) {
+            Hints::cue(p_situation, Hints::BRAKING_FORCE_DECREASE, 0.0, [this, &p_situation, &vehicle, brake_factor]() {
+                if (_decrease(p_situation, brake_factor)) {
+                    delay = _release_delay(vehicle);
+                }
+            });
+        }
+    }
+
+    double MaszynaDriverBrakingCore::_apply_delay(const RID &p_vehicle) {
+        const double brake_delay = _brake_delay(p_vehicle, DELAY_APPLY_P, DELAY_APPLY_G);
+        return (BRAKE_DELAY_BASE + (BRAKE_DELAY_SHARE * (brake_delay - BRAKE_DELAY_BASE))) * BRAKE_DELAY_SHARE;
+    }
+
+    double MaszynaDriverBrakingCore::_release_delay(const RID &p_vehicle) {
+        return _brake_delay(p_vehicle, DELAY_RELEASE_P, DELAY_RELEASE_G) / RELEASE_DELAY_SHARE * BRAKE_DELAY_SHARE;
+    }
+
+    void MaszynaDriverBrakingCore::_hold_at_stop(
+            MaszynaDriverSituation &p_situation, const double p_acceleration, const double p_gravity) {
         // at a stop: the locomotive held by its own brake on the flat, the train released
         // (Driver.cpp:8166-8180)
-        const bool standing = vehicle_speed(vehicle) < NO_MOVEMENT_SPEED;
-        if (standing && (speed.get_velocity_desired() == 0.0 || acceleration <= NO_ACCELERATION)) {
-            constexpr int64_t JOINING = ORDER_DISCONNECT | ORDER_CONNECT | ORDER_CHANGE_DIRECTION;
-            if ((p_situation.get_order() & JOINING) == 0 && Math::abs(gravity) < FLAT_GRAVITY) {
-                apply_independent_brake_only(p_situation);
-            }
-            // told to turn, the brake left applied in the cab it leaves is let go (Driver.cpp:8171-8175)
-            if ((p_situation.get_order() & ORDER_CHANGE_DIRECTION) != 0) {
-                Hints::cue(p_situation, Hints::INDEPENDENT_BRAKE_RELEASE);
-            }
+        const bool standing = vehicle_speed(p_situation.get_vehicle()) < NO_MOVEMENT_SPEED;
+        const bool staying =
+                p_situation.get_speed()->get_velocity_desired() == 0.0 || p_acceleration <= NO_ACCELERATION;
+        if (!standing || !staying) {
+            return;
+        }
+        constexpr int64_t JOINING = ORDER_DISCONNECT | ORDER_CONNECT | ORDER_CHANGE_DIRECTION;
+        if ((p_situation.get_order() & JOINING) == 0 && Math::abs(p_gravity) < FLAT_GRAVITY) {
+            apply_independent_brake_only(p_situation);
+        }
+        // told to turn, the brake left applied in the cab it leaves is let go (Driver.cpp:8171-8175)
+        if ((p_situation.get_order() & ORDER_CHANGE_DIRECTION) != 0) {
+            Hints::cue(p_situation, Hints::INDEPENDENT_BRAKE_RELEASE);
         }
     }
 
@@ -502,7 +570,7 @@ namespace godot {
             return;
         }
         for (int64_t index = 0; index < 3; ++index) {
-            send(vehicle, braking_names().universal_brake_button, index, (pressed & buttons[index]) != 0);
+            send(vehicle, _names().universal_brake_button, index, (pressed & buttons[index]) != 0);
         }
     }
 
@@ -690,88 +758,15 @@ namespace godot {
                 }
                 return _step_local_brake(
                         vehicle, cabin, static_cast<int64_t>(Math::floor(1.5 + Math::abs(acceleration))));
-            case RailVehicleBrake::BRAKE_SYSTEM_PNEUMATIC: {
-                const MaszynaDriverTrainsetCore &trainset = *p_situation.get_trainset().ptr();
-                bool moved = false;
-                if (_is_standalone(p_situation)) {
-                    // a trainset of engines alone brakes with its own brake
-                    if (driver_common::eim_control_type(p_situation.get_controlling()) !=
-                        MaszynaMoverEngineConfiguration::EIM_CONTROL_DIRECT) {
-                        moved = _increase_eim(p_situation);
-                    } else {
-                        moved = _step_local_brake(
-                                vehicle, cabin, 1 + static_cast<int64_t>(Math::floor(0.5 + Math::abs(acceleration))));
-                    }
-                } else if (position + 1.0 == POSITION_MAX) {
-                    if (acceleration < EMERGENCY_ACCELERATION) {
-                        moved = _add_position(1.0);
-                    }
-                } else {
-                    // the wagons whose control reservoir is overcharged need the pipe lower
-                    // (Driver.cpp:3107-3124)
-                    double correction = 0.0;
-                    const TypedArray<RID> vehicles = trainset.get_vehicles();
-                    for (int64_t member = 0; member < vehicles.size(); ++member) {
-                        const RID other = vehicles[member];
-                        const Ref<MaszynaMoverRailVehicleBrake> other_brake = mover_brake_of(other);
-                        const double control_reservoir =
-                                other_brake.is_valid() ? other_brake->get_control_reservoir_pressure() : 0.0;
-                        if (!(other_brake.is_valid() && other_brake->is_cut_off())) {
-                            const Ref<VehicleController> other_controller = controller_of<VehicleController>(other);
-                            ERR_CONTINUE(other_controller.is_null());
-                            correction -= (MIN(FULL_CONTROL_RESERVOIR, control_reservoir) - FULL_CONTROL_RESERVOIR) *
-                                          other_controller->get_mass_total();
-                        }
-                    }
-                    correction = trainset.get_mass() > 0.0
-                                         ? correction / trainset.get_mass() * POSITION_CORRECTION_SCALE
-                                         : 0.0;
-                    if (brake->get_cntrl_brake_handle_type() == MaszynaMoverRailVehicleBrake::BRAKE_HANDLE_TYPE_FV4A) {
-                        correction += brake->get_handle_control_pressure() * FV4A_CONTROL_PRESSURE_SHARE;
-                    }
-                    const double excess = (-acceleration * p_brake_factor) -
-                                          (table_a0 + (TABLE_STEPS * (position - 1.0 - correction) * table_a1));
-                    if (excess > table_a1) {
-                        if (position < BRAKING_FROM) {
-                            // BrakingInitialLevel (Driver.cpp:2306-2309)
-                            RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
-                            ERR_FAIL_NULL_V(rail_vehicles, false);
-                            moved = _add_position(
-                                    rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(vehicle)) ==
-                                                    RailVehicleServer::TRAINSET_TYPE_CARGO
-                                            ? CARGO_INITIAL_LEVEL
-                                            : BRAKING_INITIAL_LEVEL);
-                            // stronger braking to overcome SA134's engine (Driver.cpp:3137-3144)
-                            const MaszynaDriverRouteCore &route = *p_situation.get_route().ptr();
-                            const MaszynaDriverSpeedCore &speed = *p_situation.get_speed().ptr();
-                            if (dmu && speed.get_velocity_next() == 0.0 &&
-                                route.get_brake_distance() < DMU_STOP_DISTANCE) {
-                                _add_position(
-                                        route.get_brake_distance() / speed.get_proximity_distance() < DMU_EARLY_SHARE
-                                                ? DMU_HALF_STEP
-                                                : 1.0);
-                            }
-                        } else {
-                            moved = _add_position(BRAKING_LEVEL_INCREASE);
-                            if (excess > 2.0 * table_a1 && position + BRAKING_LEVEL_INCREASE <= DEEPEST_DOUBLE_STEP) {
-                                _add_position(BRAKING_LEVEL_INCREASE);
-                            }
-                        }
-                    }
-                }
-                // braking, the releaser is let go (Driver.cpp:3154-3158)
-                if (position > POSITION_RUNNING && brake->get_releaser_active()) {
-                    send(vehicle, braking_names().brake_releaser, false);
-                }
-                return moved;
-            }
+            case RailVehicleBrake::BRAKE_SYSTEM_PNEUMATIC:
+                return _increase_pneumatic(p_situation, *brake.ptr(), acceleration, p_brake_factor);
             case RailVehicleBrake::BRAKE_SYSTEM_ELECTRO_PNEUMATIC: {
                 // its highest operation mode; an induction motor's by its EIM controller or its EN57
                 // handle, else the handle between EP releasing and EP braking by the share of the
                 // deceleration wanted, or, applied by time, held at EP braking (Driver.cpp:3161-3198)
                 int64_t mode = brake->get_operation_mode();
                 while ((mode << 1) <= static_cast<int64_t>(brake->get_cntrl_brake_op_modes())) {
-                    send(vehicle, braking_names().brake_operation_mode_increase);
+                    send(vehicle, _names().brake_operation_mode_increase);
                     const int64_t raised = brake->get_operation_mode();
                     if (raised == mode) {
                         break;
@@ -798,13 +793,108 @@ namespace godot {
                     return false;
                 }
                 if (release - brake->get_handle_position(RailVehicleBrake::HANDLE_POSITION_EP_HOLD) < EP_SWITCHED) {
-                    send(vehicle, braking_names().ep_brake, true);
+                    send(vehicle, _names().ep_brake, true);
                 }
                 return true;
             }
             default:
                 return false;
         }
+    }
+
+    bool MaszynaDriverBrakingCore::_increase_pneumatic(
+            MaszynaDriverSituation &p_situation, const MaszynaMoverRailVehicleBrake &p_brake,
+            const double p_acceleration, const double p_brake_factor) {
+        bool moved = false;
+        if (_is_standalone(p_situation)) {
+            moved = _increase_standalone(p_situation, p_acceleration);
+        } else if (position + 1.0 == POSITION_MAX) {
+            // the last step only in an emergency (Driver.cpp:3101)
+            if (p_acceleration < EMERGENCY_ACCELERATION) {
+                moved = _add_position(1.0);
+            }
+        } else {
+            const double correction = _overcharge_correction(*p_situation.get_trainset().ptr(), p_brake);
+            const double braking = table_a0 + (TABLE_STEPS * (position - 1.0 - correction) * table_a1);
+            const double excess = (-p_acceleration * p_brake_factor) - braking;
+            if (excess > table_a1) {
+                moved = _add_braking_level(p_situation, excess);
+            }
+        }
+        // braking, the releaser is let go (Driver.cpp:3154-3158)
+        if (position > POSITION_RUNNING && p_brake.get_releaser_active()) {
+            send(p_situation.get_vehicle(), _names().brake_releaser, false);
+        }
+        return moved;
+    }
+
+    bool
+    MaszynaDriverBrakingCore::_increase_standalone(MaszynaDriverSituation &p_situation, const double p_acceleration) {
+        // a trainset of engines alone brakes with its own brake
+        if (driver_common::eim_control_type(p_situation.get_controlling()) !=
+            MaszynaMoverEngineConfiguration::EIM_CONTROL_DIRECT) {
+            return _increase_eim(p_situation);
+        }
+        const int64_t steps = 1 + static_cast<int64_t>(Math::floor(0.5 + Math::abs(p_acceleration)));
+        return _step_local_brake(p_situation.get_vehicle(), p_situation.get_cabin(), steps);
+    }
+
+    double MaszynaDriverBrakingCore::_overcharge_correction(
+            const MaszynaDriverTrainsetCore &p_trainset, const MaszynaMoverRailVehicleBrake &p_brake) {
+        // the wagons whose control reservoir is overcharged need the pipe lower (Driver.cpp:3107-3124)
+        double correction = 0.0;
+        const TypedArray<RID> vehicles = p_trainset.get_vehicles();
+        for (int64_t member = 0; member < vehicles.size(); ++member) {
+            const RID other = vehicles[member];
+            const Ref<MaszynaMoverRailVehicleBrake> other_brake = mover_brake_of(other);
+            if (other_brake.is_valid() && other_brake->is_cut_off()) {
+                continue;
+            }
+            const double control_reservoir =
+                    other_brake.is_valid() ? other_brake->get_control_reservoir_pressure() : 0.0;
+            const Ref<VehicleController> other_controller = controller_of<VehicleController>(other);
+            ERR_CONTINUE(other_controller.is_null());
+            const double overcharge = MIN(FULL_CONTROL_RESERVOIR, control_reservoir) - FULL_CONTROL_RESERVOIR;
+            correction -= overcharge * other_controller->get_mass_total();
+        }
+        if (p_trainset.get_mass() > 0.0) {
+            correction = correction / p_trainset.get_mass() * POSITION_CORRECTION_SCALE;
+        } else {
+            correction = 0.0;
+        }
+        if (p_brake.get_cntrl_brake_handle_type() == MaszynaMoverRailVehicleBrake::BRAKE_HANDLE_TYPE_FV4A) {
+            correction += p_brake.get_handle_control_pressure() * FV4A_CONTROL_PRESSURE_SHARE;
+        }
+        return correction;
+    }
+
+    bool MaszynaDriverBrakingCore::_add_braking_level(MaszynaDriverSituation &p_situation, const double p_excess) {
+        if (position < BRAKING_FROM) {
+            return _add_initial_level(p_situation);
+        }
+        const bool moved = _add_position(BRAKING_LEVEL_INCREASE);
+        if (p_excess > 2.0 * table_a1 && position + BRAKING_LEVEL_INCREASE <= DEEPEST_DOUBLE_STEP) {
+            _add_position(BRAKING_LEVEL_INCREASE);
+        }
+        return moved;
+    }
+
+    bool MaszynaDriverBrakingCore::_add_initial_level(MaszynaDriverSituation &p_situation) {
+        // BrakingInitialLevel (Driver.cpp:2306-2309)
+        RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
+        ERR_FAIL_NULL_V(rail_vehicles, false);
+        const bool cargo =
+                rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(p_situation.get_vehicle())) ==
+                RailVehicleServer::TRAINSET_TYPE_CARGO;
+        const bool moved = _add_position(cargo ? CARGO_INITIAL_LEVEL : BRAKING_INITIAL_LEVEL);
+        // stronger braking to overcome SA134's engine (Driver.cpp:3137-3144)
+        const MaszynaDriverRouteCore &route = *p_situation.get_route().ptr();
+        const MaszynaDriverSpeedCore &speed = *p_situation.get_speed().ptr();
+        if (dmu && speed.get_velocity_next() == 0.0 && route.get_brake_distance() < DMU_STOP_DISTANCE) {
+            const bool early = route.get_brake_distance() / speed.get_proximity_distance() < DMU_EARLY_SHARE;
+            _add_position(early ? DMU_HALF_STEP : 1.0);
+        }
+        return moved;
     }
 
     bool MaszynaDriverBrakingCore::_decrease(MaszynaDriverSituation &p_situation, const double p_brake_factor) {
@@ -870,7 +960,7 @@ namespace godot {
                     moved = _set_handle(vehicle, cabin, release);
                     // the original switches the EP brake on here too (Driver.cpp:3326-3328)
                     if (release - brake->get_handle_position(RailVehicleBrake::HANDLE_POSITION_EP_HOLD) < EP_SWITCHED) {
-                        moved = send(vehicle, braking_names().ep_brake, true).booleanize() || moved;
+                        moved = send(vehicle, _names().ep_brake, true).booleanize() || moved;
                     }
                 }
                 if (!moved) {
@@ -1118,7 +1208,7 @@ namespace godot {
         if ((brake.is_valid() ? brake->get_local_position_normalized() : 0.0) == p_value) {
             return false;
         }
-        act(p_cabin, braking_names().local_brake, braking_names().set, p_value);
+        act(p_cabin, _names().local_brake, _names().set, p_value);
         return true;
     }
 
@@ -1129,8 +1219,7 @@ namespace godot {
         }
         const int64_t before = brake->get_manual_position();
         for (int64_t step = 0; step < Math::abs(p_steps); ++step) {
-            send(p_vehicle,
-                 p_steps > 0 ? braking_names().manual_brake_increase : braking_names().manual_brake_decrease);
+            send(p_vehicle, p_steps > 0 ? _names().manual_brake_increase : _names().manual_brake_decrease);
         }
         return brake->get_manual_position() != before;
     }
@@ -1146,7 +1235,7 @@ namespace godot {
         if (high <= low) {
             return false;
         }
-        act(p_cabin, braking_names().train_brake, braking_names().set, (p_handle_position - low) / (high - low));
+        act(p_cabin, _names().train_brake, _names().set, (p_handle_position - low) / (high - low));
         return true;
     }
 
@@ -1209,14 +1298,6 @@ namespace godot {
         RailVehicleServer *rail_vehicles = RailVehicleServer::get_instance();
         ERR_FAIL_NULL_V(vehicle_server, false);
         ERR_FAIL_NULL_V(rail_vehicles, false);
-        /// The original's setting of a train's brakes (ustaw, Driver.cpp:2166-2186)
-        enum Setting {
-            PASSENGER_R,
-            PASSENGER_P,
-            GOODS_P,
-            GOODS_GP,
-            GOODS_G,
-        };
         static const StringName auto_rewident = "auto_rewident";
         int64_t fast = 0;
         int64_t goods = 0;
@@ -1243,15 +1324,15 @@ namespace godot {
         const bool passenger = rail_vehicles->trainset_get_type(rail_vehicles->vehicle_get_trainset(p_vehicle)) !=
                                RailVehicleServer::TRAINSET_TYPE_CARGO;
         // a light engine is a passenger train on R
-        Setting setting = GOODS_G;
+        BrakeSetting setting = BRAKE_SETTING_GOODS_G;
         if (fast + goods + passengers == 0 || (passenger && (goods == 0 || fast >= goods + passengers))) {
-            setting = PASSENGER_R;
+            setting = BRAKE_SETTING_PASSENGER_R;
         } else if (passenger) {
-            setting = PASSENGER_P;
+            setting = BRAKE_SETTING_PASSENGER_P;
         } else if (length < SHORT_TRAIN_LENGTH && mass < SHORT_TRAIN_MASS) {
-            setting = GOODS_P;
+            setting = BRAKE_SETTING_GOODS_P;
         } else if (length < MEDIUM_TRAIN_LENGTH && mass < MEDIUM_TRAIN_MASS) {
-            setting = GOODS_GP;
+            setting = BRAKE_SETTING_GOODS_GP;
         }
         int64_t near_locomotive = 0;
         for (int64_t index = 0; index < p_trainset.size(); ++index) {
@@ -1266,26 +1347,26 @@ namespace godot {
             const bool locomotive = controller->get_power() > LOCOMOTIVE_POWER;
             int64_t brake_delay = RailVehicleBrake::BRAKE_DELAY_P;
             switch (setting) {
-                case PASSENGER_R:
+                case BRAKE_SETTING_PASSENGER_R:
                     // R, P without it
                     if (_takes_delay(member, RailVehicleBrake::BRAKE_DELAY_R)) {
                         brake_delay = RailVehicleBrake::BRAKE_DELAY_R;
                     }
                     break;
-                case GOODS_P:
+                case BRAKE_SETTING_GOODS_P:
                     // the locomotive on G, the rest on P
                     if (locomotive) {
                         brake_delay = RailVehicleBrake::BRAKE_DELAY_G;
                     }
                     break;
-                case GOODS_GP:
+                case BRAKE_SETTING_GOODS_GP:
                     // the locomotive and the vehicles next to it on G, the rest on P
                     near_locomotive = locomotive ? 0 : near_locomotive + 1;
                     if (near_locomotive <= VEHICLES_ON_G_NEXT_TO_LOCOMOTIVE) {
                         brake_delay = RailVehicleBrake::BRAKE_DELAY_G;
                     }
                     break;
-                case GOODS_G:
+                case BRAKE_SETTING_GOODS_G:
                     // everything on G, P without it
                     if (_takes_delay(member, RailVehicleBrake::BRAKE_DELAY_G)) {
                         brake_delay = RailVehicleBrake::BRAKE_DELAY_G;
@@ -1296,6 +1377,6 @@ namespace godot {
             }
             vehicle_server->vehicle_send_command(member, auto_rewident, brake_delay);
         }
-        return setting == PASSENGER_R || setting == PASSENGER_P;
+        return setting == BRAKE_SETTING_PASSENGER_R || setting == BRAKE_SETTING_PASSENGER_P;
     }
 } // namespace godot

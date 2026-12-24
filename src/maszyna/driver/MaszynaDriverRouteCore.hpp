@@ -5,6 +5,7 @@
 #include "maszyna/scenario/MaszynaVehicleCommandAction.hpp"
 #include "tracks/TrackEndpointRef.hpp"
 #include "vehicles/rail/RailVehicleNeighbour.hpp"
+#include "vehicles/rail/RailVehicleServer.hpp"
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
@@ -15,6 +16,7 @@
 #include <vector>
 
 namespace godot {
+    class MaszynaDriverBrakingCore;
     class MaszynaDriverTrainsetCore;
 
     /// The original driver's speed table (TController::TableTraceRoute(), TableUpdate(),
@@ -262,6 +264,31 @@ namespace godot {
                     bool passed = false;
             };
             using EntryPointer = std::shared_ptr<Entry>;
+            /// The order of the entries along the table: entries at the same place keep the order they
+            /// were traced in, as Godot's sort, the one Array.sort_custom() sorts with, keeps them
+            struct AlongLess {
+                    bool operator()(const EntryPointer &p_left, const EntryPointer &p_right) const {
+                        return p_left->along < p_right->along;
+                    }
+            };
+            /// What one reading of the table (update()) gathers through its entries: the speed allowed
+            /// (VelSignal), the nearest signal's distance, the end of the switches the trainset is on
+            /// (SwitchClearDist), whether the current limit runs unbroken (speedlimitiscontinuous,
+            /// Driver.cpp:862), the acceleration of the nearest stop, the signal or memory that lets it
+            /// go, and the entries it lets go of
+            struct Reading {
+                    double allowed = NO_LIMIT;
+                    double signal_distance = NO_SIGNAL_DISTANCE;
+                    double switch_clear_distance = NO_DISTANCE;
+                    bool limit_continuous = true;
+                    double best_acceleration = 0.0;
+                    bool signal_found = false;
+                    Go go = GO_NONE;
+                    const Entry *command_entry = nullptr;
+                    /// the entry that let it go, for the diagnostic line
+                    const Entry *go_entry = nullptr;
+                    HashSet<const Entry *> let_go;
+            };
 
             double velocity_next = NO_LIMIT;
             double proximity_distance = MIN_RANGE;
@@ -330,6 +357,55 @@ namespace godot {
                     const Ref<MaszynaDriverTrainsetCore> &p_trainset, Object *p_timetable, double p_hours,
                     double p_signal_distance);
             static bool _is_proper_semaphore(Kind p_kind, bool p_obey_train);
+            /// A cab signalling magnet sets the signal off while the front is past it by the vehicle's
+            /// magnet distance, and is let go of past its range (cm_SecuritySystemMagnet,
+            /// Driver.cpp:1419-1441) - a person driving cannot acknowledge it over the magnet, a computer can
+            void _read_magnet(
+                    Entry &p_entry, const RID &p_vehicle, double p_speed, bool p_human_driving,
+                    const TypedArray<RID> &p_trainset_vehicles, Reading &p_r_reading);
+            /// An event of the table read (TableUpdateEvent(), Driver.cpp:1545-1679), its speed in
+            /// `p_r_velocity`: true when the entry takes no further part in the reading
+            bool _read_event(
+                    Entry &p_entry, double &p_r_velocity, bool p_stop_here, double p_velocity_max, bool p_obey_train,
+                    bool p_human_driving, double p_trainset_length, Reading &p_r_reading);
+            /// An event ahead of the front (TableUpdateEvent(), Driver.cpp:1585-1723): the nearest signal,
+            /// and what a signal or a memory there lets it do
+            bool _read_event_ahead(
+                    Entry &p_entry, double &p_r_velocity, bool p_stop_here, double p_velocity_max, bool p_obey_train,
+                    Reading &p_r_reading);
+            /// The nearest signal (TableUpdateEvent(), Driver.cpp:1585-1602), or the vehicle nearer to it
+            void _read_nearest_signal(
+                    const Entry &p_entry, double &p_r_velocity, double p_velocity_max, Reading &p_r_reading);
+            /// A memory's command not sent yet (is_command(), Event.cpp:652)
+            static bool _has_command(const Entry &p_entry);
+            /// An event the front has passed (TableUpdateEvent(), Driver.cpp:1618-1679): what a signal
+            /// passed lets it do and whether it is let go of; true when it takes no further part
+            static bool _read_event_passed(Entry &p_entry, double p_velocity, bool p_obey_train, Reading &p_r_reading);
+            /// The acceleration that brings the trainset to `p_velocity` over `p_distance` [m], eased
+            /// into braking with room to spare (TableUpdate(), Driver.cpp:940-960)
+            double _approach_acceleration(
+                    double p_velocity, double p_distance, double p_speed, double p_acceleration,
+                    const MaszynaDriverBrakingCore &p_braking, const MaszynaDriverTrainsetCore &p_trainset,
+                    RailVehicleServer::TrainsetType p_trainset_type) const;
+            /// `p_wanted` eased towards the preferred acceleration while there is room to brake
+            /// (TableUpdate(), Driver.cpp:940-960)
+            double _eased_acceleration(
+                    double p_wanted, double p_velocity, double p_distance, double p_speed, double p_acceleration,
+                    const MaszynaDriverBrakingCore &p_braking, const MaszynaDriverTrainsetCore &p_trainset,
+                    RailVehicleServer::TrainsetType p_trainset_type) const;
+            /// What an event behind asks for: only a stop holds (Driver.cpp:984-990)
+            static double _behind_acceleration(double p_velocity, double p_speed, double p_acceleration);
+            /// The limit of a track the trainset is still on, held until it has left it
+            /// (Driver.cpp:940-951): true when the entry is read on - the end of the line
+            bool _read_track_under(
+                    const Entry &p_entry, double p_velocity, double p_distance, double p_trainset_length,
+                    bool p_line_end, bool p_breaks_limit, Reading &p_r_reading);
+            /// The end of the line as a stop of its own (Driver.cpp:991-1001)
+            void _read_line_end(
+                    const Entry &p_entry, double p_speed, double &p_r_velocity, double &p_r_distance,
+                    double &p_r_wanted);
+            /// The diagnostic line of the orders the reading gave itself
+            void _log_go(const RID &p_vehicle, const String &p_go_name, const Reading &p_reading) const;
             void _determine_distances(
                     const RID &p_vehicle, int64_t p_order, double p_speed,
                     const Ref<MaszynaDriverTrainsetCore> &p_trainset, double p_shunt_velocity,

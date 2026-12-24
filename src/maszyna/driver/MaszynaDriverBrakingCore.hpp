@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string_name.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 
 namespace godot {
@@ -170,6 +171,28 @@ namespace godot {
             static constexpr double LOCOMOTIVE_POWER = 1.0;
 
         private:
+            /// The cab's controls and the vehicle's commands the braking takes
+            struct Names {
+                    StringName local_brake = LOCAL_BRAKE;
+                    StringName train_brake = TRAIN_BRAKE;
+                    StringName set = "set";
+                    StringName ep_brake = "ep_brake";
+                    StringName brake_releaser = "brake_releaser";
+                    StringName brake_operation_mode_increase = "brake_operation_mode_increase";
+                    StringName universal_brake_button = "universal_brake_button";
+                    StringName manual_brake_increase = "manual_brake_increase";
+                    StringName manual_brake_decrease = "manual_brake_decrease";
+            };
+            /// The original's setting of a train's brakes (ustaw, Driver.cpp:2166-2186): a passenger
+            /// train on R or P, a goods train on P, GP or G
+            enum BrakeSetting {
+                BRAKE_SETTING_PASSENGER_R,
+                BRAKE_SETTING_PASSENGER_P,
+                BRAKE_SETTING_GOODS_P,
+                BRAKE_SETTING_GOODS_GP,
+                BRAKE_SETTING_GOODS_G,
+            };
+
             /// BrakeCtrlPosition
             double position = POSITION_RUNNING;
             /// UniversalBrakeButtons' ub_UnlockPipe: the main pipe's lock held open
@@ -198,6 +221,63 @@ namespace godot {
             bool checked_shunt = false;
             bool dmu = false;
 
+            static const Names &_names();
+            /// CheckVehicles() (Driver.cpp:2154-2340) on a trainset or a kind of order the braking was
+            /// not worked out for: the brake settings, the threshold of shunting, and of a train its
+            /// table, its threshold and the reaction of its brakes
+            void _work_out_brakes(
+                    const RID &p_vehicle, const MaszynaDriverTrainsetCore &p_trainset, bool p_emu, bool p_induction,
+                    double p_velocity_max, bool p_train, bool p_shunt, bool p_in_control);
+            /// fAccThreshold of shunting (Driver.cpp:2266-2276): an EMU's earlier, one with induction
+            /// motors earlier still, a DMU's between
+            double _shunt_threshold(bool p_emu, bool p_induction) const;
+            /// IsHeavyCargoTrain (Driver.cpp:2304): a goods train braking poorly and heavy behind its
+            /// engines
+            bool _is_heavy_cargo(const RID &p_vehicle, const MaszynaDriverTrainsetCore &p_trainset) const;
+            /// The deceleration [m/s2] the table's top speed gives at `p_steps` full positions
+            double _threshold_at_steps(double p_steps) const;
+            /// fNominalAccThreshold and fBrakeReaction of a train out of its table (Driver.cpp:2315-2338)
+            void _set_train_threshold(
+                    const RID &p_vehicle, const MaszynaDriverTrainsetCore &p_trainset, bool p_emu, bool p_induction,
+                    bool p_passenger);
+            /// The table at `p_speed` [km/h] (UpdateSituation(), Driver.cpp:6023-6031), an EMU's or DMU's
+            /// threshold moving with its speed
+            void _read_table_at(double p_speed, double p_velocity_max, bool p_multiple_unit);
+            /// braking_distance_multiplier()'s targets under STOP_TARGET (Driver.cpp:1740-1760), without
+            /// the weather
+            double _stop_multiplier(
+                    double p_vehicle_speed, double p_target, const MaszynaDriverTrainsetCore &p_trainset,
+                    RailVehicleServer::TrainsetType p_trainset_type) const;
+            /// control_braking_force() of an EMU (Driver.cpp:8078-8110): the EP brake answers at once
+            void _control_emu(
+                    MaszynaDriverSituation &p_situation, double p_acceleration, double p_gravity, bool p_disconnecting);
+            /// LapBrake() (Driver.cpp:3344-3353): an EP brake applied by time held where it is
+            static void _lap(const RID &p_vehicle, const RID &p_cabin);
+            /// control_braking_force() of a train (Driver.cpp:8112-8155): braking past the gravity,
+            /// with the delay of its brakes, released once it brakes more than wanted
+            void _control_train(
+                    MaszynaDriverSituation &p_situation, double p_acceleration, double p_gravity, bool p_disconnecting);
+            /// fBrakeTime after braking more, and after releasing (Driver.cpp:8121-8130, 8144-8149)
+            static double _apply_delay(const RID &p_vehicle);
+            static double _release_delay(const RID &p_vehicle);
+            /// At a stop: the locomotive held by its own brake on the flat, the train released
+            /// (Driver.cpp:8166-8180)
+            void _hold_at_stop(MaszynaDriverSituation &p_situation, double p_acceleration, double p_gravity);
+            /// IncBrake() of the pneumatic brake (Driver.cpp:3036-3158); true when a control moved
+            bool _increase_pneumatic(
+                    MaszynaDriverSituation &p_situation, const MaszynaMoverRailVehicleBrake &p_brake,
+                    double p_acceleration, double p_brake_factor);
+            /// A trainset of engines alone braked with their own brake (Driver.cpp:3088-3099)
+            bool _increase_standalone(MaszynaDriverSituation &p_situation, double p_acceleration);
+            /// The positions more the wagons whose control reservoir is overcharged need
+            /// (Driver.cpp:3107-3124)
+            static double _overcharge_correction(
+                    const MaszynaDriverTrainsetCore &p_trainset, const MaszynaMoverRailVehicleBrake &p_brake);
+            /// A level of braking more, `p_excess` [m/s2] short of the deceleration wanted
+            /// (Driver.cpp:3126-3152)
+            bool _add_braking_level(MaszynaDriverSituation &p_situation, double p_excess);
+            /// BrakingInitialLevel, and SA134's stronger braking to a stop (Driver.cpp:3131-3144)
+            bool _add_initial_level(MaszynaDriverSituation &p_situation);
             void _build_table(const MaszynaDriverTrainsetCore &p_trainset, double p_velocity_max);
             void _release(MaszynaDriverSituation &p_situation);
             bool _increase(MaszynaDriverSituation &p_situation, double p_brake_factor = 1.0);
