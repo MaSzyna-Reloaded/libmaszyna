@@ -868,6 +868,10 @@ func _update_disconnect(situation:MaszynaDriverSituation) -> void:
             _reverse(situation)
         if state.direction == state.direction_order:
             state.pressing = false
+            # the train its station dispatched is left behind: nothing holds the vehicle at the stop
+            # any more - the original's W4, read anew after the turn, stops the vehicle alone further
+            # on (Driver.cpp:1171-1191)
+            StationServer.dispatch_cancel(vehicle)
             _jump_to_next_order(state, vehicle)
             # no horn before moving off (Driver.cpp:7217)
             state.start_horn = false
