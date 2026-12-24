@@ -5167,3 +5167,24 @@ lighting or the trainset.
   the 18 scripts green, the whole suite with them.
 * **Rule:** an element of a native class's packed array property is never assigned from GDScript;
   the class gives a method that changes it.
+
+## 2026-12-24 The vehicles drawn whole at any distance
+
+* **Symptom:**
+  - Wrzosy (`wrzosy_eie2620.scn`, `--render-thread separate`): the GPU took 43.7 ms of a 44.4 ms
+    frame, the depth pre-pass and the opaque pass 20.7 ms of it, for 2.25 million triangles in 3 700
+    draw calls; the vehicles left out, 1.06 million and 15.5 ms.
+* **What proved it:**
+  - `--gpu-profile`'s passes, with the E3D models of the vehicles (`dynamic/`) and of the scenery
+    left out in turn: the vehicles were over half the triangles. Their meshes are made of the
+    model's geometry at runtime (`MaszynaE3DModelGeometry::mesh_create()`), and a mesh made so has
+    no levels of detail - every vehicle was drawn whole at any distance.
+* **Fix:** the geometry makes Godot's levels of detail of every surface of 100 triangles or more
+  while it is built (`ImporterMesh.generate_lods()`, on the thread that reads the model) and keeps
+  them in its cache (`FORMAT_VERSION` 20261224); the mesh takes them as it is made. 2.25 -> 1.59
+  million triangles, the two passes 20.6 -> 18.7 ms, 22.5 -> 23.5 fps; loading 32 s as before, 35 s
+  the first time, building the cache. The picture: 54 of 2 million pixels apart by over 3% against
+  the levels left unused (`mesh_lod_threshold` 0), the TAA's jitter.
+* **Rule:** a mesh built at runtime is given its levels of detail where its data is built, and
+  they are cached with it.
+

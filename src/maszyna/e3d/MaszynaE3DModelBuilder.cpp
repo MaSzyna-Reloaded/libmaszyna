@@ -323,6 +323,7 @@ namespace godot {
             surface[MaszynaE3DModelGeometry::SURFACE_TANGENTS] = PackedFloat32Array(submodel.tangents);
             surface[MaszynaE3DModelGeometry::SURFACE_UVS] = to_floats(submodel.uvs);
             surface[MaszynaE3DModelGeometry::SURFACE_INDICES] = submodel.indices;
+            MaszynaE3DModelGeometry::make_lods(surface);
             surfaces[static_cast<int64_t>(index)] = surface;
             // the arrays are the geometry's now
             submodel.vertices = PackedVector3Array();
