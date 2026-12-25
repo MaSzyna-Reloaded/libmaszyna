@@ -65,6 +65,11 @@ func after_each() -> void:
     MaszynaGameDirectory.save_game_dir(_previous_game_dir)
 
 
+## Started without --no-python, the runtime draws the screens
+func test_the_runtime_is_enabled_without_the_switch() -> void:
+    assert_true(_create_server().runtime_is_enabled())
+
+
 func test_script_draws_the_state_into_the_texture_and_sends_commands(runtime:String = use_parameters(RUNTIMES)) -> void:
     var server:Object = _create_server_on(runtime)
     if not server:
