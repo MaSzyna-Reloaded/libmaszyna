@@ -85,6 +85,17 @@ namespace godot {
         mover->RelayReset(Maszyna::primaryconverteroverload);
     }
 
+    void MaszynaMoverCircuitUnit::converter_overload_trip() const {
+        TMoverParameters *mover = owner.get_mover();
+        ASSERT_MOVER(mover);
+        // Train.cpp:7512-7517 ("hunter-261211"): the relay trips, and opens the line breaker of all
+        // but a multiple unit, on its own vehicle alone
+        mover->ConvOvldFlag = true;
+        if (mover->TrainType != Maszyna::dt_EZT) {
+            mover->MainSwitch(false, range_t::local);
+        }
+    }
+
     void MaszynaMoverCircuitUnit::apply_configuration(const RailVehicleElectricEngine *p_engine) const {
         TMoverParameters *p_mover = owner.get_mover();
         /* Circuit: (the electric traction circuit), electric and diesel-electric vehicles only */
