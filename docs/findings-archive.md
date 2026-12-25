@@ -6,6 +6,25 @@ and the rule. Headings keep their date and title, because comments in the code c
 Entries wholly about libreloaded's code are in libreloaded's own
 `docs/findings-archive.md`.
 
+## 2026-12-25 - The EP09 v2's headlights dark
+
+* **Symptom:** on the EP09 v2 (`ep09_v2/104e.e3d`) the headlight switches lit the vehicle's lights
+  in its state, but the model's lamps stayed dark from the cab and from outside; the log repeated
+  `[104e] LightInfo not found for light: headlamp11` for every headlamp and end signal
+  (maszyna-reloaded's reports#128, libmaszyna#545).
+* **What proved it:** a probe read the model's lights: all ten were registered, on paths
+  `banan/banan/headlamp11_On`, and `MaszynaE3DModel.get_node_or_null()` found none of them. The
+  model's root `banan` holds three children named `banan` (0, 1 and 32); the lamps hang under the
+  third. The lookup took the first sibling of each segment's name and gave up under it, so
+  `MaszynaE3DLightFactory` bound no submodel to the lights and the nodes backend had no node for
+  them. The original finds a submodel by its name depth first (`TSubModel::GetFromName()`,
+  Model3d.cpp:1151-1179) and reaches the lamps.
+* **Fix:** `MaszynaE3DModel::_get_node_or_null()` goes on under every sibling of a segment's name
+  in turn and returns the first that holds the rest of the path; of siblings that all hold it the
+  first still wins (the Vectron's two `i-podswietlenie_on`).
+* **Rule:** a path of submodel names is not unique - a lookup by it tries each sibling of one name,
+  in tree order, as the original's depth-first search does.
+
 ## 2026-12-20 - The cab needles under a lit dial
 
 * **Symptom:** in the evening the ET21 (`3e1m`) cab showed the needles of the pipe and the brake
