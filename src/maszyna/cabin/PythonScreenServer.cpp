@@ -223,6 +223,7 @@ namespace godot {
         ClassDB::bind_method(
                 D_METHOD("screen_set_state_defaults", "screen", "defaults"),
                 &PythonScreenServer::screen_set_state_defaults);
+        ClassDB::bind_method(D_METHOD("runtime_is_enabled"), &PythonScreenServer::runtime_is_enabled);
     }
 
     PythonScreenServer::PythonScreenServer() {
@@ -234,6 +235,10 @@ namespace godot {
                     GameDataServer::data_reload_requested_signal,
                     callable_mp(this, &PythonScreenServer::_on_data_reload_requested));
         }
+    }
+
+    bool PythonScreenServer::runtime_is_enabled() const {
+        return !disabled;
     }
 
     /// The runtimes and the scripts are the game directory's: the hosts end, and the next render
