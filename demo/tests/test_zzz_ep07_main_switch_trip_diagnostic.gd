@@ -109,6 +109,9 @@ func test_ep07_main_switch_stays_closed_while_advancing_controller() -> void:
     if not await wait_simulated_until(power_supply.get_converter_enabled,
             power_supply.cntrl_converter_start_delay + TICK, "the converter"):
         return
+    # the compressor switched on while the converter starts trips its overload relay, as a driver
+    # learns (MaszynaCabinConverterOverload, Train.cpp:7501-7525)
+    await step(ticks(MaszynaCabinConverterOverload.RELAY_DELAY_SEC) + 1)
     controller.send_command("compressor", true)
 
     assert_true(
