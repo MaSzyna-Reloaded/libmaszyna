@@ -145,6 +145,27 @@ func test_blinking_line_breaker_lamp() -> void:
     assert_true(CabinSystem.vehicle_state_value(vehicle_rid, lamp, false), "lit steadily with the breaker closed")
 
 
+## Train.cpp:7501-7525 ("hunter-261211"): the converter started while the compressor runs, fed from
+## it and switched by hand, trips the converter's overload relay - its lamp lights and the line
+## breaker opens - while the player drives (libmaszyna#510)
+func test_converter_started_with_the_compressor_on_trips_its_relay() -> void:
+    assert_not_null(controller, "EP07-424 should exist")
+    if not controller:
+        return
+    if not await _power_up():
+        return
+    VehicleServer.vehicle_send_command(vehicle_rid, "main_switch", true)
+    VehicleServer.vehicle_send_command(vehicle_rid, "compressor", true)
+    assert_false(_engine().get_converter_overload(), "the relay is closed before the converter starts")
+    VehicleServer.vehicle_send_command(vehicle_rid, "converter", true)
+    if not await wait_simulated_until(_engine().get_converter_overload,
+            MaszynaCabinConverterOverload.RELAY_DELAY_SEC, "the converter's overload relay tripped"):
+        return
+    assert_true(CabinSystem.vehicle_state_value(vehicle_rid, "converter_overload", false), "its lamp's value")
+    await step(1)
+    assert_false(controller.get_state().get("main_switch_enabled", true), "the trip opens the line breaker")
+
+
 func test_main_switch_hold_without_power_does_nothing() -> void:
     assert_not_null(controller, "EP07-424 should exist")
     if not controller:

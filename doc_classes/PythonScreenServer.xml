@@ -10,6 +10,12 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="runtime_is_enabled" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]false[/code] when the game was started with [code]--no-python[/code]: no Python runtime is loaded, and every screen stays blank. [code]true[/code] otherwise, whether or not a runtime is found when a screen is first drawn ([signal python_runtime_failed] says that).
+			</description>
+		</method>
 		<method name="screen_create">
 			<return type="RID" />
 			<param index="0" name="script_path" type="String" />

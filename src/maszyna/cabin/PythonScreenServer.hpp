@@ -168,5 +168,8 @@ namespace godot {
             void screen_set_state_defaults(const RID &p_screen, const Dictionary &p_defaults);
             /// The screen's texture goes, and in the host the instance of its script
             void screen_free(const RID &p_screen);
+            /// Whether the Python runtime draws the screens: false when the game was started with
+            /// ARG_NO_PYTHON, and every screen stays blank
+            bool runtime_is_enabled() const;
     };
 } // namespace godot

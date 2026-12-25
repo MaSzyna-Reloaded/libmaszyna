@@ -54,7 +54,10 @@ namespace godot {
             static void _bind_methods();
 
         private:
-            Ref<MaszynaE3DSubModel> _get_node_or_null(const PackedStringArray &p_segments) const;
+            /* The submodel at p_segments from p_segment_index on, under the submodels of p_level */
+            static Ref<MaszynaE3DSubModel> _get_node_or_null(
+                    const TypedArray<MaszynaE3DSubModel> &p_level, const PackedStringArray &p_segments,
+                    int p_segment_index);
             static void _apply_geometry(
                     const TypedArray<MaszynaE3DSubModel> &p_submodels, const Ref<MaszynaE3DModelGeometry> &p_geometry);
             /* The RenderingServer call off apply_geometry()'s worker thread, run on the main thread

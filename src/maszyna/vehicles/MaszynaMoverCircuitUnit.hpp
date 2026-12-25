@@ -32,5 +32,6 @@ namespace godot {
             bool get_line_breaker_closes_at_no_power() const override;
             void apply_configuration(const RailVehicleElectricEngine *p_engine) const override;
             void converter_fuse_reset() const override;
+            void converter_overload_trip() const override;
     };
 } // namespace godot
