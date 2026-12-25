@@ -135,38 +135,30 @@ namespace godot {
         return result;
     }
 
-    Ref<MaszynaE3DSubModel> MaszynaE3DModel::_get_node_or_null(const PackedStringArray &p_segments) const {
-        if (p_segments.is_empty()) {
-            return nullptr;
-        }
-
-        TypedArray<MaszynaE3DSubModel> current_level = submodels;
-        Ref<MaszynaE3DSubModel> current;
-
-        for (int segment_index = 0; segment_index < p_segments.size(); segment_index++) {
-            const String &segment = p_segments[segment_index];
-            Ref<MaszynaE3DSubModel> match;
-
-            // of siblings of one name the first is found, as the original finds a submodel
-            // (TSubModel::GetFromName(), Model3d.cpp:1151-1179): the Vectron's cabs hold two
-            // "i-podswietlenie_on" side by side and light the first
-            for (int child_index = 0; child_index < current_level.size(); child_index++) {
-                const Ref<MaszynaE3DSubModel> child = current_level[child_index];
-                if (child.is_valid() && segment == child->get_name()) {
-                    match = child;
-                    break;
-                }
+    Ref<MaszynaE3DSubModel> MaszynaE3DModel::_get_node_or_null(
+            const TypedArray<MaszynaE3DSubModel> &p_level, const PackedStringArray &p_segments,
+            const int p_segment_index) {
+        // the first submodel in tree order on the path, as the original finds one by its name, depth
+        // first (TSubModel::GetFromName(), Model3d.cpp:1151-1179): of siblings of one name the first
+        // that holds the rest of the path - the Vectron's cabs hold two "i-podswietlenie_on" side by
+        // side and light the first, and the EP09's (ep09_v2/104e.e3d) lamps hang under the third of
+        // three "banan" in its "banan"
+        const String &segment = p_segments[p_segment_index];
+        for (int child_index = 0; child_index < p_level.size(); child_index++) {
+            Ref<MaszynaE3DSubModel> child = p_level[child_index];
+            if (!child.is_valid() || segment != child->get_name()) {
+                continue;
             }
-
-            if (!match.is_valid()) {
-                return nullptr;
+            if (p_segment_index == p_segments.size() - 1) {
+                return child;
             }
-
-            current = match;
-            current_level = current->get_submodels();
+            const Ref<MaszynaE3DSubModel> found =
+                    _get_node_or_null(child->get_submodels(), p_segments, p_segment_index + 1);
+            if (found.is_valid()) {
+                return found;
+            }
         }
-
-        return current;
+        return nullptr;
     }
 
     Ref<MaszynaE3DSubModel> MaszynaE3DModel::get_node_or_null(const NodePath &p_path) const {
@@ -175,7 +167,7 @@ namespace godot {
             return nullptr;
         }
 
-        return _get_node_or_null(segments);
+        return _get_node_or_null(submodels, segments, 0);
     }
 
     Ref<MaszynaE3DSubModel> MaszynaE3DModel::get_node(const NodePath &p_path) const {
@@ -185,7 +177,7 @@ namespace godot {
             return nullptr;
         }
 
-        const Ref<MaszynaE3DSubModel> node = _get_node_or_null(segments);
+        const Ref<MaszynaE3DSubModel> node = _get_node_or_null(submodels, segments, 0);
         if (!node.is_valid()) {
             UtilityFunctions::push_error("[MaszynaE3DModel] Node not found: " + String(p_path));
         }

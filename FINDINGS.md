@@ -246,7 +246,9 @@ code belongs to the game's `FINDINGS.md`.
   dump the model's tree before calling a light missing. *(09-29 shunting signal dwarfs never lit)*
 * A submodel found by its name is the first of that name, as `GetFromName()` finds it - siblings
   of one name are in the data (the Vectron's two `i-podswietlenie_on`). *(12-14 the Vectron's
-  backlight held twice)*
+  backlight held twice)* A path of names goes on under each sibling of a segment's name in turn,
+  the first holding the rest of it: the original searches depth first, and the EP09 v2 hangs its
+  lamps under the third of three `banan`. *(12-25 the EP09 v2's headlights dark)*
 
 * "The AI can drive it, the player cannot": log the AI's vehicle commands and replay them on the
   player's path - what the AI sends and the cab cannot is the gap. *(09-28 ST45 FuelStart)*
