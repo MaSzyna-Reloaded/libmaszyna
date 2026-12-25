@@ -596,8 +596,14 @@ namespace godot {
         };
         const bool presets = !p_doors->get_permit_list().is_empty();
         const MaszynaDriverRouteCore &route = *p_situation.get_route().ptr();
-        // never before the departure time (MaszynaAIDriver._update())
-        if (p_doors->get_permit_required() && !presets && !closing_doors && !route.get_waiting_for_departure()) {
+        StationServer *stations = StationServer::get_instance();
+        ERR_FAIL_NULL(stations);
+        // never before the departure time (MaszynaAIDriver._update()), nor while the passengers are
+        // exchanged on the permit - late, the train has no departure time left to wait for, and the
+        // original waits out the exchange late or not (WaitingSet(exchangetime), Driver.cpp:1253, 7554)
+        const bool exchanging = stations->dispatch_get_step(vehicle) == StationServer::DISPATCH_STEP_EXCHANGE;
+        if (p_doors->get_permit_required() && !presets && !closing_doors && !route.get_waiting_for_departure() &&
+            !exchanging) {
             Hints::cue(p_situation, Hints::DOOR_PERMIT_REVOKE_ALL, 0.0, revoke_permits);
         }
         // differs from the original, which takes the permits back only as its own driver departs

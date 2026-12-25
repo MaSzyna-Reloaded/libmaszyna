@@ -13,6 +13,8 @@ const CONTROL_CAR_PATH:String = "res://tests/fixtures/dynamic/pkp/en57-2000_v1/6
 const TRACK_NAME:String = "DoorHintsTrack"
 const TRACK_LENGTH:float = 1000.0
 const TRACK_OFFSET:float = 500.0
+## Passengers boarding the late train
+const LATE_BOARDING:float = 10.0
 var _track:RID
 var _vehicle:RID
 
@@ -163,6 +165,35 @@ func test_a_player_with_doors_shut_but_permit_still_granted_is_hinted_to_revoke_
             "the permit still stands even though the doors it opened are shut")
     assert_does_not_have(hints, MaszynaDriverHints.Hint.DOOR_LEFT_CLOSE,
             "the doors are already closed - nothing left to close")
+    attach_driver_implementation(driver, null)
+
+
+## A train late at its stop has no departure time left to wait for, and the computer drives it: the
+## door permit its passenger exchange stands on is kept while the passengers are exchanged - taken
+## back at once, the doors the passengers open only with it never opened, and the dispatch never
+## ended (ROJ54242 at Całkowo Bałtyckie, #544; the original waits out the exchange late or not,
+## WaitingSet(exchangetime), Driver.cpp:1253, 7554). The doors close by passengers here, so that
+## nothing but the driver takes the permit back: a close from the cab revokes it by itself
+func test_a_late_train_keeps_its_door_permit_while_its_passengers_are_exchanged() -> void:
+    _doors().close_method = RailVehicleDoors.CONTROLS_PASSENGER
+    _doors().apply_config()
+    RailVehicleServer.load_add(_vehicle, LATE_BOARDING, RailVehicleLoad.PLATFORM_SIDE_LEFT, PASSENGERS)
+    var cars:Array[RID] = [_vehicle]
+    StationServer.dispatch_start(_vehicle, cars)
+    assert_eq(StationServer.dispatch_get_step(_vehicle), StationServer.DISPATCH_STEP_EXCHANGE,
+            "the passengers are to be exchanged")
+    # the computer at the controls, with no timetable: nothing to wait for, as a late train
+    var driver:RID = get_vehicle_driver(_vehicle)
+    attach_driver_implementation(driver, MaszynaAIDriver.new())
+    if not await wait_simulated_until(
+            func() -> bool: return get_driver_internal_state(driver).get("trainset_vehicles", []).size() > 0,
+            TICK, "the driver's trainset checked"):
+        return
+    # the driver's next update, a standing driver's reaction time away at most
+    await step(ceili((MaszynaAIDriver.PREPARE_TIME + TICK) / TICK))
+    assert_eq(StationServer.dispatch_get_step(_vehicle), StationServer.DISPATCH_STEP_EXCHANGE,
+            "the passengers still exchanged")
+    assert_true(_doors().get_left_open_permit(), "the permit the exchange stands on is kept")
     attach_driver_implementation(driver, null)
 
 
