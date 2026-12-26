@@ -295,9 +295,15 @@ func _hold_button(entry:Dictionary) -> void:
     _followed.append("%s of %s -> %s" % [entry["control"], listed, _vehicle_text()])
 
 
-## Whether a hint the player can only wait for is listed (the hint's text says so)
+## Whether a hint the player can only wait for is listed (the hint's text says so), or the driver
+## has yet to find the engine ready: a hint is done the tick its device is, while the driver sees it
+## only on its next update (PREPARE_TIME) - the main reservoir filled past FULL_MAIN_RESERVOIR in
+## between leaves the list empty until then
 func _waiting() -> bool:
-    for entry:Dictionary in get_driver_internal_state(_driver).get("hints", []):
+    var state:Dictionary = get_driver_internal_state(_driver)
+    if not state.get("engine_active", true):
+        return true
+    for entry:Dictionary in state.get("hints", []):
         if not entry["done"] and entry["hint"] in [MaszynaDriverHints.Hint.WAIT_PRESSURE_TOO_LOW]:
             return true
     return false

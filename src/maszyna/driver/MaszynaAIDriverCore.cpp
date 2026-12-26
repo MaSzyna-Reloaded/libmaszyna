@@ -655,9 +655,15 @@ namespace godot {
         const Ref<MaszynaAIDriverStateCore> state = p_situation.get_state();
         ERR_FAIL_COND(state.is_null());
         // the original's HACK (Driver.cpp:7226-7231)
-        if (state->get_order() == ORDER_WAIT_FOR_ORDERS && !state->get_engine_active() &&
-            _power24_available(p_situation.get_vehicle())) {
-            _call_order_next(state, ORDER_PREPARE_ENGINE);
+        if (state->get_order() == ORDER_WAIT_FOR_ORDERS && !state->get_engine_active()) {
+            if (_power24_available(p_situation.get_vehicle())) {
+                _call_order_next(state, ORDER_PREPARE_ENGINE);
+            } else if (!control_active(p_situation.get_vehicle())) {
+                // not the original's: the battery is the one step that leads a player in a vehicle
+                // left cold on to preparing the engine, and only preparing it cues its hint
+                // (Driver.cpp:2768) - the hint alone, as the computer driving waits for orders
+                Hints::cue(p_situation, Hints::BATTERY_ON);
+            }
         }
         if (state->get_order() == ORDER_PREPARE_ENGINE && _prepare_engine(p_situation)) {
             _call_jump_to_next_order(state, p_situation.get_vehicle());
