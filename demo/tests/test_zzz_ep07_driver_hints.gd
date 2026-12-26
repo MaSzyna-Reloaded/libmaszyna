@@ -100,6 +100,40 @@ func test_the_horn_a_scenery_asks_for_is_hinted() -> void:
     VehicleServer.vehicle_send_command(_vehicle, "horn_low", false)
 
 
+## td.scn leaves the EP07 cold, its battery off ("Skład wygaszony pod wjazdowym", Mover.cpp:8914-8941),
+## and its driver waits for orders until the low voltage is there (Driver.cpp:7226-7232): a player
+## taking it over is hinted to switch the battery on - not the original's, which cues it only while
+## preparing the engine (Driver.cpp:2768) - and the computer driving it leaves it cold (#547)
+func test_a_player_in_the_cold_locomotive_is_hinted_to_switch_the_battery_on() -> void:
+    var driver:RID = DriverServer.vehicle_get_driver(_vehicle)
+    var power_supply:RailVehiclePowerSupply = RailVehicleServer.vehicle_component_get(
+            _vehicle, RailVehicleComponentType.COMPONENT_POWER_SUPPLY) as RailVehiclePowerSupply
+    await step(ticks(MaszynaAIDriver.PREPARE_TIME + SLICE_MARGIN))
+    assert_false(power_supply.get_battery_enabled(), "the computer driving it leaves the battery off")
+    assert_false(_hinted(driver, MaszynaDriverHints.Hint.BATTERY_ON), "and cues no hint")
+
+    PlayerServer.player_take_over_vehicle(_vehicle)
+    # the driver hints on its next update, PREPARE_TIME at the latest for a standing vehicle
+    if not await wait_simulated_until(func() -> bool: return _hinted(driver, MaszynaDriverHints.Hint.BATTERY_ON),
+            MaszynaAIDriver.PREPARE_TIME + SLICE_MARGIN, "the battery hint"):
+        return
+    assert_false(power_supply.get_battery_enabled(), "the driver leaves the battery to the player")
+
+    VehicleServer.vehicle_send_command(_vehicle, "battery", true)
+    if not await wait_simulated_until(func() -> bool: return _hint_done(driver, MaszynaDriverHints.Hint.BATTERY_ON),
+            MaszynaAIDriver.PREPARE_TIME + SLICE_MARGIN, "the battery hint done"):
+        return
+    assert_true(_hint_done(driver, MaszynaDriverHints.Hint.BATTERY_ON), "the battery on, its hint is done")
+
+
+## The hint is done or gone
+func _hint_done(driver:RID, hint:MaszynaDriverHints.Hint) -> bool:
+    for entry:Dictionary in get_driver_internal_state(driver).get("hints", []):
+        if entry["hint"] == hint:
+            return entry["done"]
+    return true
+
+
 func _hinted(driver:RID, hint:MaszynaDriverHints.Hint) -> bool:
     for entry:Dictionary in get_driver_internal_state(driver).get("hints", []):
         if entry["hint"] == hint:
