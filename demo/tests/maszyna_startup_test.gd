@@ -246,6 +246,9 @@ func run_startup(scenery:String, vehicle:String, kind:Kind, pantographs:Pantogra
         if not await _until("converter: 110 V", func() -> bool:
                 return _power_supply(powered).get_converter_enabled() and _power_supply(occupied).get_power110_available()):
             return
+        # the compressor switched on while the converter starts trips its overload relay, as a driver
+        # learns (MaszynaCabinConverterOverload, Train.cpp:7501-7525)
+        await step(ticks(MaszynaCabinConverterOverload.RELAY_DELAY_SEC) + 1)
     var compressing:RailVehicleBrake = _brake(powered)
     # a vehicle without a compressor (a draisine's hand brake) has no air to wait for
     if compressing.compressor_cab_a_max_pressure > 0.0:
