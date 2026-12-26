@@ -406,3 +406,10 @@ Commit style:
   commit on the branch with its issue (`Closes #N`); title and body are brought up to date at
   every push to the branch. (Operator, 2026-11-18: libreloaded#102 and libmaszyna#443 kept the
   title of their first fix.)
+* REQUIRED, ABSOLUTE: **every pull request's body says what it closes and what it requires.**
+  `Requires: <link>` at its top for each pull request it cannot be merged without - a pull
+  request of a dependency its `Update deps` commit moves to - and `Requires: none` without one;
+  `Closes #N` at its end for each issue it fixes (`Closes <owner>/<repo>#N` for one of another
+  repository), and `Closes: none` with the pull request that closes it named, when the issue it
+  serves is closed by another. Both are brought up to date at every push. (Operator, 2026-12-26:
+  maszyna-reloaded#125 named its dependencies nowhere a reader looks for them.)
