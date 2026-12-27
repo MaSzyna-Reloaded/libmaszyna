@@ -36,7 +36,8 @@ func test_compressor_sw_uses_compressor_command_and_state():
     var entry:Dictionary = MmdSemanticCatalog.get_entry("compressor_sw")
     assert_eq(entry["widget_class"], CabinButton)
     assert_eq(entry["fixed_fields"]["command"], "compressor")
-    assert_eq(entry["fixed_fields"]["state_property"], "compressor_enabled")
+    # the switch's position (CompressorAllow), not the compressor running (reports#33)
+    assert_eq(entry["fixed_fields"]["state_property"], "compressor_allowed")
     assert_eq(entry["fixed_fields"]["action"], "compressor_toggle")
 
 
