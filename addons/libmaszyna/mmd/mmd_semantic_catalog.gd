@@ -1498,12 +1498,17 @@ static func _static_init() -> void:
         # the switch label (vehicle/Train.cpp:11875, "compressor_sw:" -> ggCompressorButton), not
         # to be confused with "compressor:"/"compressorb:" (the pressure GAUGE, still genuinely
         # missing - no raw pressure value exists in the wrapper, only the enabled/allowed booleans).
+        # The switch stands where the player put it (CompressorAllow), not where the compressor is
+        # (CompressorFlag, off without the converter or with the reservoir full): the original
+        # flips it by CompressorAllow (OnCommand_compressortoggle, Train.cpp:3831-3848;
+        # IsAnyCompressorEnabled, Driver.cpp:6140). Read as running, a switch left on with the
+        # compressor stopped was sent on at every press and never went off (reports#33).
         "compressor_sw": {
             "widget_class": CabinButton,
             "fixed_fields": {
                 "monostable": false,
                 "command": "compressor",
-                "state_property": "compressor_enabled",
+                "state_property": "compressor_allowed",
                 "action": "compressor_toggle",
             },
             "config_max_property": "",

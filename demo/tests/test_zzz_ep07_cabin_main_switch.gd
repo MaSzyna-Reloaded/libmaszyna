@@ -166,6 +166,29 @@ func test_converter_started_with_the_compressor_on_trips_its_relay() -> void:
     assert_false(controller.get_state().get("main_switch_enabled", true), "the trip opens the line breaker")
 
 
+## The compressor's switch flips where the player put it, whether the compressor runs or not: with
+## the converter off it stands still, and the switch still goes off (MaSzyna-Reloaded/reports#33)
+func test_compressor_switch_goes_off_while_the_compressor_stands() -> void:
+    assert_not_null(controller, "EP07-424 should exist")
+    if not controller:
+        return
+    if not await _power_up():
+        return
+    var brake:RailVehicleBrake = RailVehicleServer.vehicle_component_get(
+            vehicle_rid, RailVehicleComponentType.COMPONENT_BRAKES) as RailVehicleBrake
+    var logic:CabinLogic = CabinSystem.vehicle_get_cab_logic(vehicle_rid)
+    var was_allowed:bool = brake.get_compressor_allowed()
+    logic.press(&"compressor_sw")
+    logic.release(&"compressor_sw")
+    await step(1)
+    assert_ne(brake.get_compressor_allowed(), was_allowed, "the switch flips")
+    assert_false(brake.get_compressor_enabled(), "the compressor stands without the converter")
+    logic.press(&"compressor_sw")
+    logic.release(&"compressor_sw")
+    await step(1)
+    assert_eq(brake.get_compressor_allowed(), was_allowed, "and flips back")
+
+
 func test_main_switch_hold_without_power_does_nothing() -> void:
     assert_not_null(controller, "EP07-424 should exist")
     if not controller:
