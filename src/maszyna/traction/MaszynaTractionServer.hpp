@@ -176,10 +176,11 @@ namespace godot {
             /* Running off the end of a span is not a loss of contact: the spans are a doubly linked
              * list and the original steps along it until the point falls inside one
              * (vehicle_table::update_traction(), DynObj.cpp:8742-8770). An invalid `rid` means the
-             * chain ran out or the wire left the collector's reach sideways, which is the
-             * original's own signal to search the area instead. */
+             * chain ran out or the wire left the slider's width sideways, which is the original's
+             * own signal to search the area instead: a span on the horn is no reason to stay on
+             * it, the area search finds the one properly overhead. */
             Dictionary wire_follow_above(
                     const RID &p_from_wire, const Vector3 &p_position, const Vector3 &p_up, const Vector3 &p_forward,
-                    const Vector3 &p_left, double p_width, double p_horn_width) const override;
+                    const Vector3 &p_left, double p_width) const override;
     };
 } // namespace godot

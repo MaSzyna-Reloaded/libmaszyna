@@ -527,7 +527,7 @@ namespace godot {
 
     Dictionary MaszynaTractionServer::wire_follow_above(
             const RID &p_from_wire, const Vector3 &p_position, const Vector3 &p_up, const Vector3 &p_forward,
-            const Vector3 &p_left, const double p_width, const double p_horn_width) const {
+            const Vector3 &p_left, const double p_width) const {
         Dictionary result;
         result["rid"] = RID();
         result["height"] = INFINITY;
@@ -563,12 +563,13 @@ namespace godot {
                 wire_rid = network->next[1];
                 continue;
             }
-            const double vertical =
-                    _wire_height_above(*wire, p_position, p_up, p_forward, p_left, p_width, p_horn_width);
+            // no horn: past the slider the wire is not followed, however near the horn it runs
+            const double vertical = _wire_height_above(*wire, p_position, p_up, p_forward, p_left, p_width, 0.0);
             if (!Math::is_finite(vertical)) {
-                /* Under the span but out of the collector's reach sideways. The original gives up
-                 * on the chain here too and searches the area, because a parallel span it cannot
-                 * see from this one may be the wire actually overhead (DynObj.cpp:8791). */
+                /* Under the span but out of the slider's width. The original gives up on the chain
+                 * here too and searches the area, because a span it cannot see from this one may
+                 * be the wire actually overhead - over a switch the diverging span runs onto the
+                 * horn while the main one stays below it (DynObj.cpp:8690-8701, 8791). */
                 return result;
             }
             result["rid"] = wire_rid;
