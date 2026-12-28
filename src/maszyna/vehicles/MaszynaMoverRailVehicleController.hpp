@@ -76,8 +76,8 @@ namespace godot {
             };
             static const Lamp LAMPS[];
             static const int LAMP_COUNT;
-            /* The most lamps a vehicle has: both ends' headlights and red markers */
-            static constexpr int MAX_LAMPS = 10;
+            /* The most lamps a vehicle has: both ends' headlights, red markers and high beams */
+            static constexpr int MAX_LAMPS = 14;
             /* The levels the lamps and the compartments' lights were set to last on the vehicle's light
              * channels (VehicleServer.light_channel_set_level()), none yet set, and the channels' names */
             static constexpr double LIGHT_LEVEL_UNSET = -1.0;

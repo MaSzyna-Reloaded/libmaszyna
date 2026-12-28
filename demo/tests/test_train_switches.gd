@@ -10,20 +10,11 @@ func before_each():
     train.add_component(switches)
     await wait_idle_frames(2)
 
-func _make_dimmer(high_beam: bool, dimmed: bool, off: bool) -> RailVehicleDimmerListItem:
-    var item = RailVehicleDimmerListItem.new()
-    item.high_beam = high_beam
-    item.dimmed = dimmed
-    item.off = off
-    return item
-
 func test_defaults():
     assert_false(switches.pantograph_impulse)
     assert_false(switches.converter_impulse)
     assert_true(switches.motor_connectors_impulse)
     assert_eq(switches.relay_reset_button_1, 0)
-    assert_false(switches.modern_dimmer)
-    assert_eq((switches.dimmer_list_positions as Array).size(), 0)
 
 func test_round_trip_and_update_without_crashing():
     switches.pantograph_impulse = true
@@ -32,20 +23,11 @@ func test_round_trip_and_update_without_crashing():
     switches.relay_reset_button_1 = 1 | 2
     switches.pantograph_presets = PackedInt32Array([0, 1, 3, 2])
     switches.pantograph_preset_default = 1
-    switches.modern_dimmer = true
-    switches.dimmer_list_cycle = false
-    switches.dimmer_list_default_position = 3
-    switches.dimmer_list_positions = [
-        _make_dimmer(true, false, false),
-        _make_dimmer(false, false, true),
-    ]
     await wait_idle_frames(2)
 
     assert_true(switches.pantograph_impulse)
     assert_eq(switches.relay_reset_button_1, 3)
     assert_eq(switches.pantograph_presets.size(), 4)
-    var dimmer_list: Array = switches.dimmer_list_positions
-    assert_eq(dimmer_list.size(), 2)
     assert_true(is_instance_valid(train), "VehicleController should keep functioning after configuring RailVehicleSwitches")
 
 

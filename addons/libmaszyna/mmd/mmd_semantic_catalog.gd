@@ -3013,6 +3013,21 @@ static func _static_init() -> void:
             "config_max_property": "",
             "mesh_path_field": "mesh_path",
         },
+        # Train.cpp:10572 ggModernLightDimSw -> OnCommand_modernlightdimmerincrease/decrease (Train.cpp:4923-4972):
+        # one position of the headlights' dimmer a step, past the ends only with DimmerList: Cycle=
+        "moderndimmer_sw": {
+            "widget_class": CabinSwitch,
+            "fixed_fields": {
+                "switch_min_position": 0,
+                "command_increase": "headlights_dimmer_increase",
+                "command_decrease": "headlights_dimmer_decrease",
+                "state_property": "headlights_dimmer_position",
+                "action_increase": "headlights_dimmer_increase",
+                "action_decrease": "headlights_dimmer_decrease",
+            },
+            "config_max_property": "headlights_dimmer_position_max",
+            "mesh_path_field": "mesh_path",
+        },
         # Train.cpp:11897 ggRadioStop -> OnCommand_radiostopsend (Train.cpp:8149) - sends on the press,
         # Ctrl+Shift+Pause
         "radiostop_sw": {

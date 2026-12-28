@@ -650,8 +650,6 @@ is in libreloaded's `TODO.md`.
   7780-7830`).
 * **Cab controls in the low-poly interior and lamps in the exterior model** (`Gauge.cpp:187`,
   `Button.cpp:59`): needs the cab logic to drive the low-poly and exterior instances.
-* **Headlight dimmer** `ModernDimmer=`/`DimmerList:` (`Train.cpp:725, 5888-5939`): read, not
-  applied (`SetLightDimmings`, DynObj.cpp:7298-7358); no vehicle uses it.
 * **`.flac`** sounds: Godot reads no FLAC; no game data uses it.
 * **`eimscreen: i j`**: no gauge reads `fEIMParams` (no data uses it).
 * **`Cntrl.` keys no FIZ parser reads** (`LoadFIZ_Cntrl`, Mover.cpp:10707; grep of every

@@ -656,24 +656,51 @@ namespace godot {
              Maszyna::light::redmarker_left},
             {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_REDMARKER_RIGHT, Maszyna::end::rear,
              Maszyna::light::redmarker_right},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_LEFT, Maszyna::end::front,
+             Maszyna::light::headlight_left},
+            {RailVehicleLighting::LIGHT_END_FRONT, RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_RIGHT, Maszyna::end::front,
+             Maszyna::light::headlight_right},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_LEFT, Maszyna::end::rear,
+             Maszyna::light::headlight_left},
+            {RailVehicleLighting::LIGHT_END_REAR, RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_RIGHT, Maszyna::end::rear,
+             Maszyna::light::headlight_right},
     };
     const int MaszynaMoverRailVehicleController::LAMP_COUNT = static_cast<int>(std::size(LAMPS));
 
     /* The lamps lit by their bits of the Mover - set by the vehicle's commands, by the lighting's
      * preset along the trainset or by the driver - only on the low voltage (DynObj.cpp:1146, 1234),
-     * the headlights at their dimmed level while dimmed; the compartments' lights at their intensity,
-     * half on the battery's 24 V (Mover.cpp:2176) */
+     * the headlights at the multiplier of the dimmer's position (normal, dimmed, high beam, dimmed high beam),
+     * out while it is off, their side
+     * lamps replaced by the high beams on a high beam position; the compartments' lights at their
+     * intensity, half on the battery's 24 V (Mover.cpp:2176) */
     void MaszynaMoverRailVehicleController::_set_light_levels() {
         const bool powered = mover->Power24vIsAvailable || mover->Power110vIsAvailable;
         const Ref<RailVehicleLighting> lighting = get_component(VehicleComponentType::COMPONENT_LIGHTING);
-        const double headlight = lighting.is_valid() && lighting->get_headlights_dimmed()
-                                         ? lighting->get_head_light_dimmed_multiplier()
-                                         : 1.0;
+        double headlight = 1.0;
+        bool high_beam = false;
+        if (lighting.is_valid()) {
+            high_beam = lighting->get_headlights_high_beam();
+            const bool dimmed = lighting->get_headlights_dimmed();
+            if (lighting->get_headlights_off()) {
+                headlight = 0.0;
+            } else if (high_beam) {
+                headlight = dimmed ? lighting->get_head_light_high_beam_dimmed_multiplier()
+                                   : lighting->get_head_light_high_beam_normal_multiplier();
+            } else {
+                headlight = dimmed ? lighting->get_head_light_dimmed_multiplier()
+                                   : lighting->get_head_light_normal_multiplier();
+            }
+        }
         for (int index = 0; index < LAMP_COUNT; ++index) {
             const Lamp &lamp = LAMPS[index];
             const bool head = lamp.type <= RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT;
-            const double on = head ? headlight : 1.0;
-            const bool lit = powered && (mover->iLights[lamp.mover_end] & lamp.mover_light) != 0;
+            const bool beam = lamp.type >= RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_LEFT;
+            const bool side = lamp.type == RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_LEFT ||
+                              lamp.type == RailVehicleLighting::LIGHT_TYPE_HEADLIGHT_RIGHT;
+            const double on = head || beam ? headlight : 1.0;
+            // a high beam lights its lamp in place of the side headlight
+            const bool selected = beam ? high_beam : !(side && high_beam);
+            const bool lit = powered && selected && (mover->iLights[lamp.mover_end] & lamp.mover_light) != 0;
             _set_light_level(lamp_channels[index], lit ? on : 0.0, lamp_levels[index]);
         }
         _set_light_level(compartments_channel, mover->CompartmentLights.intensity, compartments_level);

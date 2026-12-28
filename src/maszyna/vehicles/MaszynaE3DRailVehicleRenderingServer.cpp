@@ -66,6 +66,14 @@ namespace godot {
                          RailVehicleLighting::LIGHT_TYPE_REDMARKER_RIGHT, LIGHT_DIMMING_NONE},
                         {"endsignal23", RailVehicleLighting::LIGHT_END_REAR,
                          RailVehicleLighting::LIGHT_TYPE_REDMARKER_LEFT, LIGHT_DIMMING_NONE},
+                        {"highbeam12", RailVehicleLighting::LIGHT_END_FRONT,
+                         RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_RIGHT, LIGHT_DIMMING_HEADLIGHT},
+                        {"highbeam13", RailVehicleLighting::LIGHT_END_FRONT,
+                         RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_LEFT, LIGHT_DIMMING_HEADLIGHT},
+                        {"highbeam22", RailVehicleLighting::LIGHT_END_REAR,
+                         RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_RIGHT, LIGHT_DIMMING_HEADLIGHT},
+                        {"highbeam23", RailVehicleLighting::LIGHT_END_REAR,
+                         RailVehicleLighting::LIGHT_TYPE_HIGH_BEAM_LEFT, LIGHT_DIMMING_HEADLIGHT},
                 }};
 
         /* The coupler and air hose submodels a model may have, each as _on, _off and _xon
@@ -386,7 +394,7 @@ namespace godot {
                 maszyna->lights[binding.light_name] = false;
             }
         }
-        maszyna->headlights_dimmed = false;
+        maszyna->headlight_level = 1.0;
         models->instance_set_lights_state(visual->model, maszyna->lights);
         _update_low_poly_cabs(p_vehicle, *visual);
         // the interior is lit only by the lights of its cabs (cabin_set_light_level())
@@ -1118,13 +1126,14 @@ namespace godot {
         if (changed) {
             models->instance_set_lights_state(p_visual.model, p_maszyna.lights);
         }
-        // Headlights dimmed (DynamicObject->DimHeadlights)
-        if (const bool dimmed = headlight_level < 1.0; dimmed != p_maszyna.headlights_dimmed) {
-            p_maszyna.headlights_dimmed = dimmed;
+        // The headlights shine at the level the dimmer's position gives them: their energy is scaled by it
+        // (lightarray.cpp:77-110), whatever it is above or below the full 1.0
+        if (headlight_level != p_maszyna.headlight_level) {
+            p_maszyna.headlight_level = headlight_level;
             Dictionary lights_dimmed;
             for (const LightStateBinding &binding: LIGHT_STATE_BINDINGS) {
                 if (binding.dimming == LIGHT_DIMMING_HEADLIGHT) {
-                    lights_dimmed[binding.light_name] = dimmed;
+                    lights_dimmed[binding.light_name] = headlight_level != 1.0;
                 }
             }
             models->instance_set_lights_dimmed(p_visual.model, lights_dimmed, static_cast<float>(headlight_level));

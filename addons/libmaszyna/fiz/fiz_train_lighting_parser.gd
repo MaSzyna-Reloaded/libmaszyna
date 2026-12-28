@@ -6,6 +6,8 @@ class_name FizTrainLightingParser
 ## LoadFIZ_Headlights: Mover.cpp:10328, LoadFIZ_PowerParamsDecode: Mover.cpp:11547.
 ## LightsList: header (Size/Wrap/Default) and rows of two light bitmasks, the occupied cab's end
 ## and the other one (LoadFIZ_LightsList, readLightsList, Mover.cpp:8558).
+## DimmerList: header keys `Cycle=`/`DefaultPos=` (LoadFIZ_DimmerList, Mover.cpp:11537-11542) and rows
+## high beam / dimmed / off (readDimmerList, Mover.cpp:9447-9461) - the headlights' dimmer.
 
 ## Original engine: enum light (MOVER.h:189) - the bits of a LightsList: row
 const LIGHT_HEADLIGHT_LEFT: int = 1 << 0
@@ -24,6 +26,9 @@ const LIGHTING_KEYS: Array[String] = ["Light", "LGeneratorEngine", "AlterLight",
 ## Rows of the LightsList: table being read, and its declared Size= (LightsPosNo)
 var _lights_rows: Array[RailVehicleLightListItem] = []
 var _lights_size: int = 0
+## Rows of the DimmerList: table being read; the table being read is the dimmer's after its header
+var _dimmer_rows: Array[RailVehicleDimmerListItem] = []
+var _reading_dimmer: bool = false
 
 
 func parse(p: MaszynaParser, context: FizImportContext, prefix: String = "") -> void:
@@ -32,6 +37,9 @@ func parse(p: MaszynaParser, context: FizImportContext, prefix: String = "") -> 
         return
     if prefix == "LightsList:":
         _parse_lights_list(p, context)
+        return
+    if prefix == "DimmerList:":
+        _parse_dimmer_list(p, context)
         return
     _parse_light(FizLineUtil.read_key_values(p), context)
 
@@ -91,10 +99,32 @@ func _parse_lights_list(p: MaszynaParser, context: FizImportContext) -> void:
         node.lights_default_selector_position = FizLineUtil.get_int(kv, "Default")
     _lights_size = FizLineUtil.get_int(kv, "Size") if kv.has("Size") else 0
     _lights_rows = []
+    _reading_dimmer = false
+
+
+func _parse_dimmer_list(p: MaszynaParser, context: FizImportContext) -> void:
+    var kv: Dictionary = FizLineUtil.read_key_values(p)
+    var node := _get_node(context)
+    if kv.has("Cycle"):
+        node.dimmer_list_cycle = FizLineUtil.get_bool(kv, "Cycle")
+    if kv.has("DefaultPos"):
+        node.dimmer_list_default_position = FizLineUtil.get_int(kv, "DefaultPos")
+    _dimmer_rows = []
+    _reading_dimmer = true
 
 
 ## readLightsList (Mover.cpp:8558): the light bits of one preset, cabin A's end then cabin B's
 func parse_row(p: MaszynaParser, _context: FizImportContext) -> void:
+    if _reading_dimmer:
+        var dimmer_tokens: Array = p.get_tokens(3)
+        if dimmer_tokens.size() < 3:
+            return
+        var position := RailVehicleDimmerListItem.new()
+        position.high_beam = String(dimmer_tokens[0]).to_lower() in ["1", "yes", "true"]
+        position.dimmed = String(dimmer_tokens[1]).to_lower() in ["1", "yes", "true"]
+        position.off = String(dimmer_tokens[2]).to_lower() in ["1", "yes", "true"]
+        _dimmer_rows.append(position)
+        return
     var tokens: Array = p.get_tokens(2)
     if tokens.size() < 2 or _lights_rows.size() >= _lights_size:
         return
@@ -121,5 +151,11 @@ func parse_row(p: MaszynaParser, _context: FizImportContext) -> void:
 
 
 func end_table(context: FizImportContext) -> void:
+    if _reading_dimmer:
+        if _dimmer_rows:
+            _get_node(context).dimmer_list_positions = _dimmer_rows
+        _dimmer_rows = []
+        _reading_dimmer = false
+        return
     _get_node(context).lights_list = _lights_rows
     _lights_rows = []

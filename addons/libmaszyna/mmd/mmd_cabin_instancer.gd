@@ -124,7 +124,7 @@ const SWITCH_FALLBACK_LABELS:Array[String] = [
     "door_right_sw", "door_signalling_sw", "doorleftoff_sw", "doorlefton_sw", "doorleftpermit_sw",
     "doorpermitpreset_sw", "doorrightoff_sw", "doorrighton_sw", "doorrightpermit_sw", "epbrake_bt", "fuelpump_sw",
     "fuse_bt", "instrumentlight_sw", "leftend_sw", "leftlight_sw", "lights_sw", "main_off_bt", "main_on_bt",
-    "main_sw", "maxcurrent_sw", "moderndimmer_sw", "motorblowersalloff_sw", "motorblowersfront_sw",
+    "main_sw", "maxcurrent_sw", "motorblowersalloff_sw", "motorblowersfront_sw",
     "motorblowersrear_sw", "nextcurrent_sw", "oilfuelpump_sw", "oilpump_sw", "pantalloff_sw", "pantselected_sw",
     "pantselectedoff_sw", "pantvalves_sw", "pantvalvesoff_bt", "pantvalvesupdate_bt", "radiofuseoff_sw",
     "radiofuseon_sw", "radiooff_sw", "radioon_sw", "rearleftend_sw", "rearleftlight_sw", "rearrightend_sw",
