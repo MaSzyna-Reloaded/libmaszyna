@@ -6,6 +6,26 @@ and the rule. Headings keep their date and title, because comments in the code c
 Entries wholly about libreloaded's code are in libreloaded's own
 `docs/findings-archive.md`.
 
+## 2026-12-28 - The pantograph that followed the diverging span
+
+* **Symptom:** a train lost its line voltage now and then on a switch, even at 40 km/h, and the main
+  switch tripped (reports#16, EN57-636ra on `l053_poranek.scn`). The log held `Lost contact: ...
+  is not reaching the wire` on `zwr*` and `anglik*` tracks, never `Bad traction` or `Dead traction`:
+  the wire was found, the arm was short of it.
+* **What proved it:** a print of the arm's gap on every step it was over 0.01 m with the arm up,
+  beside the lowest wire in reach. Over a switch the wire followed along the chain climbed steadily
+  (1.41, 1.43, 1.46, 1.50, 1.53 m) while the lowest wire in reach stood at 1.377 m: the diverging
+  span had run onto the horn and the chain kept the pantograph on it. The arm rises by at most
+  `0.015 * pressure * dt` and `0.55 * gap` a step, so it fell behind a wire that left it, the gap
+  passed 0.01 m, and the voltage went. The original follows a span only while it is within the
+  slider's width and searches the area otherwise (`DynObj.cpp:8690-8701`); `wire_follow_above()`
+  counted the horn as well.
+* **Fix:** `wire_follow_above()` takes the slider's width alone; a span past it gives up the chain
+  and the area search, which still counts the horn, finds the wire properly overhead.
+* **Rule:** where the original gives up a chain, so does the port - a looser test keeps the
+  pantograph on a wire it should have left. What the gap tells apart: a gap that grows step by
+  step is a wire climbing away (look at which wire is followed), a gap of one step is data.
+
 ## 2026-12-25 - The EP09 v2's headlights dark
 
 * **Symptom:** on the EP09 v2 (`ep09_v2/104e.e3d`) the headlight switches lit the vehicle's lights

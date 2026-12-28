@@ -181,6 +181,10 @@ code belongs to the game's `FINDINGS.md`.
   not model it. *(09-20 E186 Ctrl+J, 10-05)*
 * A pantograph at 0 V has three causes (no wire in reach, dead wire, no contact). Report them
   separately. *(09-24 pantograph)*
+* A pantograph follows a wire chain only while the span is within the slider's width; past it the
+  chain is given up and the area is searched, as the original does. Counting the horn kept the
+  collector on a diverging span that climbed away over a switch. *(12-28 the pantograph that
+  followed the diverging span)*
 * A wire chain that shares no end with a powered one is fed across the overlap by the section-ends
   pass (Traction.cpp:858). Check the span's chain and its feed before the contact. *(09-29 td.scn's
   second track dead)*

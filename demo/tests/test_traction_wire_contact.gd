@@ -53,7 +53,7 @@ func _add_chain(count:int, lateral:float = 0.0) -> Array[RID]:
 
 func _follow(from:RID, along:float) -> Dictionary:
     return TractionServer.wire_follow_above(
-            from, Vector3(0.0, 0.0, along), UP, FORWARD, LEFT, SLIDER_HALF_WIDTH, HORN_WIDTH)
+            from, Vector3(0.0, 0.0, along), UP, FORWARD, LEFT, SLIDER_HALF_WIDTH)
 
 
 ## Running off the end of a span is not a loss of contact - the next span is reached along the
@@ -140,6 +140,25 @@ func test_a_lower_crossing_wire_does_not_steal_the_contact() -> void:
     var found:Dictionary = _follow(chain[3], 3.5 * SPAN_LENGTH)
     assert_eq(found["rid"], chain[3], "the span being followed keeps the contact")
     assert_almost_eq(float(found["height"]), WIRE_HEIGHT, 0.001, "at its own height")
+
+
+## Over a switch the diverging span climbs away and runs onto the horn while the wire straight
+## overhead stays where it was: the pantograph on the diverging one is sent to search the area, not
+## kept on a wire that outruns the arm (reports#16).
+func test_a_span_running_onto_the_horn_is_not_followed() -> void:
+    var chain:Array[RID] = _add_chain(7)
+    var onto_horn:float = SLIDER_HALF_WIDTH + 0.5 * HORN_WIDTH
+    var diverging:RID = _add_wire(
+            Vector3(onto_horn, WIRE_HEIGHT + 0.1, 3.0 * SPAN_LENGTH),
+            Vector3(onto_horn, WIRE_HEIGHT + 0.1, 4.0 * SPAN_LENGTH))
+    TractionServer.network_build()
+
+    assert_false(
+            RID(_follow(diverging, 3.5 * SPAN_LENGTH)["rid"]).is_valid(),
+            "a span past the slider is given up, whatever the horn reaches")
+    var found:Dictionary = TractionServer.wire_find_above_with_height(
+            Vector3(0.0, 0.0, 3.5 * SPAN_LENGTH), UP, FORWARD, LEFT, SLIDER_HALF_WIDTH, HORN_WIDTH)
+    assert_eq(found["rid"], chain[3], "and the area search finds the span straight overhead")
 
 
 ## The horn catches a wire the slider alone would miss, and reports it as higher than a wire
