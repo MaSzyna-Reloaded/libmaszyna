@@ -45,7 +45,7 @@ const CAR_OBSTACLE_RANGE:float = 750.0
 ## is otherwise silently served from a stale pre-fix cache entry until something touches that
 ## specific vehicle's file. Confirmed the hard way: a MotorParamTable0/nmax column-mapping fix
 ## had zero effect in a running game because of exactly this.
-const FIZ_PARSER_FORMAT_VERSION := 53
+const FIZ_PARSER_FORMAT_VERSION := 54
 
 ## Ordered (longest-prefix-first where ambiguity is possible) table of recognized FIZ section
 ## headers. `parser` is a section parser instance (see fiz_train_*_parser.gd) exposing
@@ -109,7 +109,7 @@ static func create_sections() -> Array[Dictionary]:
         {"prefix": "Power:", "parser": power_parser, "table_end": ""},
         {"prefix": "SpeedControl:", "parser": speed_control_parser, "table_end": ""},
         {"prefix": "Switches:", "parser": switches_parser, "table_end": ""},
-        {"prefix": "DimmerList:", "parser": switches_parser, "table_end": "endDimmerList"},
+        {"prefix": "DimmerList:", "parser": lighting_parser, "table_end": "endDimmerList"},
         {"prefix": "AI:", "parser": ai_hints_parser, "table_end": ""},
         {"prefix": "Security:", "parser": security_system_parser, "table_end": ""},
         {"prefix": "WiperList:", "parser": wipers_parser, "table_end": "endwl"},

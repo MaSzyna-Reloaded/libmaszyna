@@ -25,7 +25,7 @@ namespace godot {
             /* A door's submodels: itself and the two below it a folding door turns (DynObj.cpp:592-622) */
             static constexpr int DOOR_ELEMENTS = 3;
             /* The lamps' submodels of a model: both ends' headlamps and red markers */
-            static constexpr int LAMP_SUBMODELS = 10;
+            static constexpr int LAMP_SUBMODELS = 14;
 
         private:
             static MaszynaE3DRailVehicleRenderingServer *singleton;
@@ -62,7 +62,8 @@ namespace godot {
                     HashSet<String> coupler_submodels;
                     int64_t coupler_state = -1;
                     TypedDictionary<String, bool> lights;
-                    bool headlights_dimmed = false;
+                    /* The level the headlights were last set to shine at, as the model's lights' multiplier */
+                    double headlight_level = 1.0;
                     /* The end signal plate submodels the model has (TButton::Init(), DynObj.cpp:2406),
                      * and each end's plates as last shown: 1 up, 0 down, -1 for not yet */
                     HashSet<String> end_tab_submodels;

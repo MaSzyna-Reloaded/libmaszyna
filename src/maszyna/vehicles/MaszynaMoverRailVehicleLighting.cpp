@@ -215,6 +215,7 @@ namespace godot {
         // what lights_sw shows - LightsPos runs from 1 (Train.cpp:5220)
         p_state["light_selector_position"] = std::max(0, get_position() - 1);
         p_state["headlights_dimmed"] = get_headlights_dimmed();
+        p_state["headlights_dimmer_position"] = get_dimmer_position();
         p_state["any_light_enabled"] = get_any_light_enabled();
         p_state["light_power"] = get_power();
         p_state["light_power_source"] = get_power_source();
@@ -248,6 +249,7 @@ namespace godot {
         VehicleComponent::_fill_config_dictionary(p_config);
         // lights_sw: shows LightsPos - 1 (Train.cpp:5220), one position per preset
         p_config["light_position_max"] = std::max(0, mover->LightsPosNo - 1);
+        p_config["headlights_dimmer_position_max"] = get_dimmer_position_count() - 1;
     }
 
     void MaszynaMoverRailVehicleLighting::_register_commands() {

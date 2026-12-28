@@ -7,6 +7,7 @@ extends MaszynaGutTest
 
 const SM42:VehicleController = preload("res://tests/fixtures/sm42_vehicle.tres")
 const HEADLIGHT:StringName = &"headlight.front.left.level"
+const HIGH_BEAM:StringName = &"highbeam.front.left.level"
 const FRONT_CAB:RailVehicleCabinKind.Kind = RailVehicleCabinKind.RAIL_VEHICLE_CABIN_FRONT
 const REAR_CAB:RailVehicleCabinKind.Kind = RailVehicleCabinKind.RAIL_VEHICLE_CABIN_REAR
 const TOLERANCE:float = 0.001
@@ -44,6 +45,44 @@ func test_a_lamp_switched_on_shines_only_with_the_low_voltage():
     train.send_command("battery", false)
     await step(2)
     assert_eq(_level(HEADLIGHT), 0.0, "dark again as the power goes")
+
+
+## The headlights' dimmer by the position it stands at: a high beam lights the high beam lamp in place of
+## the side headlight, a dimmed one dims it, an off one puts it out
+func test_the_dimmers_position_chooses_the_lamp_and_its_level():
+    var lighting := MaszynaMoverRailVehicleLighting.new()
+    var positions: Array[RailVehicleDimmerListItem] = []
+    for flags: Array in [[false, false, false], [true, false, false], [false, true, false], [false, false, true]]:
+        var position := RailVehicleDimmerListItem.new()
+        position.high_beam = flags[0]
+        position.dimmed = flags[1]
+        position.off = flags[2]
+        positions.append(position)
+    lighting.dimmer_list_positions = positions
+    train.add_component(lighting)
+    train.apply_configuration()
+    await step(2)
+    train.send_command("battery", true)
+    train.send_command("light", "front_headlight_left", true)
+    await step(2)
+    assert_almost_eq(_level(HEADLIGHT), lighting.head_light_normal_multiplier, TOLERANCE, "the side headlight at the normal position")
+    assert_eq(_level(HIGH_BEAM), 0.0, "no high beam")
+
+    train.send_command("headlights_dimmer_increase")
+    await step(2)
+    assert_eq(_level(HEADLIGHT), 0.0, "a high beam takes the place of the side headlight")
+    assert_almost_eq(_level(HIGH_BEAM), lighting.head_light_high_beam_normal_multiplier, TOLERANCE)
+    assert_gt(_level(HIGH_BEAM), 1.0, "a high beam is brighter than a normal headlight")
+
+    train.send_command("headlights_dimmer_increase")
+    await step(2)
+    assert_almost_eq(_level(HEADLIGHT), lighting.head_light_dimmed_multiplier, TOLERANCE)
+    assert_eq(_level(HIGH_BEAM), 0.0)
+
+    train.send_command("headlights_dimmer_increase")
+    await step(2)
+    assert_eq(_level(HEADLIGHT), 0.0, "put out")
+    assert_eq(_level(HIGH_BEAM), 0.0)
 
 
 ## The compartments' lights are the vehicle's own, not its lamps': a vehicle of no lighting has them too
