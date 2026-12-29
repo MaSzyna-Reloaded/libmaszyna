@@ -47,7 +47,7 @@ var features:MaszynaTrackFeatures = null
 ## TrackNormal3D/TrackSwitch3D nodes. A scenery can have thousands of these; a Node per segment
 ## (each with its own @tool script and _process()) is real, avoidable overhead that only actually
 ## benefits hand-authored scenes edited directly in demo_3d.tscn-style scenes.
-func import(p:MaszynaParser, _context: MaszynaImporterContext) -> MaszynaTrackData:
+func import(p:MaszynaParser, context: MaszynaImporterContext) -> MaszynaTrackData:
     # the type in lower case, as the original reads it (Track.cpp:395-438)
     var type_token:String = p.next_token().to_lower()
     if not TYPES.has(type_token):
@@ -109,6 +109,11 @@ func import(p:MaszynaParser, _context: MaszynaImporterContext) -> MaszynaTrackDa
         data.speed_limit = float(params.get("velocity", -1.0))
         params.erase("velocity")
         data.parameters = params
+    # in the scenery's place: every other node of a file under `origin` or `rotate` is, and a track
+    # left at its own coordinates lay at the scenery's origin instead of where its file puts it
+    _relocate(data.curve, context)
+    if data.diverging_curve:
+        _relocate(data.diverging_curve, context)
     # a crossroad is drawn otherwise than a track (Track.cpp:1519), which is not ported: it stays
     # undrawn, as before it was read at all - its roads are RoadServer's (MaszynaRoadNetwork)
     if data.kind == TrackServer.TRACK_CROSS:
@@ -137,6 +142,17 @@ func _read_features(data:MaszynaTrackData) -> void:
         if data.material2.match(rule.material):
             data.bed = rule.bed
             break
+
+
+## A curve put where the enclosing `rotate` and `origin` place it (transform(),
+## simulationstateserializer.cpp): its end points turned about the vertical axis, then moved by the
+## origin; its control points are vectors from them, so they are only turned
+func _relocate(curve:TrackCurve, context:MaszynaImporterContext) -> void:
+    var turn:float = context.rotate.y
+    curve.p1 = curve.p1.rotated(Vector3.UP, turn) + context.origin
+    curve.p2 = curve.p2.rotated(Vector3.UP, turn) + context.origin
+    curve.c1 = curve.c1.rotated(Vector3.UP, turn)
+    curve.c2 = curve.c2.rotated(Vector3.UP, turn)
 
 
 ## The original's "prostowanie" (Track.cpp:908, :1004, :1068): a curve whose first control point lies

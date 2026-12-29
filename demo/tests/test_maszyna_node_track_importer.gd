@@ -82,6 +82,34 @@ road/asphaltdark1_solidwhite 6 road/asphaltdark1_side_solidwhite 1 0.8 1.625
 velocity 100
 endtrack
 """
+## zwierzyniec/psi_tory.scm's p5_a, a track of a file included under an origin, with a curve: its
+## second control point is a vector from its end, not a place (reports#27)
+const ORIGIN_CURVE_SOURCE:String = """
+normal 100 1.435 0.15 25 20 0 flat vis
+rail_screw_used1 4 tpd-oil1 0.2 0.5 1.3
+2638.13 0.2 1310.67 0
+10 0 5
+-10 0 -5
+2600.5309 0.2 1277.8034 0
+0
+endtrack
+"""
+## A switch's two curves, each its own
+const ORIGIN_SWITCH_SOURCE:String = """
+switch 100 1.435 0.15 25 20 0 flat vis
+rail_screw_used1 4 tpd-oil1 0.2 0.5 1.3
+0 0.2 0 0
+0 0 0
+0 0 0
+50 0.2 0 0
+0
+0 0.2 0 0
+0 0 0
+0 0 0
+50 0.2 4 0
+0
+endtrack
+"""
 ## The same road with its first control point 5 cm off a third of its chord: a curve
 const CURVED_ROAD_SOURCE:String = """
 road -683 7 0.2 0 20 5 flat vis
@@ -112,12 +140,12 @@ endtrack
 """
 
 
-func _import(source:String) -> Array:
+func _import(source:String, context:MaszynaImporterContext = null) -> Array:
     var parser:MaszynaParser = MaszynaParser.new()
     parser.initialize(source.to_utf8_buffer())
     var importer := TrackImporter.new()
     importer.features = load(TrackImporter.FEATURES_PATH)
-    var track:MaszynaTrackData = importer.import(parser, MaszynaImporterContext.new())
+    var track:MaszynaTrackData = importer.import(parser, context if context else MaszynaImporterContext.new())
     return [track, parser]
 
 
@@ -226,3 +254,46 @@ func test_a_crossroad_keeps_its_control_points() -> void:
 
     assert_eq(track.curve.c1, Vector3(13.3333, 0.0, 0.0))
     assert_eq(track.diverging_curve.c2, Vector3(0.0, 0.0, -13.3333))
+
+
+## Under `origin` every node of a file is moved by it, a track too: its end points, not its control
+## vectors (reports#27, Psiary at `origin -9000 -12.2 8000` lay at the scenery's origin)
+func test_a_track_under_an_origin_is_moved_by_it() -> void:
+    var context := MaszynaImporterContext.new()
+    context.push_origin(Vector3(-9000.0, -12.2, 8000.0))
+    var track:MaszynaTrackData = _import(ORIGIN_CURVE_SOURCE, context)[0]
+
+    assert_eq(track.curve.p1, Vector3(-6361.87, -12.0, 9310.67))
+    assert_eq(track.curve.p2, Vector3(-6399.4691, -12.0, 9277.8034))
+    assert_eq(track.curve.c1, Vector3(10.0, 0.0, 5.0), "a control vector is not moved")
+    assert_eq(track.curve.c2, Vector3(-10.0, 0.0, -5.0))
+
+
+## Under `rotate` a track is turned about the vertical axis, as a model is: its end points and its
+## control vectors, which stay vectors
+func test_a_track_under_a_rotation_is_turned_by_it() -> void:
+    var context := MaszynaImporterContext.new()
+    context.push_rotate(Vector3(0.0, deg_to_rad(90.0), 0.0))
+    var track:MaszynaTrackData = _import(ORIGIN_CURVE_SOURCE, context)[0]
+    var expected_p1:Vector3 = Vector3(2638.13, 0.2, 1310.67).rotated(Vector3.UP, deg_to_rad(90.0))
+
+    assert_almost_eq(track.curve.p1, expected_p1, Vector3.ONE * 0.001)
+    assert_almost_eq(track.curve.c1, Vector3(10.0, 0.0, 5.0).rotated(Vector3.UP, deg_to_rad(90.0)), Vector3.ONE * 0.001)
+
+
+## The turn comes before the origin: a track at (50, 0) of a block turned a quarter and moved by
+## (100, 0, 0) lies at (100, 0, -50), not at the turned (150, 0, 0)
+func test_a_track_is_turned_before_it_is_moved() -> void:
+    var context := MaszynaImporterContext.new()
+    context.push_origin(Vector3(100.0, 0.0, 0.0))
+    context.push_rotate(Vector3(0.0, deg_to_rad(90.0), 0.0))
+    var track:MaszynaTrackData = _import(ORIGIN_SWITCH_SOURCE, context)[0]
+
+    assert_almost_eq(track.curve.p2, Vector3(100.0, 0.2, -50.0), Vector3.ONE * 0.001)
+    assert_almost_eq(track.diverging_curve.p2, Vector3(104.0, 0.2, -50.0), Vector3.ONE * 0.001)
+
+
+func test_a_track_outside_an_origin_stays_where_it_is() -> void:
+    var track:MaszynaTrackData = _import(ORIGIN_CURVE_SOURCE)[0]
+
+    assert_eq(track.curve.p1, Vector3(2638.13, 0.2, 1310.67))
