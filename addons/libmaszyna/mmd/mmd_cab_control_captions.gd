@@ -85,6 +85,8 @@ const CAPTIONS:Dictionary[StringName, String] = {
     &"upperlight_sw": "upper headlight",
     &"leftlight_sw": "left headlight",
     &"rightlight_sw": "right headlight",
+    &"leftlight_3way_sw": "left headlight",
+    &"rightlight_3way_sw": "right headlight",
     &"dimheadlights_sw": "headlights dimmer",
     &"moderndimmer_sw": "headlights dimmer",
     &"leftend_sw": "left marker light",

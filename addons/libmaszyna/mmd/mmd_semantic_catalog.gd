@@ -2548,6 +2548,38 @@ static func _static_init() -> void:
             "config_max_property": "",
             "mesh_path_field": "mesh_path",
         },
+        # leftlight_sw: / rightlight_sw: of a cab with no leftend_sw: / rightend_sw: is one three-way
+        # switch of the headlight and its red marker (Train.cpp:5479-5516, 5772-5805): the instancer
+        # gives it this role (MmdCabinInstancer.three_way_roles) - red at -1, off at 0, white at 1.
+        # each side has its own command: a switch follows every command_set it hears
+        "leftlight_3way_sw": {
+            "widget_class": CabinSwitch,
+            "fixed_fields": {
+                "switch_min_position": -1,
+                "switch_max_position": 1,
+                "command_set": "light_switch_position_left",
+                "state_property": "lights_active_left_position",
+                "position_names": {-1: "red", 0: "off", 1: "white"},
+                "action_increase": "headlight_left_toggle",
+                "action_decrease": "redmarker_left_toggle",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
+        "rightlight_3way_sw": {
+            "widget_class": CabinSwitch,
+            "fixed_fields": {
+                "switch_min_position": -1,
+                "switch_max_position": 1,
+                "command_set": "light_switch_position_right",
+                "state_property": "lights_active_right_position",
+                "position_names": {-1: "red", 0: "off", 1: "white"},
+                "action_increase": "headlight_right_toggle",
+                "action_decrease": "redmarker_right_toggle",
+            },
+            "config_max_property": "",
+            "mesh_path_field": "mesh_path",
+        },
         "leftend_sw": {
             "widget_class": CabinButton,
             "fixed_fields": {

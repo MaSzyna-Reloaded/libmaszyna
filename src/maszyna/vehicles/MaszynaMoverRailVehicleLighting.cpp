@@ -239,6 +239,20 @@ namespace godot {
         p_state["lights_opposite_headlight_right_enabled"] = get_opposite_headlight_right_enabled();
         p_state["lights_opposite_redmarker_left_enabled"] = get_opposite_redmarker_left_enabled();
         p_state["lights_opposite_redmarker_right_enabled"] = get_opposite_redmarker_right_enabled();
+        // what a three-way headlight switch shows (leftlight_sw: with no leftend_sw:)
+        p_state["lights_active_left_position"] =
+                _three_way_position(mover, _active_end(mover), LIGHT_TYPE_HEADLIGHT_LEFT, LIGHT_TYPE_REDMARKER_LEFT);
+        p_state["lights_active_right_position"] =
+                _three_way_position(mover, _active_end(mover), LIGHT_TYPE_HEADLIGHT_RIGHT, LIGHT_TYPE_REDMARKER_RIGHT);
+    }
+
+    int MaszynaMoverRailVehicleLighting::_three_way_position(
+            const TMoverParameters *p_mover, const LightEnd p_end, const LightType p_headlight,
+            const LightType p_redmarker) const {
+        if (_light_enabled(p_mover, p_end, p_headlight)) {
+            return 1;
+        }
+        return _light_enabled(p_mover, p_end, p_redmarker) ? -1 : 0;
     }
 
     void MaszynaMoverRailVehicleLighting::_fill_config_dictionary(Dictionary &p_config) const {
@@ -255,11 +269,19 @@ namespace godot {
     void MaszynaMoverRailVehicleLighting::_register_commands() {
         RailVehicleLighting::_register_commands();
         register_command(LIGHTS_SET_COMMAND, callable_mp(this, &MaszynaMoverRailVehicleLighting::lights_set));
+        register_command(
+                LIGHT_SWITCH_POSITION_LEFT_COMMAND,
+                callable_mp(this, &MaszynaMoverRailVehicleLighting::light_switch_position_left));
+        register_command(
+                LIGHT_SWITCH_POSITION_RIGHT_COMMAND,
+                callable_mp(this, &MaszynaMoverRailVehicleLighting::light_switch_position_right));
     }
 
     void MaszynaMoverRailVehicleLighting::_unregister_commands() {
         RailVehicleLighting::_unregister_commands();
         unregister_command(LIGHTS_SET_COMMAND);
+        unregister_command(LIGHT_SWITCH_POSITION_LEFT_COMMAND);
+        unregister_command(LIGHT_SWITCH_POSITION_RIGHT_COMMAND);
     }
 
     // Original engine: TTrain::OnCommand_lightsset (Train.cpp:5522) - the custom position
@@ -471,11 +493,9 @@ namespace godot {
     // "rear" prefix) toggle the end of the cab the driver sits in (Train->cab_to_end(),
     // _active_end()); rearupperlight_sw:/etc. (p_light with a "rear" prefix, stripped
     // here) toggle the opposite end - the same ends the light getters and _fill_state_dictionary()
-    // read (_active_end()/_opposite_end()). NOTE: a real nuance from the original
-    // is deliberately NOT reproduced here - OnCommand_headlightenableleft also clears the
-    // matching redmarker when the vehicle has no separate *end_sw: declared (a 3-way switch
-    // subsuming the marker light), which would require cross-widget awareness this catalog-driven
-    // instancer doesn't have.
+    // read (_active_end()/_opposite_end()). NOTE: the three-way switch of a headlight and its
+    // red marker (a cab with no leftend_sw:) is light_switch_position() - the instancer gives
+    // leftlight_sw: that role (MmdCabinInstancer.three_way_roles).
     void MaszynaMoverRailVehicleLighting::light_switch(const String &p_light, const bool p_enabled) {
         TMoverParameters *mover = get_mover();
         ASSERT_MOVER(mover);
@@ -503,6 +523,33 @@ namespace godot {
         }
         UtilityFunctions::push_warning(
                 "MaszynaMoverRailVehicleLighting::light_switch() unknown light name: " + p_light);
+    }
+
+    void MaszynaMoverRailVehicleLighting::light_switch_position_left(const int p_position) {
+        _light_switch_position(p_position, LIGHT_TYPE_HEADLIGHT_LEFT, LIGHT_TYPE_REDMARKER_LEFT);
+    }
+
+    void MaszynaMoverRailVehicleLighting::light_switch_position_right(const int p_position) {
+        _light_switch_position(p_position, LIGHT_TYPE_HEADLIGHT_RIGHT, LIGHT_TYPE_REDMARKER_RIGHT);
+    }
+
+    void MaszynaMoverRailVehicleLighting::_light_switch_position(
+            const int p_position, const LightType p_headlight, const LightType p_redmarker) {
+        TMoverParameters *mover = get_mover();
+        ASSERT_MOVER(mover);
+        // a preset selector sets the lights alone (Train.cpp:5533)
+        if (mover->LightsPosNo > 0) {
+            return;
+        }
+        const int headlight = light_type_mask_map.at(p_headlight);
+        const int redmarker = light_type_mask_map.at(p_redmarker);
+        const int end = static_cast<int>(light_end_map.at(_active_end(mover)));
+        mover->iLights[end] &= ~(headlight | redmarker);
+        if (p_position > 0) {
+            mover->iLights[end] |= headlight;
+        } else if (p_position < 0) {
+            mover->iLights[end] |= redmarker;
+        }
     }
 
 } // namespace godot

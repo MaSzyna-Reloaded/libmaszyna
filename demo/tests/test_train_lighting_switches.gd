@@ -42,3 +42,37 @@ func test_the_headlights_dimmer_holds_what_it_was_switched_to():
 
     train.send_command("headlights_dim", false)
     assert_false(train.get_state()["headlights_dimmed"])
+
+
+## A headlight and its red marker on one three-way switch (leftlight_sw: of a cab with no
+## leftend_sw:, Train.cpp:5531, 5772): red lights the marker and puts the headlight out, white the
+## other way round, off both
+func test_a_three_way_switch_lights_white_or_red_never_both():
+    train.send_command("light_switch_position_left", 1)
+    var state:Dictionary = train.get_state()
+    assert_true(state["lights_active_headlight_left_enabled"], "white lights the headlight")
+    assert_eq(int(state["lights_active_left_position"]), 1)
+
+    train.send_command("light_switch_position_left", -1)
+    state = train.get_state()
+    assert_false(state["lights_active_headlight_left_enabled"], "red puts the headlight out")
+    assert_true(state["lights_active_redmarker_left_enabled"], "red lights the marker")
+    assert_eq(int(state["lights_active_left_position"]), -1)
+
+    train.send_command("light_switch_position_left", 0)
+    state = train.get_state()
+    assert_false(state["lights_active_headlight_left_enabled"])
+    assert_false(state["lights_active_redmarker_left_enabled"])
+    assert_eq(int(state["lights_active_left_position"]), 0)
+
+
+## The right switch is its own: it leaves the left one and the upper headlight as they were
+func test_a_three_way_switch_leaves_the_other_lights_alone():
+    train.send_command("light_switch", "upper", true)
+    train.send_command("light_switch_position_left", 1)
+    train.send_command("light_switch_position_right", -1)
+
+    var state:Dictionary = train.get_state()
+    assert_true(state["lights_active_headlight_upper_enabled"], "the upper one stays")
+    assert_eq(int(state["lights_active_left_position"]), 1)
+    assert_eq(int(state["lights_active_right_position"]), -1)
