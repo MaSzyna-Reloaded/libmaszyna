@@ -842,3 +842,6 @@ code belongs to the game's `FINDINGS.md`.
 * A backend integrated by the wrapper gets every input of the original call - the Mover went
   without the track for its whole life here (no grade, curve, derailment). *(10-12 the Mover never
   saw the track)*
+* What a scenery's parser asks the disk for each model is asked once per name, a miss as well: one
+  model costs nothing, a hundred thousand of them minutes (`MaszynaMaterialManager.skins_resolve()`).
+  *(12-29 l053_poranek parsed for five minutes)*

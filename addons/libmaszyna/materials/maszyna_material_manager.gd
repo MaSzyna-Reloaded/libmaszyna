@@ -86,6 +86,13 @@ var _dds_cache: Dictionary[String, WeakRef] = {}
 static var _preloaded: Dictionary[String, Array] = {}
 ## Guards _preloaded and _dds_cache's keys: the preloads read them on the streaming's workers
 static var _preload_mutex: Mutex = Mutex.new()
+## The skin slots skins_resolve() found on disk, by the model's path and the skin
+## (_get_material_file_key()): a scenery places tens of thousands of models of a few skins, and a
+## skin of no set is looked for in every place before it is given up. Kept until the data or the
+## places it is read from change (_clear_resolved_skins())
+var _resolved_skins: Dictionary[String, PackedStringArray] = {}
+## Guards _resolved_skins: the sceneries' parsers resolve skins on their workers
+var _resolved_skins_mutex: Mutex = Mutex.new()
 
 enum Transparency { Disabled, Alpha, AlphaScissor }
 
@@ -193,6 +200,7 @@ func _ready() -> void:
     GameDataServer.cache_clear_requested.connect(clear_cache)
     GameDataServer.data_unload_requested.connect(_on_data_unload_requested)
     GameDataServer.data_reload_requested.connect(_on_data_reload_requested)
+    MaszynaGameDirectory.data_path_mounts_changed.connect(_clear_resolved_skins)
     SimulationServer.season_changed.connect(_on_season_changed)
     SimulationServer.weather_changed.connect(_on_weather_changed)
     _on_season_changed()
@@ -207,6 +215,7 @@ func _exit_tree() -> void:
     GameDataServer.cache_clear_requested.disconnect(clear_cache)
     GameDataServer.data_unload_requested.disconnect(_on_data_unload_requested)
     GameDataServer.data_reload_requested.disconnect(_on_data_reload_requested)
+    MaszynaGameDirectory.data_path_mounts_changed.disconnect(_clear_resolved_skins)
 
 
 ## A material the world names (ReloadedMaterialServer.material_get())
@@ -247,6 +256,7 @@ func _on_data_unload_requested() -> void:
     _dds_cache.clear()
     _preloaded.clear()
     _preload_mutex.unlock()
+    _clear_resolved_skins()
 
 
 func _on_data_reload_requested() -> void:
@@ -282,7 +292,15 @@ func clear_cache() -> void:
     _preload_mutex.lock()
     _dds_cache.clear()
     _preload_mutex.unlock()
+    _clear_resolved_skins()
     _refresh_managed_materials()
+
+
+func _clear_resolved_skins() -> void:
+    _resolved_skins_mutex.lock()
+    _resolved_skins.clear()
+    _resolved_skins_mutex.unlock()
+
 
 ## The parsed .mat - the one a preload read, while its build holds it, else read now
 func load_material(model_path:String, material_name:String) -> MaszynaMaterial:
@@ -645,21 +663,30 @@ func _load_generated_texture(texture_name:String) -> Texture2D:
 ## texture found as any other (TextureTest(), DynObj.cpp:70-78); else the skin itself. A set's first
 ## slot that is no material (MaszynaMaterial.empty) takes the skin itself (material_data::assign(),
 ## DynObj.cpp:290) - dynamic/pkp/st44_v2/m62-1292,1.mat holds only comments, and the original draws
-## the M62 with m62-1292.mat
+## the M62 with m62-1292.mat. Called on any thread; a set is looked for once (_resolved_skins)
 func skins_resolve(model_path:String, skin:String) -> PackedStringArray:
     if skin.contains(SKIN_LIST_SEPARATOR):
         return skin.split(SKIN_LIST_SEPARATOR, false, SKIN_SLOTS)
-    var skins:PackedStringArray = []
-    while skin and skins.size() < SKIN_SLOTS:
-        var slot:String = SKIN_SET_SLOT % [skin, skins.size() + 1]
-        if not MaszynaMaterialParser.material_file_find(model_path, slot) and not texture_file_find(model_path, slot):
-            break
-        skins.append(slot)
+    var key:String = _get_material_file_key(model_path, skin)
+    _resolved_skins_mutex.lock()
+    var skins:PackedStringArray = _resolved_skins.get(key, PackedStringArray())
+    _resolved_skins_mutex.unlock()
     if not skins:
-        return PackedStringArray([skin])
-    if load_material(model_path.trim_prefix("/"), skins[0]).empty:
-        skins[0] = skin
-    return skins
+        # looked for outside the lock - another worker may look for the same one, and find the same
+        while skin and skins.size() < SKIN_SLOTS:
+            var slot:String = SKIN_SET_SLOT % [skin, skins.size() + 1]
+            if not MaszynaMaterialParser.material_file_find(model_path, slot) and not texture_file_find(model_path, slot):
+                break
+            skins.append(slot)
+        if not skins:
+            skins.append(skin)
+        elif load_material(model_path.trim_prefix("/"), skins[0]).empty:
+            skins[0] = skin
+        _resolved_skins_mutex.lock()
+        _resolved_skins[key] = skins
+        _resolved_skins_mutex.unlock()
+    # a copy: a packed array is shared by reference, and the kept one is not the caller's to change
+    return skins.duplicate()
 
 
 ## The directory of textures/ a model of `model_path` has its own textures and materials in, as the
