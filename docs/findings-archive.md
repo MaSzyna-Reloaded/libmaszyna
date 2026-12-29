@@ -5227,3 +5227,20 @@ lighting or the trainset.
 * **Rule:** a mesh built at runtime is given its levels of detail where its data is built, and
   they are cached with it.
 
+## 2026-12-29 l053_poranek parsed for five minutes
+
+* **Symptom:**
+  - `l053_poranek.scn` with no cache: the FILES stage took 281 s, every later one up to VEHICLES 13 s
+    together.
+* **What proved it:**
+  - the times of the subscenes' cache files: the parse stood on the two files of greenery,
+    `drzewa_dwschod.scm` and `l053_zielen_dwschod.scm` - 125 766 models of about 150 skins;
+  - `strace` of 40 s of the load: 6.1 million file queries, `drzewo1024m,1.dds` asked for 7 200 times
+    in each of its four places. Since #473 every scenery model's skin is resolved by
+    `skins_resolve()`, and a skin of no set is looked for in every place and format before it is
+    given up: 2.9 ms a model.
+* **Fix:** `skins_resolve()` keeps the slots it found by the model's path and the skin, until the
+  caches are cleared, the data is unloaded or a data path is mounted: 0.012 ms a model, FILES 23.5 s
+  (a debug build, headless, the data in the system's file cache), the same 161 043 models.
+* **Rule:** what a scenery's parser asks the disk for each model is asked once per name, a miss as
+  well.

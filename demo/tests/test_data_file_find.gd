@@ -96,3 +96,44 @@ func test_skins_resolve_preserves_explicit_slot_list():
     assert_eq(
             MaszynaMaterialManager.skins_resolve("", "skin-a,1|skin-b,2|skin-c,3|skin-d,4"),
             PackedStringArray(["skin-a,1", "skin-b,2", "skin-c,3", "skin-d,4"]))
+
+
+## A set is looked for once (MaszynaMaterialManager.skins_resolve()): a scenery places a skin tens of
+## thousands of times. One added to the data is found once the caches are cleared, the data is read
+## again or a data path is mounted
+func test_skins_resolve_looks_for_a_set_again_only_when_the_data_may_have_changed() -> void:
+    var game_dir:String = ProjectSettings.globalize_path("user://test_skins_resolve")
+    var textures_dir:String = game_dir.path_join("textures")
+    for directory:String in ["scenery", "dynamic", "textures"]:
+        DirAccess.make_dir_recursive_absolute(game_dir.path_join(directory))
+    MaszynaGameDirectory.save_game_dir(game_dir)
+    var alone:PackedStringArray = PackedStringArray(["tree"])
+    var kept:PackedStringArray = MaszynaMaterialManager.skins_resolve("models", "tree")
+    assert_eq(kept, alone, "a skin of no set")
+    kept[0] = "changed by the caller"
+
+    _write_texture(textures_dir.path_join("tree,1.png"))
+    assert_eq(MaszynaMaterialManager.skins_resolve("models", "tree"), alone, "not looked for again")
+    GameDataServer.cache_clear()
+    assert_eq(MaszynaMaterialManager.skins_resolve("models", "tree"), PackedStringArray(["tree,1"]),
+            "the caches cleared")
+
+    _write_texture(textures_dir.path_join("tree,2.png"))
+    GameDataServer.data_reload()
+    assert_eq(MaszynaMaterialManager.skins_resolve("models", "tree"), PackedStringArray(["tree,1", "tree,2"]),
+            "the data read again")
+
+    _write_texture(textures_dir.path_join("tree,3.png"))
+    MaszynaGameDirectory.data_path_mount("models/mounted", textures_dir)
+    MaszynaGameDirectory.data_path_unmount("models/mounted")
+    assert_eq(MaszynaMaterialManager.skins_resolve("models", "tree"),
+            PackedStringArray(["tree,1", "tree,2", "tree,3"]), "a data path mounted")
+
+    for file:String in DirAccess.get_files_at(textures_dir):
+        DirAccess.remove_absolute(textures_dir.path_join(file))
+    for directory:String in ["scenery", "dynamic", "textures", ""]:
+        DirAccess.remove_absolute(game_dir.path_join(directory).trim_suffix("/"))
+
+
+func _write_texture(path:String) -> void:
+    Image.create_empty(1, 1, false, Image.FORMAT_RGB8).save_png(path)
