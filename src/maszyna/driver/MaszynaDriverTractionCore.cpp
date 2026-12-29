@@ -287,8 +287,10 @@ namespace godot {
             }
         }
         control_handles(p_situation);
-        // SpeedSet() is the computer's own (AIControllFlag, Driver.cpp:3848)
-        if (driver_common::control_active(vehicle)) {
+        // SpeedSet() is the computer's own (AIControllFlag, Driver.cpp:3848), and the original
+        // reaches it only once the engine is active (Driver.cpp:5026-5028): a gearbox is not shifted
+        // before the engine starts, or the line breaker stays open with the second controller up
+        if (driver_common::control_active(vehicle) && p_situation.get_state()->get_engine_active()) {
             set_speed(p_situation);
         }
     }

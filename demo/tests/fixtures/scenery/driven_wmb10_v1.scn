@@ -1,0 +1,10 @@
+// wmb10_v1 (dynamic/pkp/wmb10_v1) standing at the start of the fixtures' start-up line with its
+// scenery driver active, as Wrzosy's draisine of Rakowice stands: a trainset with a speed of 0.1
+// (startup_wmb10_v1.scn has none, and its driver waits for orders)
+time 10:30 06:30 19:00 endtime
+
+include startup_line.inc end
+
+trainset none ep07_n4 0 0.1
+node -1 0 wmb10 dynamic pkp\wmb10_v1 wmb10 wmb10 0 headdriver 0 0 enddynamic
+endtrainset
