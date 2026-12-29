@@ -48,8 +48,9 @@ static var lua_importer = preload("res://addons/libmaszyna/scenery/maszyna_lua_i
 ## node's `scale` clause read (MaszynaNodeModelImporter.import()); 62: tracks straightened as the
 ## original straightens them (maszyna_node_track_importer.gd, _straighten()); 63: a region file read
 ## only where what it was made of is missing (compile(), maszyna_terrain_importer.gd); 64: a vehicle
-## read only up to its own enddynamic (maszyna_node_dynamic_importer.gd)
-const CACHE_FORMAT_VERSION:int = 64
+## read only up to its own enddynamic (maszyna_node_dynamic_importer.gd); 65: tracks placed by the
+## enclosing origin and rotate (maszyna_node_track_importer.gd, _relocate())
+const CACHE_FORMAT_VERSION:int = 65
 ## The root the scenery's nodes are packed under (_pack_objects())
 const PACKED_ROOT_NAME:String = "Scenery"
 const CACHE_DIRECTORY:String = "scenery_compiled"
