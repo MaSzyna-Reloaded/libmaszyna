@@ -123,13 +123,13 @@ const SWITCH_FALLBACK_LABELS:Array[String] = [
     "dimheadlights_sw", "dirbackward_bt", "dirforward_bt", "dirneutral_bt", "distancecounter_sw", "door_left_sw",
     "door_right_sw", "door_signalling_sw", "doorleftoff_sw", "doorlefton_sw", "doorleftpermit_sw",
     "doorpermitpreset_sw", "doorrightoff_sw", "doorrighton_sw", "doorrightpermit_sw", "epbrake_bt", "fuelpump_sw",
-    "fuse_bt", "instrumentlight_sw", "leftend_sw", "leftlight_sw", "lights_sw", "main_off_bt", "main_on_bt",
-    "main_sw", "maxcurrent_sw", "motorblowersalloff_sw", "motorblowersfront_sw",
+    "fuse_bt", "instrumentlight_sw", "leftend_sw", "leftlight_3way_sw", "leftlight_sw", "lights_sw", "main_off_bt",
+    "main_on_bt", "main_sw", "maxcurrent_sw", "motorblowersalloff_sw", "motorblowersfront_sw",
     "motorblowersrear_sw", "nextcurrent_sw", "oilfuelpump_sw", "oilpump_sw", "pantalloff_sw", "pantselected_sw",
     "pantselectedoff_sw", "pantvalves_sw", "pantvalvesoff_bt", "pantvalvesupdate_bt", "radiofuseoff_sw",
     "radiofuseon_sw", "radiooff_sw", "radioon_sw", "rearleftend_sw", "rearleftlight_sw", "rearrightend_sw",
-    "rearrightlight_sw", "rearupperlight_sw", "releaser_bt", "rightend_sw", "rightlight_sw", "signalling_sw",
-    "speedbutton0", "speedbutton1", "speedbutton2", "speedbutton3", "speedbutton4", "speedbutton5", "speedbutton6",
+    "rearrightlight_sw", "rearupperlight_sw", "releaser_bt", "rightend_sw", "rightlight_3way_sw", "rightlight_sw",
+    "signalling_sw", "speedbutton0", "speedbutton1", "speedbutton2", "speedbutton3", "speedbutton4", "speedbutton5", "speedbutton6",
     "speedbutton7", "speedbutton8", "speedbutton9", "speedctrlpowerdec_bt", "speedctrlpowerinc_bt", "speeddec_bt",
     "speedinc_bt", "springbrakeoff_bt", "springbrakeon_bt", "stlinoff_bt", "tempomat_sw", "tempomatoff_sw",
     "timetablelight_sw", "trainheating_sw", "universalbrake1_bt", "universalbrake2_bt", "universalbrake3_bt",
@@ -142,6 +142,20 @@ const SWITCH_ON_FALLBACK_LABELS:Array[String] = [
 ]
 ## Voices of the cab's control sounds together, so clicks of several controls overlap
 const CONTROL_SOUND_VOICE_COUNT:int = 16
+
+
+## A headlight switch of a cab with no switch of its red marker is one three-way switch of both
+## (Train.cpp:5479-5516): leftlight_sw: and rightlight_sw: take the roles of the catalog's
+## three-way switches, as long as no leftend_sw: / rightend_sw: is in the cab
+static func three_way_roles(instruments:Array[MmdInstrumentDescriptor]) -> Array[MmdInstrumentDescriptor]:
+    var labels:PackedStringArray = []
+    for descriptor:MmdInstrumentDescriptor in instruments:
+        labels.append(descriptor.label)
+    for descriptor:MmdInstrumentDescriptor in instruments:
+        for side:String in ["left", "right"]:
+            if descriptor.label == side + "light_sw" and not labels.has(side + "end_sw"):
+                descriptor.label = side + "light_3way_sw"
+    return instruments
 
 
 ## Parses an MMD file (with includes expanded) into a neutral MmdCabinDefinition for one cab.
@@ -355,7 +369,7 @@ static func parse(
     definition.driver_sitpos = cab_data[cab_number]["driver_sitpos"]
     definition.driver_angle = cab_data[cab_number]["driver_angle"]
     definition.model_relpath = cab_data[cab_number]["model_relpath"]
-    definition.instruments = instruments
+    definition.instruments = three_way_roles(instruments)
     # Train.cpp:10729-10740 - the screen's own interval, bounded by the global one, or the
     # vehicle's pyscreenupdatetime: when it has none; below -1 it is taken as it is, unbounded,
     # and -1 stays: the screen is drawn once (TTrain::update_screens(), Train.cpp:10297)

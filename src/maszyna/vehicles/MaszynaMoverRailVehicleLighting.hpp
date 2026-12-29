@@ -51,6 +51,13 @@ namespace godot {
             /* the preset that lights both ends of every vehicle (DynObj.cpp:7337) */
             static constexpr int LIGHTS_POSITION_ALL_ENDS = 18;
             static constexpr const char *LIGHTS_SET_COMMAND = "lights_set";
+            static constexpr const char *LIGHT_SWITCH_POSITION_LEFT_COMMAND = "light_switch_position_left";
+            static constexpr const char *LIGHT_SWITCH_POSITION_RIGHT_COMMAND = "light_switch_position_right";
+            /* What a headlight of a three-way switch shows: -1 red marker, 0 off, 1 white headlight */
+            void _light_switch_position(int p_position, LightType p_headlight, LightType p_redmarker);
+            int _three_way_position(
+                    const TMoverParameters *p_mover, LightEnd p_end, LightType p_headlight,
+                    LightType p_redmarker) const;
             /* The custom preset lightsset writes, the original's Lights[front][17] and Lights[rear][17]
              * (Train.cpp:5522) - the vendored Mover's table holds 17 rows only (MOVER.h:1233) */
             int custom_front_lights = 0;
@@ -96,6 +103,13 @@ namespace godot {
             void light(const String &p_light, bool p_enabled) override;
             bool light_is_enabled(const String &p_light) const override;
             void light_switch(const String &p_light, bool p_enabled) override;
+            /* A headlight and its red marker on one three-way switch (leftlight_sw: / rightlight_sw: of a
+             * cab with no leftend_sw: / rightend_sw:) - TTrain::OnCommand_headlightenableleft and
+             * OnCommand_redmarkerenableleft, Train.cpp:5531, 5772: -1 lights the red marker and puts the
+             * headlight out, 1 the other way round, 0 puts both out. Each side has a command of its
+             * own, so that the switch of the other side, hearing the command, does not follow it */
+            void light_switch_position_left(int p_position);
+            void light_switch_position_right(int p_position);
             void redmarkers_toggle(RailVehicleController::CouplerEnd p_end) override;
             bool get_any_light_enabled() const override;
 
