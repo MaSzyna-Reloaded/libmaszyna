@@ -133,3 +133,95 @@ func test_a_freed_vehicle_is_let_go() -> void:
 
     assert_eq(PlayerServer.player_get_vehicle(), RID())
     assert_eq(_announced.back(), [RID(), vehicle])
+
+
+## The player's role in the cabin it sits in
+func _player_role() -> VehiclePersonRole.Role:
+    return VehicleServer.person_get_role(PlayerServer.player_get_person())
+
+
+## The player drove a trainset, looked at another as an observer and is back: it drives again,
+## the driver aboard riding along
+func test_back_in_the_cab_after_an_observer_visit_the_player_drives_again() -> void:
+    await wait_idle_frames(SETTLE_FRAMES)
+    var first:RID = _first.get_rid()
+    var second:RID = _second.get_rid()
+    var driver:RID = get_vehicle_driver(first)
+    attach_driver_implementation(driver, IdleDriver.new())
+
+    PlayerServer.player_take_over_vehicle(first)
+    PlayerServer.player_enter_vehicle(second)
+    assert_eq(_player_role(), VehiclePersonRole.VEHICLE_PERSON_ROLE_OBSERVER, "an observer in the other trainset")
+    assert_true(DriverServer.vehicle_is_control_active(first), "the driver drives the one left")
+    PlayerServer.player_enter_vehicle(first)
+
+    assert_eq(PlayerServer.player_get_vehicle(), first)
+    assert_eq(_player_role(), VehiclePersonRole.VEHICLE_PERSON_ROLE_DRIVER, "the player drives again")
+    assert_eq(VehicleServer.person_get_role(driver), VehiclePersonRole.VEHICLE_PERSON_ROLE_OBSERVER, "the driver rides along")
+    assert_eq(VehicleServer.person_get_cabin(driver), VehicleServer.person_get_cabin(PlayerServer.player_get_person()))
+    assert_false(DriverServer.vehicle_is_control_active(first), "the player has the controls")
+    attach_driver_implementation(driver, null)
+
+
+## A gangway between two trainsets: the walk back from the one visited
+func test_a_walk_back_through_a_gangway_after_an_observer_visit_gives_the_controls_back() -> void:
+    await wait_idle_frames(SETTLE_FRAMES)
+    var first:RID = _first.get_rid()
+    var second:RID = _second.get_rid()
+    var driver:RID = get_vehicle_driver(first)
+    attach_driver_implementation(driver, IdleDriver.new())
+    RailVehicleServer.coupler_attach(first, RailVehicleController.COUPLER_END_REAR, second,
+            RailVehicleController.COUPLER_END_FRONT, RailVehicleController.COUPLING_FLAG_GANGWAY)
+
+    PlayerServer.player_take_over_vehicle(first)
+    PlayerServer.player_enter_vehicle(second)
+    var person:RID = PlayerServer.player_get_person()
+    assert_eq(PlayerServer.player_get_vehicle(), second)
+    assert_eq(RailVehicleServer.person_change_cabin(person, RailVehicleServer.CABIN_CHANGE_FORWARD), OK, "through the gangway")
+
+    assert_eq(PlayerServer.player_get_vehicle(), first, "the player is back in its vehicle")
+    assert_eq(_player_role(), VehiclePersonRole.VEHICLE_PERSON_ROLE_DRIVER, "and drives it")
+    assert_eq(VehicleServer.person_get_cabin(driver), VehicleServer.person_get_cabin(person), "the driver rides along")
+    attach_driver_implementation(driver, null)
+
+
+## What the player drove is let go of with the visit: nothing is given back for it
+func test_a_trainset_let_go_is_not_driven_again_on_return() -> void:
+    await wait_idle_frames(SETTLE_FRAMES)
+    var first:RID = _first.get_rid()
+    var second:RID = _second.get_rid()
+
+    PlayerServer.player_take_over_vehicle(first)
+    PlayerServer.player_enter_vehicle(second)
+    PlayerServer.player_leave_vehicle()
+    PlayerServer.player_enter_vehicle(first)
+
+    assert_eq(_player_role(), VehiclePersonRole.VEHICLE_PERSON_ROLE_OBSERVER)
+
+
+## Taking the visited trainset over makes it the one driven
+func test_a_trainset_taken_over_after_a_visit_is_the_one_driven() -> void:
+    await wait_idle_frames(SETTLE_FRAMES)
+    var first:RID = _first.get_rid()
+    var second:RID = _second.get_rid()
+
+    PlayerServer.player_take_over_vehicle(first)
+    PlayerServer.player_enter_vehicle(second)
+    PlayerServer.player_take_over_vehicle(second)
+    PlayerServer.player_enter_vehicle(first)
+
+    assert_eq(PlayerServer.player_get_vehicle(), first)
+    assert_eq(_player_role(), VehiclePersonRole.VEHICLE_PERSON_ROLE_OBSERVER, "second is the one driven now")
+
+
+## A player who only looked at a trainset has nothing to take back from it
+func test_an_observer_stays_an_observer_between_trainsets() -> void:
+    await wait_idle_frames(SETTLE_FRAMES)
+    var first:RID = _first.get_rid()
+    var second:RID = _second.get_rid()
+
+    PlayerServer.player_enter_vehicle(first)
+    PlayerServer.player_enter_vehicle(second)
+    PlayerServer.player_enter_vehicle(first)
+
+    assert_eq(_player_role(), VehiclePersonRole.VEHICLE_PERSON_ROLE_OBSERVER)
