@@ -395,7 +395,14 @@ namespace godot {
                     MAX(OBSTACLE_RANGE, reach));
         }
         if (obstacle.is_valid()) {
-            obstacle_speed = vehicle_server->vehicle_get_speed(obstacle->get_vehicle_rid());
+            // not in the original: it takes a vehicle ahead for one going the same way (Driver.cpp:7417-7420) and
+            // lets one that is faster go on, one coming at the trainset on the same track included. That
+            // one is taken as standing: the trainset must stop in front of it, whatever its speed
+            const double velocity_along = vehicle_server->vehicle_get_velocity(obstacle->get_vehicle_rid());
+            const bool comes_head_on = obstacle->get_end() == RailVehicleController::COUPLER_END_FRONT
+                                               ? velocity_along >= OBSTACLE_APPROACH_VELOCITY
+                                               : velocity_along <= -OBSTACLE_APPROACH_VELOCITY;
+            obstacle_speed = comes_head_on ? 0.0 : vehicle_server->vehicle_get_speed(obstacle->get_vehicle_rid());
             // at short distances the range is measured between the couplers (Driver.cpp:6672-6675)
             if (obstacle->get_distance() < OBSTACLE_COUPLER_RANGE) {
                 obstacle->set_distance(

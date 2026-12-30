@@ -1,0 +1,15 @@
+// two wmb10_v1 (dynamic/pkp/wmb10_v1) on the fixtures' start-up line, 600 m apart and facing each
+// other: the first one stands without a driver with a speed of 60 km/h along the line, the second
+// one stands reversed (an offset of -1) with its scenery driver (a trainset with a speed of 0.1),
+// so that they come at each other on one track
+time 10:30 06:30 19:00 endtime
+
+include startup_line.inc end
+
+trainset none ep07_n1 0 60
+node -1 0 wmb10-a dynamic pkp\wmb10_v1 wmb10 wmb10 0 nobody 0 0 enddynamic
+endtrainset
+
+trainset none ep07_n7 0 0.1
+node -1 0 wmb10-b dynamic pkp\wmb10_v1 wmb10 wmb10 -1 headdriver 0 0 enddynamic
+endtrainset
