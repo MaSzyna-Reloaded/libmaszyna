@@ -83,6 +83,9 @@ namespace godot {
             /// A vehicle ahead nearer than this [m] is measured between the couplers, not along the
             /// track between the primary axles (scan_obstacles(), Driver.cpp:6672)
             static constexpr double OBSTACLE_COUPLER_RANGE = 100.0;
+            /// A vehicle ahead that moves at this [m/s] or more towards the trainset comes at it head
+            /// on, and stands in its way whatever its speed is
+            static constexpr double OBSTACLE_APPROACH_VELOCITY = 0.1;
             static constexpr double MOVING_RANGE = 400.0;
             static constexpr double STANDING_RANGE = 1500.0;
             /// Moving faster than this [km/h] (EU07_AI_MOVEMENT)

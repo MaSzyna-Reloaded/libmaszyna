@@ -86,7 +86,7 @@
 			Obstacle - the nearest vehicle ahead, null for none.
 		</member>
 		<member name="obstacle_speed" type="float" setter="set_obstacle_speed" getter="get_obstacle_speed" default="0.0">
-			The speed of [member obstacle] [km/h].
+			The speed of [member obstacle] [km/h]; 0 for one that comes at the trainset head on, which it must stop in front of whatever its speed is.
 		</member>
 		<member name="proximity_distance" type="float" setter="set_proximity_distance" getter="get_proximity_distance" default="750.0">
 			ActualProximityDist - how far [m] [member velocity_next] is.
