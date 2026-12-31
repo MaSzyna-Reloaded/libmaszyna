@@ -724,6 +724,21 @@ namespace godot {
             }
             left.insert(segment.ptr());
         }
+        // an event stands on a track after the one it hangs on (_event_along()): once that one is left
+        // behind the entry belongs to the one it stands on, not forgotten with it before the front gets there
+        for (const EntryPointer &entry: table) {
+            if (!left.has(entry->segment.ptr()) ||
+                entry->along <= entry->segment->get_distance() + entry->segment->get_length()) {
+                continue;
+            }
+            for (const Ref<TrackRouteSegment> &segment: segments) {
+                if (!left.has(segment.ptr()) && entry->along >= segment->get_distance() &&
+                    entry->along <= segment->get_distance() + segment->get_length()) {
+                    entry->segment = segment;
+                    break;
+                }
+            }
+        }
         for (const EntryPointer &entry: table) {
             if (entry->kind == KIND_STOP_POINT && left.has(entry->segment.ptr())) {
                 stops_left.push_back(entry);
