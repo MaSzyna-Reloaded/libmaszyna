@@ -39,6 +39,10 @@ const APPROACH_SPEED_STEP:float = 0.01
 ## Baltyk Miasto's end of shunting (lineinfo:balmia-plaza): hung on the track before the one it
 ## stands on, this far past the joint [m]
 const BEYOND_ITS_TRACK:float = 58.0
+## How far before the joint [m] a trainset stands that is to drive past it, and how far past it
+## [m] it has gone then: its own length is left behind the joint, the signal 58 m past it is still ahead
+const BEFORE_THE_JOINT:float = 20.0
+const PAST_THE_JOINT:float = 30.0
 
 var _tracks:Array[RID] = []
 var _events:Array[RID] = []
@@ -293,6 +297,34 @@ func test_an_event_standing_past_its_track_is_read_where_it_stands() -> void:
 
     assert_eq(route.velocity_next, 0.0, "shunting ends at it")
     assert_almost_eq(route.proximity_distance, end_of_shunting.x - front,
+            MaszynaDriverRoute.EVENT_TRACK_END_MARGIN, "where it stands, past the joint")
+
+
+## #562, reports#133, #134: the draisine of Wrzosy passed the stop signal of Nurzec at 64 km/h. The
+## signal hangs on one track and stands on the next (as in the test above): the table dropped it with
+## the track it hangs on, 9 m before the front, once the trainset had left that track behind it
+func test_a_stop_standing_past_its_track_stays_ahead_once_that_track_is_left() -> void:
+    var line:RID = _track(Vector3.ZERO, Vector3(LINE_LENGTH / 2.0, 0.0, 0.0), null, LINE_VELOCITY, "line")
+    var next:RID = _track(Vector3(LINE_LENGTH / 2.0, 0.0, 0.0), Vector3(LINE_LENGTH, 0.0, 0.0), null, LINE_VELOCITY, "")
+    TrackServer.topology_rebuild()
+    var vehicle:RID = await _place("line", LINE_LENGTH / 2.0 - BEFORE_THE_JOINT)
+    var stop:Vector3 = Vector3(LINE_LENGTH / 2.0 + BEYOND_ITS_TRACK, 0.0, 0.0)
+    _signal(line, "SetVelocity", stop)
+    var toward_end:bool = RailVehicleServer.vehicle_trace_route(vehicle, 1, LINE_LENGTH)[0].toward_end
+    var trainset:MaszynaDriverTrainset = _trainset(vehicle, 1 if toward_end else -1)
+    var route:MaszynaDriverRoute = MaszynaDriverRoute.new()
+    _update(route, vehicle, trainset, 0.0, Order.OBEY_TRAIN)
+    assert_eq(route.velocity_next, 0.0, "the stop is read before the joint")
+
+    # on, past the joint: the track the signal hangs on is behind the trainset, the signal ahead of it
+    RailVehicleServer.vehicle_set_track(vehicle, next, PAST_THE_JOINT, TrackServer.DIRECTION_NORMAL)
+    await wait_idle_frames(2)
+    var front:float = VehicleServer.vehicle_get_transform(vehicle).origin.x \
+            + VehicleServer.vehicle_get_dimensions(vehicle).z / 2.0
+    _update(route, vehicle, trainset, MOVING_SPEED, Order.OBEY_TRAIN)
+
+    assert_eq(route.velocity_next, 0.0, "the stop is still ahead")
+    assert_almost_eq(route.proximity_distance, stop.x - front,
             MaszynaDriverRoute.EVENT_TRACK_END_MARGIN, "where it stands, past the joint")
 
 
